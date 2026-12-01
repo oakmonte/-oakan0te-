@@ -1259,7 +1259,10 @@ body.oak-page-sheet-open [data-app-root] {
    a blur, so the blue wash shows instead of a solid black or white block,
    and what scrolls under it is blurred out. */
 @utility sd-step-sticky {
-  background: color-mix(in srgb, var(--sd-bg) 35%, transparent);
+  /* No tint at all: even 35% black drew a darker box with hard edges on the
+     wash. A blur of a smooth gradient is the gradient, so the bar vanishes
+     into the page until something scrolls under it. */
+  background: transparent;
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
 }
