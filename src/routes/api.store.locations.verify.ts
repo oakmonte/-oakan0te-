@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser } from "@/lib/server-auth";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { shipbubbleName } from "@/lib/shipping.server";
+import { addressAttempts, isAddressMiss } from "@/lib/shipbubble-address";
 
 // Checks a seller's pickup address with Shipbubble before it's saved, so a
 // buyer never meets "delivery can't be priced" because the seller's address
@@ -56,7 +57,7 @@ export const Route = createFileRoute("/api/store/locations/verify")({
           .maybeSingle();
         if (!store || store.owner_id !== user.id) return json({ error: "Not your store." }, 403);
 
-        async function validate(text: string) {
+        async function validate(text: string, usePin: boolean) {
           const r = await fetch("https://api.shipbubble.com/v1/shipping/address/validate", {
             method: "POST",
             headers: {
@@ -68,7 +69,7 @@ export const Route = createFileRoute("/api/store/locations/verify")({
               email: store!.business_email ?? user!.email ?? "orders@oakmonte.store",
               phone: store!.business_phone ?? "08000000000",
               address: text,
-              ...(lat !== null && lng !== null ? { latitude: lat, longitude: lng } : {}),
+              ...(usePin && lat !== null && lng !== null ? { latitude: lat, longitude: lng } : {}),
             }),
           });
           const payload = (await r.json().catch(() => null)) as {
@@ -77,21 +78,18 @@ export const Route = createFileRoute("/api/store/locations/verify")({
           return { res: r, payload };
         }
 
-        // Landmarks and postal codes trip Shipbubble up on addresses it would
-        // otherwise find, so a miss on the full text retries with street,
-        // city, state and country only -- the same fallback checkout uses.
-        // Any "not found"-style 4xx counts (Shipbubble answers 400, 404 or 422
-        // depending on the miss) -- only 400 used to, so a 422 never got the
-        // simpler second try.
-        let { res, payload } = await validate(address);
-        const addressMiss = (r: Response) =>
-          r.status >= 400 && r.status < 500 && ![401, 403, 429].includes(r.status);
-        if (addressMiss(res) && loose && loose !== address && loose.length >= 8) {
-          ({ res, payload } = await validate(loose));
+        // Simpler versions in turn while Shipbubble says it can't find it --
+        // see lib/shipbubble-address.ts for what each one drops.
+        const attempts = addressAttempts(address, loose, lat !== null && lng !== null);
+        let { res, payload } = await validate(attempts[0].text, attempts[0].usePin);
+        for (const a of attempts.slice(1)) {
+          if (res.ok && payload?.data) break;
+          if (!isAddressMiss(res.status)) break;
+          ({ res, payload } = await validate(a.text, a.usePin));
         }
         if (!res.ok || !payload?.data) {
           console.error("Shipbubble location validate failed:", res.status, payload);
-          if (!addressMiss(res)) {
+          if (!isAddressMiss(res.status)) {
             // Our key, quota or their outage -- not the seller's address.
             return json({ unavailable: true }, 503);
           }

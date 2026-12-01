@@ -1,3 +1,4 @@
+import { addressAttempts, isAddressMiss } from "@/lib/shipbubble-address";
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser } from "@/lib/server-auth";
 import { shipbubbleName } from "@/lib/shipping.server";
@@ -63,7 +64,7 @@ export const Route = createFileRoute("/api/shipping/address")({
         // Shipbubble reject an address it would otherwise find, so when the full
         // text fails, try once more with street, city, state and country only.
         const loose = typeof body.looseAddress === "string" ? body.looseAddress.trim() : "";
-        async function validate(text: string) {
+        async function validate(text: string, usePin: boolean) {
           const r = await fetch("https://api.shipbubble.com/v1/shipping/address/validate", {
             method: "POST",
             headers: {
@@ -75,7 +76,7 @@ export const Route = createFileRoute("/api/shipping/address")({
               email,
               phone,
               address: text,
-              ...(lat !== null && lng !== null ? { latitude: lat, longitude: lng } : {}),
+              ...(usePin && lat !== null && lng !== null ? { latitude: lat, longitude: lng } : {}),
             }),
           });
           const pl = (await r.json().catch(() => null)) as {
@@ -84,15 +85,19 @@ export const Route = createFileRoute("/api/shipping/address")({
           } | null;
           return { res: r, payload: pl };
         }
-        let { res, payload } = await validate(address);
-        if (res.status === 400 && loose && loose !== address && loose.length >= 8) {
-          ({ res, payload } = await validate(loose));
+        // ...and simpler still after that: lib/shipbubble-address.ts.
+        const attempts = addressAttempts(address, loose, lat !== null && lng !== null);
+        let { res, payload } = await validate(attempts[0].text, attempts[0].usePin);
+        for (const a of attempts.slice(1)) {
+          if (res.ok && payload?.data) break;
+          if (!isAddressMiss(res.status)) break;
+          ({ res, payload } = await validate(a.text, a.usePin));
         }
         if (!res.ok || !payload?.data) {
           console.error("Shipbubble address validate failed:", res.status, payload);
           // 401/403/5xx are OUR problem (key, quota, outage), not the buyer's
           // address; blaming the address sends them rewriting a good one.
-          if (res.status === 401 || res.status === 403 || res.status >= 500) {
+          if (!isAddressMiss(res.status)) {
             return json(
               { error: "Address checking is unavailable right now. Try again soon." },
               503,
