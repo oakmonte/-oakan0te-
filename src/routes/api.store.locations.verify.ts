@@ -80,13 +80,18 @@ export const Route = createFileRoute("/api/store/locations/verify")({
         // Landmarks and postal codes trip Shipbubble up on addresses it would
         // otherwise find, so a miss on the full text retries with street,
         // city, state and country only -- the same fallback checkout uses.
+        // Any "not found"-style 4xx counts (Shipbubble answers 400, 404 or 422
+        // depending on the miss) -- only 400 used to, so a 422 never got the
+        // simpler second try.
         let { res, payload } = await validate(address);
-        if (res.status === 400 && loose && loose !== address && loose.length >= 8) {
+        const addressMiss = (r: Response) =>
+          r.status >= 400 && r.status < 500 && ![401, 403, 429].includes(r.status);
+        if (addressMiss(res) && loose && loose !== address && loose.length >= 8) {
           ({ res, payload } = await validate(loose));
         }
         if (!res.ok || !payload?.data) {
           console.error("Shipbubble location validate failed:", res.status, payload);
-          if (res.status === 401 || res.status === 403 || res.status >= 500) {
+          if (!addressMiss(res)) {
             // Our key, quota or their outage -- not the seller's address.
             return json({ unavailable: true }, 503);
           }

@@ -19,6 +19,10 @@ export function NearbyPlacesPicker({
 }) {
   const [loading, setLoading] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  // Once a place is picked the list folds away to just that place, with a
+  // way to open it again -- seven rows left hanging under a filled-in
+  // address read as "you still have to choose".
+  const [open, setOpen] = useState(true);
   const token = useRef(newToken());
   if (places.length === 0) return null;
 
@@ -35,7 +39,30 @@ export function NearbyPlacesPicker({
     setLoading(null);
     if (!address) return;
     setPicked(p.placeId);
+    setOpen(false);
     onPick(address, p);
+  }
+
+  const chosen = places.find((p) => p.placeId === picked);
+  if (chosen && !open) {
+    return (
+      <div className={`flex items-center gap-3 rounded-xl border ${box} px-3.5 py-3`}>
+        <Check size={16} className="shrink-0" />
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm truncate">{chosen.name}</span>
+          {chosen.secondary && (
+            <span className={`block text-xs truncate ${muted}`}>{chosen.secondary}</span>
+          )}
+        </span>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="shrink-0 text-[13px] font-semibold underline underline-offset-2"
+        >
+          Change
+        </button>
+      </div>
+    );
   }
 
   return (
