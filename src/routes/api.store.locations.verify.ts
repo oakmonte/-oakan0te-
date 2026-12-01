@@ -74,7 +74,21 @@ export const Route = createFileRoute("/api/store/locations/verify")({
           });
           const payload = (await r.json().catch(() => null)) as {
             data?: Record<string, unknown>;
+            message?: unknown;
           } | null;
+          // One line per try: which version of the address, whether the pin
+          // went with it, and Shipbubble's answer -- what a "couldn't find
+          // this address" report needs to be diagnosed from the logs.
+          console.log(
+            "Shipbubble validate try:",
+            r.status,
+            JSON.stringify({
+              text,
+              pin: usePin && lat !== null,
+              phoneSet: !!store!.business_phone,
+            }),
+            r.ok ? "ok" : String(payload?.message ?? ""),
+          );
           return { res: r, payload };
         }
 
