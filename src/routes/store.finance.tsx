@@ -242,7 +242,10 @@ function FinancePage() {
           />
         )}
 
-        {checklist && (
+        {/* Only once there's an account to move on from. Without one, the
+            way out is the Skip on the bank sheet itself -- a Next here let a
+            seller step past without ever opening it. */}
+        {checklist && account && (
           <div className="mt-8">
             <button
               type="button"
