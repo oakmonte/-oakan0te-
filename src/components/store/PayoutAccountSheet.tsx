@@ -7,7 +7,8 @@ import { useLockedViewport } from "@/hooks/use-locked-viewport";
 // their public `GET /bank?country=nigeria` endpoint (active + supports_transfer
 // only), not hand-picked. Last synced 2026-12-01: 275 names (Paystack lists
 // 276; two differ only by spacing). Re-pull and diff now and then -- Paystack
-// adds MFBs, and a missing one means a seller types it by hand. Long and includes a lot of MFBs by design: sellers
+// adds MFBs, and a missing one means a seller types it by hand.
+// Long and includes a lot of MFBs by design: sellers
 // bank with all of these, and we can't verify against Paystack yet anyway
 // (see store.finance.tsx), so the full list is what "type your own" would
 // have needed to cover regardless.

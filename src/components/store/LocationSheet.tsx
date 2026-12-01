@@ -287,6 +287,20 @@ export function LocationSheet({
     state.trim().length > 0 &&
     country.trim().length > 0 &&
     postalCode.trim().length > 0;
+  // What's still empty, in the order the form asks for it -- the error names
+  // only these, not the whole list of required fields.
+  const missing = [
+    !addressLine.trim() && "address line 1",
+    !country.trim() && "country",
+    !state.trim() && "state",
+    !city.trim() && "city",
+    !postalCode.trim() && "ZIP/postal code",
+    !name.trim() && "location nickname",
+  ].filter((f): f is string => !!f);
+  const missingText =
+    missing.length <= 1
+      ? (missing[0] ?? "")
+      : `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`;
 
   function values(verifiedAddress: string | null, pin: { lat: number | null; lng: number | null }) {
     return {
@@ -504,10 +518,8 @@ export function LocationSheet({
               }`}
             />
           </div>
-          {showErrors && !valid && (
-            <p className="text-xs text-sd-danger-ink mt-2">
-              Location name, address line 1, city, state, country, and ZIP/postal code are required.
-            </p>
+          {showErrors && !valid && missing.length > 0 && (
+            <p className="text-xs text-sd-danger-ink mt-2">Add the {missingText} to continue.</p>
           )}
         </div>
 
@@ -569,7 +581,8 @@ export function LocationSheet({
 
         <div className="sd-step-card p-5">
           <p className="text-[17px] font-semibold text-sd-ink mb-3">
-            Location name <span className="text-xs font-normal text-sd-ink-faint">(required)</span>
+            Location nickname{" "}
+            <span className="text-xs font-normal text-sd-accent-ink">(required)</span>
           </p>
           <div className="relative">
             <input
@@ -578,7 +591,7 @@ export function LocationSheet({
               onChange={(e) => setName(e.target.value)}
               placeholder=" "
               className={`w-full text-base bg-sd-soft border rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150 ${
-                showErrors && !name.trim() ? "border-sd-danger-mark/50" : "border-transparent"
+                showErrors && !name.trim() ? "border-sd-danger-mark/50" : "border-sd-accent/70"
               }`}
             />
             {!name.trim() && (
@@ -586,7 +599,7 @@ export function LocationSheet({
                 htmlFor="location-name-input"
                 className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-1 text-sd-ink-faint pointer-events-none"
               >
-                <span className="text-base">Custom location name</span>
+                <span className="text-base">Give it a nickname</span>
                 <span className="text-xs">e.g main store</span>
               </label>
             )}
