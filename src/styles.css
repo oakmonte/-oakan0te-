@@ -1255,6 +1255,14 @@ body.oak-page-sheet-open [data-app-root] {
   backdrop-filter: blur(16px);
   box-shadow: 0 -1px 0 var(--sd-step-edge);
 }
+/* A sticky bar on a setup screen (tab strips, search rows): see-through with
+   a blur, so the blue wash shows instead of a solid black or white block,
+   and what scrolls under it is blurred out. */
+@utility sd-step-sticky {
+  background: color-mix(in srgb, var(--sd-bg) 35%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
 @utility sd-step-card {
   background: var(--sd-step-card);
   border: 1px solid var(--sd-step-card-edge);

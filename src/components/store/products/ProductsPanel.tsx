@@ -256,7 +256,9 @@ export function ProductsPanel({ checklist }: { checklist?: boolean }) {
 
       {/* Search and filters stay put under the Products/Collections/Drops
           row (sticky top-14, ~48px tall) while the list scrolls under them. */}
-      <div className="sticky top-[103px] z-10 -mx-4 -mt-5 bg-sd-bg px-4 pt-5">
+      <div
+        className={`sticky top-[103px] z-10 -mx-4 -mt-5 px-4 pt-5 ${checklist ? "sd-step-sticky" : "bg-sd-bg"}`}
+      >
         <div className="flex items-center gap-2 mb-4">
           <div className="flex-1 min-w-0 flex h-11 items-center gap-2 rounded-full bg-sd-soft px-4">
             <Search size={17} className="text-sd-ink-faint shrink-0" />

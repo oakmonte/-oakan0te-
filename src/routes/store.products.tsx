@@ -46,7 +46,9 @@ function StoreProducts() {
       <div className="pt-5 pb-24 md:pt-0 md:pb-8">
         {/* Sticks under the dashboard's 56px header; the panels' own filters
           stick under this, so only the lists scroll. */}
-        <div className="sticky top-14 z-20 flex border-b border-sd-line bg-sd-bg px-4">
+        <div
+          className={`sticky top-14 z-20 flex border-b border-sd-line px-4 ${checklist ? "sd-step-sticky" : "bg-sd-bg"}`}
+        >
           <motion.span
             aria-hidden
             className="absolute bottom-0 h-[2.5px] rounded-full bg-sd-ink"
