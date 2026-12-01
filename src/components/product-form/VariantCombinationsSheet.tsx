@@ -398,14 +398,14 @@ export function VariantCombinationsSheet({
             // "a variant row you fill once", not a different control -- the
             // grey fill is the only thing marking it as the template rather
             // than a real one.
-            <div className="border border-gray-400 rounded-xl p-3 mb-3 bg-gray-100 [&_.border-gray-400]:border-[#2151f5]/60 [&_.text-gray-400]:text-gray-700 [&_.text-gray-500]:text-gray-800">
+            <div className="border border-gray-400 rounded-xl p-3 mb-3 bg-gray-100 [&_.border-gray-400]:border-[#2151f5] [&_.border-gray-400]:border-[1.5px] [&_.text-gray-400]:text-gray-700 [&_.text-gray-500]:text-gray-800">
               <div className="flex items-start justify-between gap-2 mb-2">
                 <p className="text-sm font-medium text-gray-900">Apply to all</p>
                 <button
                   type="button"
                   onClick={() => setBulkImagePickerOpen(true)}
                   aria-label="Set image for every selected variant"
-                  className="w-10 h-10 rounded-lg bg-gray-200 border border-gray-400 flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-150 active:scale-90"
+                  className="w-10 h-10 rounded-lg bg-white border border-gray-400 flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-150 active:scale-90"
                 >
                   {bulkImages[0] ? (
                     <img src={bulkImages[0]} alt="" className="w-full h-full object-cover" />
@@ -476,7 +476,7 @@ export function VariantCombinationsSheet({
             {selected.map((row) => (
               <div
                 key={row.key}
-                className="border border-gray-400 rounded-xl p-3 [&_.border-gray-400]:border-[#2151f5]/60 [&_.text-gray-400]:text-gray-600"
+                className="border border-gray-400 rounded-xl p-3 [&_.border-gray-400]:border-[#2151f5] [&_.border-gray-400]:border-[1.5px] [&_.text-gray-400]:text-gray-600"
               >
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <p className="min-w-0 text-sm font-medium text-gray-900">
@@ -489,7 +489,7 @@ export function VariantCombinationsSheet({
                     data-variant-photo-empty={!row.mainImageUrl}
                     // Restarts the blink on every tap of Add photos.
                     data-hint={photoHint}
-                    className={`w-10 h-10 rounded-lg bg-gray-100 border border-gray-400 flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-150 active:scale-90 ${
+                    className={`w-10 h-10 rounded-lg bg-white border border-gray-400 flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-150 active:scale-90 ${
                       !row.mainImageUrl && photoHint ? "oak-photo-blink" : ""
                     }`}
                   >
