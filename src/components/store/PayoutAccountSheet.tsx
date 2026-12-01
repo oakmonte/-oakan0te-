@@ -361,8 +361,8 @@ export function PayoutAccountSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-sd-surface flex flex-col min-h-dvh animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]">
-      <div className="bg-sd-surface/95 backdrop-blur border-b border-sd-line px-4 h-14 flex items-center justify-between shrink-0">
+    <div className="fixed inset-0 z-50 sd-step-bg text-sd-ink flex flex-col min-h-dvh animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]">
+      <div className="sd-step-header px-4 h-14 flex items-center justify-between shrink-0">
         <button onClick={onClose} type="button" className="p-1 -ml-1">
           <X size={22} className="text-sd-ink-muted" />
         </button>
@@ -380,8 +380,8 @@ export function PayoutAccountSheet({
         </button>
       </div>
 
-      <div className="overflow-y-auto px-4 py-5 flex flex-col gap-6 flex-1">
-        <div>
+      <div className="overflow-y-auto px-4 py-5 flex flex-col gap-4 flex-1">
+        <div className="sd-step-card p-4">
           <p className="text-[19px] font-semibold text-sd-ink mb-1">Bank name</p>
           <p className="text-[14px] text-sd-ink-muted mb-3">Pick one or type your own.</p>
           <div
@@ -416,7 +416,7 @@ export function PayoutAccountSheet({
                     type="button"
                     onClick={() => selectBank(b)}
                     aria-label={`Select ${b}`}
-                    className="w-full flex items-center justify-between gap-3 px-4 py-4 border-b border-sd-line last:border-0 text-left oak-motion-control"
+                    className="w-full flex items-center justify-between gap-3 px-4 py-4 border-b border-sd-step-edge last:border-0 text-left oak-motion-control"
                   >
                     <span
                       className={`text-[17px] leading-snug text-sd-ink ${isSelected ? "font-semibold" : ""}`}
@@ -424,7 +424,7 @@ export function PayoutAccountSheet({
                       {b}
                     </span>
                     {isSelected ? (
-                      <Check size={20} className="text-sd-ink shrink-0 oak-motion-pop" />
+                      <Check size={20} className="text-sd-accent-ink shrink-0 oak-motion-pop" />
                     ) : (
                       <Plus size={20} className="text-sd-ink-faint shrink-0" />
                     )}
@@ -435,7 +435,7 @@ export function PayoutAccountSheet({
           </div>
         </div>
 
-        <div>
+        <div className="sd-step-card p-4">
           <p className="text-[19px] font-semibold text-sd-ink mb-3">Account number</p>
           <input
             value={accountNumber}
@@ -452,8 +452,8 @@ export function PayoutAccountSheet({
               e.currentTarget.blur();
               saveRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
             }}
-            className={`w-full text-[17px] border rounded-2xl px-4 py-3.5 outline-none focus:border-sd-ink-faint transition-colors duration-150 ${
-              showErrors && !validAccountNumber ? "border-sd-danger-mark/50" : "border-sd-line"
+            className={`w-full bg-sd-soft text-[17px] border rounded-2xl px-4 py-3.5 outline-none focus:border-sd-accent transition-colors duration-150 ${
+              showErrors && !validAccountNumber ? "border-sd-danger-mark/50" : "border-transparent"
             }`}
           />
           {showErrors && !validAccountNumber && (
@@ -461,7 +461,7 @@ export function PayoutAccountSheet({
           )}
         </div>
 
-        <p className="text-[13px] leading-relaxed text-sd-ink-muted mb-2">
+        <p className="px-1 text-[13px] leading-relaxed text-sd-ink-muted mb-2">
           Kept private — used only to send your payouts, never shared or shown to buyers.
         </p>
 
@@ -472,7 +472,7 @@ export function PayoutAccountSheet({
               type="button"
               onClick={() => void handleSave(true)}
               disabled={saving}
-              className="w-full rounded-full border border-sd-line py-3.5 text-[15px] font-semibold text-sd-ink oak-motion-control active:scale-[0.98] disabled:opacity-50"
+              className="w-full rounded-full border border-sd-step-edge bg-[var(--sd-step-card)] py-3.5 text-[15px] font-semibold text-sd-ink oak-motion-control active:scale-[0.98] disabled:opacity-50"
             >
               Continue anyway
               <span className="block text-[12px] font-normal text-sd-ink-muted">
@@ -485,7 +485,7 @@ export function PayoutAccountSheet({
             type="button"
             onClick={() => void handleSave()}
             disabled={saving}
-            className="w-full bg-sd-ink text-sd-bg text-[17px] font-semibold rounded-full py-4 oak-motion-control active:scale-[0.98] disabled:opacity-50"
+            className="w-full bg-sd-accent text-sd-on-accent text-[17px] font-semibold rounded-full py-4 shadow-[var(--sd-shadow-lift)] oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed disabled:opacity-50"
           >
             {saving ? "Saving…" : "Save payout details"}
           </button>

@@ -383,9 +383,9 @@ export function LocationSheet({
   return (
     <PageSheet
       onClose={onClose}
-      className="sheet-column bg-sd-surface text-sd-ink flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
+      className="sheet-column sd-step-bg text-sd-ink flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
     >
-      <div className="sticky top-0 z-20 bg-sd-surface/95 backdrop-blur border-b border-sd-line px-4 h-14 flex items-center justify-between shrink-0">
+      <div className="sticky top-0 z-20 sd-step-header px-4 h-14 flex items-center justify-between shrink-0">
         <button onClick={onClose} type="button" className="p-1 -ml-1">
           <X size={20} className="text-sd-ink-muted" />
         </button>
@@ -397,7 +397,7 @@ export function LocationSheet({
 
       <div className="flex-1 px-4 py-5 flex flex-col gap-6">
         {promptVisible && (
-          <div className="border border-sd-line rounded-3xl p-5 flex items-start gap-3.5 bg-sd-elevated animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="sd-step-card p-5 flex items-start gap-3.5 animate-in fade-in slide-in-from-top-2 duration-300">
             <div className="p-2 rounded-full bg-sd-surface border border-sd-line shrink-0">
               <LocateFixed size={16} className="text-sd-ink" />
             </div>
@@ -446,22 +446,24 @@ export function LocationSheet({
               onPick={applyPicked}
               regionCode={countryCode || undefined}
               placeholder="Address line 1"
-              className={`w-full text-base border rounded-xl px-4 py-3 outline-none focus:border-sd-ink-faint transition-colors duration-150 ${
-                showErrors && !addressLine.trim() ? "border-sd-danger-mark/50" : "border-sd-line"
+              className={`w-full text-base bg-sd-soft border rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150 ${
+                showErrors && !addressLine.trim()
+                  ? "border-sd-danger-mark/50"
+                  : "border-transparent"
               }`}
             />
             <input
               value={addressLine2}
               onChange={(e) => setAddressLine2(e.target.value)}
               placeholder="Address line 2 — apartment, suite, landmark (optional)"
-              className="w-full text-base border border-sd-line rounded-xl px-4 py-3 outline-none focus:border-sd-ink-faint transition-colors duration-150"
+              className="w-full text-base bg-sd-soft border border-transparent rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150"
             />
 
             <button
               type="button"
               onClick={() => setPickerOpen("country")}
               className={`w-full flex items-center justify-between text-base border rounded-xl px-4 py-3 transition-colors duration-150 ${
-                showErrors && !country.trim() ? "border-sd-danger-mark/50" : "border-sd-line"
+                showErrors && !country.trim() ? "border-sd-danger-mark/50" : "border-transparent"
               }`}
             >
               <span className={country ? "text-sd-ink" : "text-sd-ink-faint"}>
@@ -475,7 +477,7 @@ export function LocationSheet({
               onClick={() => countryCode && setPickerOpen("state")}
               disabled={!countryCode}
               className={`w-full flex items-center justify-between text-base border rounded-xl px-4 py-3 transition-colors duration-150 disabled:opacity-50 ${
-                showErrors && !state.trim() ? "border-sd-danger-mark/50" : "border-sd-line"
+                showErrors && !state.trim() ? "border-sd-danger-mark/50" : "border-transparent"
               }`}
             >
               <span className={state ? "text-sd-ink" : "text-sd-ink-faint"}>
@@ -488,8 +490,8 @@ export function LocationSheet({
               value={city}
               onChange={(e) => setCity(e.target.value)}
               placeholder="City"
-              className={`w-full text-base border rounded-xl px-4 py-3 outline-none focus:border-sd-ink-faint transition-colors duration-150 ${
-                showErrors && !city.trim() ? "border-sd-danger-mark/50" : "border-sd-line"
+              className={`w-full text-base bg-sd-soft border rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150 ${
+                showErrors && !city.trim() ? "border-sd-danger-mark/50" : "border-transparent"
               }`}
             />
 
@@ -497,8 +499,8 @@ export function LocationSheet({
               value={postalCode}
               onChange={(e) => setPostalCode(e.target.value)}
               placeholder="ZIP/Postal code"
-              className={`w-full text-base border rounded-xl px-4 py-3 outline-none focus:border-sd-ink-faint transition-colors duration-150 ${
-                showErrors && !postalCode.trim() ? "border-sd-danger-mark/50" : "border-sd-line"
+              className={`w-full text-base bg-sd-soft border rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150 ${
+                showErrors && !postalCode.trim() ? "border-sd-danger-mark/50" : "border-transparent"
               }`}
             />
           </div>
@@ -540,7 +542,7 @@ export function LocationSheet({
           </div>
         )}
 
-        <div className="border border-sd-line rounded-3xl p-5 bg-sd-elevated">
+        <div className="sd-step-card p-5">
           <p className="text-[17px] font-semibold text-sd-ink mb-3">
             Additional information{" "}
             <span className="text-xs font-normal text-sd-ink-faint">(optional)</span>
@@ -550,7 +552,7 @@ export function LocationSheet({
             onChange={(e) => setNotes(e.target.value.slice(0, 500))}
             rows={3}
             placeholder="e.g. Blue gate opposite the church. Call when you arrive."
-            className="w-full resize-none text-base border border-sd-line rounded-xl px-4 py-3 outline-none focus:border-sd-ink-faint transition-colors duration-150 placeholder:text-sd-ink-faint"
+            className="w-full resize-none text-base bg-sd-soft border border-transparent rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150 placeholder:text-sd-ink-faint"
           />
         </div>
 
@@ -565,7 +567,7 @@ export function LocationSheet({
           </button>
         )}
 
-        <div className="border border-sd-line rounded-3xl p-5 bg-sd-elevated">
+        <div className="sd-step-card p-5">
           <p className="text-[17px] font-semibold text-sd-ink mb-3">
             Location name <span className="text-xs font-normal text-sd-ink-faint">(required)</span>
           </p>
@@ -575,8 +577,8 @@ export function LocationSheet({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder=" "
-              className={`w-full text-base border rounded-xl px-4 py-3 outline-none focus:border-sd-ink-faint transition-colors duration-150 ${
-                showErrors && !name.trim() ? "border-sd-danger-mark/50" : "border-sd-line"
+              className={`w-full text-base bg-sd-soft border rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150 ${
+                showErrors && !name.trim() ? "border-sd-danger-mark/50" : "border-transparent"
               }`}
             />
             {!name.trim() && (
@@ -592,7 +594,7 @@ export function LocationSheet({
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-20 px-4 pt-3 oak-safe-bottom border-t border-sd-line bg-sd-surface shrink-0">
+      <div className="sticky bottom-0 z-20 px-4 pt-3 oak-safe-bottom sd-step-header shrink-0">
         {checkError && <p className="text-xs text-sd-danger-ink mb-2.5">{checkError}</p>}
         {match ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
@@ -606,7 +608,7 @@ export function LocationSheet({
                 type="button"
                 onClick={() => setMatch(null)}
                 disabled={saving}
-                className="flex-1 border border-sd-line text-sd-ink text-sm font-medium rounded-full py-3.5 disabled:opacity-50"
+                className="flex-1 border border-sd-step-edge bg-[var(--sd-step-card)] text-sd-ink text-sm font-medium rounded-full py-3.5 disabled:opacity-50"
               >
                 Edit
               </button>
@@ -614,7 +616,7 @@ export function LocationSheet({
                 type="button"
                 onClick={handleConfirm}
                 disabled={saving}
-                className="flex-[2] bg-sd-ink text-sd-bg text-sm font-medium rounded-full py-3.5 disabled:opacity-50"
+                className="flex-[2] bg-sd-accent text-sd-on-accent text-sm font-semibold rounded-full py-3.5 active:bg-sd-accent-pressed disabled:opacity-50"
               >
                 {saving ? "Saving…" : "Yes, save it"}
               </button>
@@ -625,7 +627,7 @@ export function LocationSheet({
             type="button"
             onClick={handleCheck}
             disabled={saving}
-            className="w-full bg-sd-ink text-sd-bg text-sm font-medium rounded-full py-3.5 disabled:opacity-50"
+            className="w-full bg-sd-accent text-sd-on-accent text-sm font-semibold rounded-full py-3.5 active:bg-sd-accent-pressed disabled:opacity-50"
           >
             {saving ? "Checking address…" : isEditing ? "Check and save" : "Check address"}
           </button>

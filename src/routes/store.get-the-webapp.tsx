@@ -18,7 +18,7 @@ export const Route = createFileRoute("/store/get-the-webapp")({
 function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-4">
-      <span className="w-9 h-9 rounded-full bg-sd-ink text-sd-bg text-[16px] font-semibold flex items-center justify-center shrink-0">
+      <span className="w-9 h-9 rounded-full bg-sd-accent text-sd-on-accent text-[16px] font-semibold flex items-center justify-center shrink-0">
         {n}
       </span>
       <span className="text-[19px] text-sd-ink leading-snug pt-1">{children}</span>
@@ -65,10 +65,10 @@ function GetTheWebappPage() {
 
   if (installed) {
     return (
-      <div className="px-4 py-6">
-        <div className="flex flex-col items-center text-center gap-3 border border-sd-line rounded-2xl p-8 animate-in fade-in duration-300">
-          <div className="p-3 rounded-full bg-sd-ink">
-            <Check size={20} className="text-sd-bg" />
+      <div className="min-h-dvh sd-step-bg px-4 py-6">
+        <div className="flex flex-col items-center text-center gap-3 sd-step-card p-8 animate-in fade-in duration-300">
+          <div className="p-3 rounded-full bg-sd-accent">
+            <Check size={20} className="text-sd-on-accent" />
           </div>
           <div>
             <p className="text-sm font-medium text-sd-ink">You&rsquo;re in the app</p>
@@ -80,7 +80,7 @@ function GetTheWebappPage() {
         <button
           type="button"
           onClick={() => navigate({ to: "/store" })}
-          className="mt-8 w-full bg-sd-ink text-sd-bg text-sm font-semibold rounded-full py-4 oak-motion-control active:scale-[0.98]"
+          className="mt-8 w-full bg-sd-accent text-sd-on-accent text-[15px] font-semibold rounded-full py-4 oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed"
         >
           Back to setup
         </button>
@@ -90,7 +90,7 @@ function GetTheWebappPage() {
 
   return (
     <DesktopPanel>
-      <div className="px-4 py-6 md:px-0 md:pt-0">
+      <div className="min-h-dvh sd-step-bg px-4 py-6 md:px-6 md:pt-6 md:rounded-3xl">
         <h1 className="text-lg font-semibold mb-1">Get the webapp</h1>
         <p className="text-sm text-sd-ink-muted mb-6">
           Put Oakmonte on your home screen. Everything after this — your orders, your camera, your
@@ -102,7 +102,7 @@ function GetTheWebappPage() {
             type="button"
             onClick={handleInstall}
             disabled={installing}
-            className="w-full flex items-center justify-center gap-2 bg-sd-ink text-sd-bg text-sm font-semibold rounded-full py-4 oak-motion-control active:scale-[0.98] disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 bg-sd-accent text-sd-on-accent text-[15px] font-semibold rounded-full py-4 active:bg-sd-accent-pressed oak-motion-control active:scale-[0.98] disabled:opacity-60"
           >
             <Download size={16} />
             {installing ? "Opening…" : "Add Oakmonte to my home screen"}
@@ -110,7 +110,7 @@ function GetTheWebappPage() {
         )}
 
         {!canInstall && (
-          <div className="border border-sd-line rounded-3xl p-6">
+          <div className="sd-step-card p-6">
             <div className="flex items-center gap-2.5 mb-6">
               <Smartphone size={22} className="text-sd-ink-muted" />
               <p className="text-[18px] font-semibold text-sd-ink">
@@ -180,7 +180,7 @@ function GetTheWebappPage() {
               <button
                 type="button"
                 onClick={() => setShowVideo(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-full border border-sd-line py-3.5 text-sm font-medium text-sd-ink oak-motion-control active:scale-[0.98]"
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-sd-step-edge bg-[var(--sd-step-card)] py-3.5 text-sm font-medium text-sd-ink oak-motion-control active:scale-[0.98]"
               >
                 <Play size={14} />
                 See Safari install video
@@ -193,7 +193,7 @@ function GetTheWebappPage() {
           <button
             type="button"
             onClick={() => navigate({ to: "/store" })}
-            className="mt-8 w-full border border-sd-line text-sd-ink text-sm font-medium rounded-full py-4 oak-motion-control active:scale-[0.98]"
+            className="mt-8 w-full border border-sd-step-edge bg-[var(--sd-step-card)] text-sd-ink text-sm font-medium rounded-full py-4 oak-motion-control active:scale-[0.98]"
           >
             Back to setup
           </button>

@@ -191,9 +191,9 @@ export function LocationsListSheet({
   return (
     <PageSheet
       onClose={onClose}
-      className="sheet-column bg-sd-surface text-sd-ink flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
+      className="sheet-column sd-step-bg text-sd-ink flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
     >
-      <div className="sticky top-0 z-20 bg-sd-surface/95 backdrop-blur border-b border-sd-line px-4 h-14 flex items-center justify-between shrink-0">
+      <div className="sticky top-0 z-20 sd-step-header px-4 h-14 flex items-center justify-between shrink-0">
         <button onClick={onClose} type="button" className="p-1 -ml-1">
           <X size={20} className="text-sd-ink-muted" />
         </button>
@@ -224,8 +224,8 @@ export function LocationsListSheet({
 
         {rows === null ? (
           <div className="flex flex-col gap-3">
-            <div className="h-20 rounded-2xl bg-sd-elevated animate-pulse" />
-            <div className="h-20 rounded-2xl bg-sd-elevated animate-pulse" />
+            <div className="h-20 rounded-3xl bg-[var(--sd-step-card)] animate-pulse" />
+            <div className="h-20 rounded-3xl bg-[var(--sd-step-card)] animate-pulse" />
           </div>
         ) : (
           <div className="flex flex-col gap-3">
@@ -234,7 +234,7 @@ export function LocationsListSheet({
                 key={row.id}
                 type="button"
                 onClick={() => setEditing(toValues(row))}
-                className="flex items-start gap-3 border border-sd-line rounded-2xl p-4 text-left hover:bg-sd-elevated oak-motion-control"
+                className="flex items-start gap-3 sd-step-card p-4 text-left hover:bg-sd-elevated oak-motion-control"
               >
                 <div className="p-2 rounded-full bg-sd-soft shrink-0">
                   <MapPin size={16} className="text-sd-ink" />
@@ -262,10 +262,10 @@ export function LocationsListSheet({
             <button
               type="button"
               onClick={() => setEditing("new")}
-              className="flex items-center gap-3 border-2 border-dashed border-sd-line rounded-2xl p-4 text-left oak-motion-control"
+              className="flex items-center gap-3 border-2 border-dashed border-sd-accent/40 bg-sd-accent-tint rounded-3xl p-4 text-left oak-motion-control"
             >
               <div className="p-2 rounded-full bg-sd-soft shrink-0">
-                <Plus size={16} className="text-sd-ink-muted" />
+                <Plus size={16} className="text-sd-accent-ink" />
               </div>
               <p className="text-sm font-medium text-sd-ink">
                 {rows.length === 0 ? "Add your first location" : "Add another location"}
@@ -276,11 +276,11 @@ export function LocationsListSheet({
       </div>
 
       {fromChecklist && (
-        <div className="sticky bottom-0 z-20 px-4 pt-3 oak-safe-bottom border-t border-sd-line bg-sd-surface shrink-0">
+        <div className="sticky bottom-0 z-20 px-4 pt-3 oak-safe-bottom sd-step-header shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="w-full bg-sd-ink text-sd-bg text-sm font-semibold rounded-full py-4 oak-motion-control active:scale-[0.98]"
+            className="w-full bg-sd-accent text-sd-on-accent text-[15px] font-semibold rounded-full py-4 oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed"
           >
             Next
           </button>

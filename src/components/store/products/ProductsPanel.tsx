@@ -348,7 +348,7 @@ export function ProductsPanel({ checklist }: { checklist?: boolean }) {
             <button
               type="button"
               onClick={() => setCreateTypeOpen(true)}
-              className="oak-tap w-full max-w-xs h-12 rounded-full bg-sd-ink text-sd-bg text-[15px] font-semibold oak-motion-control active:scale-[0.98]"
+              className="oak-tap w-full max-w-xs h-12 rounded-full bg-sd-accent text-sd-on-accent text-[15px] font-semibold oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed"
             >
               Add your first product
             </button>
@@ -402,7 +402,7 @@ export function ProductsPanel({ checklist }: { checklist?: boolean }) {
           <button
             type="button"
             onClick={() => setCreateTypeOpen(true)}
-            className="oak-tap w-full h-12 bg-sd-ink text-sd-bg text-[15px] font-semibold rounded-full oak-motion-control active:scale-[0.98]"
+            className="oak-tap w-full h-12 bg-sd-accent text-sd-on-accent text-[15px] font-semibold rounded-full oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed"
           >
             Add more products now
           </button>
