@@ -184,10 +184,10 @@
        thin band at the very bottom matching the top of --sd-step-bg, so
        there's no seam with the page. */
     --sd-step-header:
-      radial-gradient(38% 95% at 12% 118%, rgba(206, 217, 255, 0.95), transparent 72%),
-      radial-gradient(30% 70% at 44% 112%, rgba(214, 223, 255, 0.95), transparent 70%),
-      radial-gradient(42% 120% at 74% 128%, rgba(206, 217, 255, 0.95), transparent 72%),
-      radial-gradient(22% 60% at 96% 108%, rgba(214, 223, 255, 0.95), transparent 70%),
+      radial-gradient(38% 62% at 12% 124%, rgba(206, 217, 255, 0.95), transparent 72%),
+      radial-gradient(30% 46% at 44% 118%, rgba(214, 223, 255, 0.95), transparent 70%),
+      radial-gradient(42% 78% at 74% 130%, rgba(206, 217, 255, 0.95), transparent 72%),
+      radial-gradient(22% 40% at 96% 114%, rgba(214, 223, 255, 0.95), transparent 70%),
       linear-gradient(180deg, transparent 82%, rgba(232, 237, 255, 0.94) 100%),
       rgba(236, 238, 242, 0.94);
     --sd-step-footer: rgba(246, 247, 249, 0.94);
@@ -249,10 +249,10 @@
 
       --sd-step-bg: linear-gradient(180deg, #0f1a45 0%, #080d22 30%, #000000 68%);
       --sd-step-header:
-        radial-gradient(38% 95% at 12% 118%, rgba(26, 44, 112, 0.95), transparent 72%),
-        radial-gradient(30% 70% at 44% 112%, rgba(20, 34, 88, 0.95), transparent 70%),
-        radial-gradient(42% 120% at 74% 128%, rgba(26, 44, 112, 0.95), transparent 72%),
-        radial-gradient(22% 60% at 96% 108%, rgba(20, 34, 88, 0.95), transparent 70%),
+        radial-gradient(38% 62% at 12% 124%, rgba(26, 44, 112, 0.95), transparent 72%),
+        radial-gradient(30% 46% at 44% 118%, rgba(20, 34, 88, 0.95), transparent 70%),
+        radial-gradient(42% 78% at 74% 130%, rgba(26, 44, 112, 0.95), transparent 72%),
+        radial-gradient(22% 40% at 96% 114%, rgba(20, 34, 88, 0.95), transparent 70%),
         linear-gradient(180deg, transparent 82%, rgba(15, 26, 69, 0.94) 100%),
         rgba(28, 30, 34, 0.94);
       --sd-step-footer: rgba(16, 18, 21, 0.94);

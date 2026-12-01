@@ -1063,8 +1063,14 @@ function EditProduct() {
   }
 
   return (
-    <div className="min-h-dvh bg-gray-50 pb-10">
-      <div className="sticky top-14 z-20 bg-white/95 backdrop-blur border-b border-gray-300 px-4 h-14 flex items-center justify-between">
+    // From the setup checklist: the setup look (blue wash; the dashboard
+    // header above carries the wave, this bar stays plain).
+    <div className={`min-h-dvh pb-10 ${checklist ? "sd-step-bg" : "bg-gray-50"}`}>
+      <div
+        className={`sticky top-14 z-20 px-4 h-14 flex items-center justify-between ${
+          checklist ? "sd-step-footer" : "bg-white/95 backdrop-blur border-b border-gray-300"
+        }`}
+      >
         <BackButton
           icon="chevron"
           size={18}
@@ -1388,7 +1394,7 @@ function EditProduct() {
             type="button"
             onClick={handleSave}
             disabled={saving || !storeId}
-            className="mx-auto block w-full md:max-w-sm bg-sd-ink text-sd-bg text-sm font-semibold rounded-full py-3.5 disabled:opacity-50 oak-motion-control active:scale-[0.98]"
+            className="mx-auto block w-full md:max-w-sm bg-sd-accent text-sd-on-accent text-[15px] font-semibold rounded-full py-3.5 active:bg-sd-accent-pressed disabled:opacity-50 oak-motion-control active:scale-[0.98]"
           >
             {saving ? "Saving…" : "Save changes"}
           </button>
