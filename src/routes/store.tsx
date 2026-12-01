@@ -20,7 +20,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { StoreHeaderProvider } from "@/context/store-header-provider";
 import { useStoreHeader } from "@/hooks/use-store-header";
 import { useLockedBanner } from "@/components/LockedBanner";
-import { StoreNavHideContext } from "@/components/store/store-nav";
+import { StoreNavHideContext, StoreSetupLookContext } from "@/components/store/store-nav";
 
 export const Route = createFileRoute("/store")({
   // theme-color is NOT declared here any more. The dashboard needs a different
@@ -110,9 +110,16 @@ function StoreLayoutInner() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // A screen opened from the setup checklist (?checklist=true): the setup
   // look -- blue wash, grey header -- so every step reads as one flow.
-  const setupStep = useRouterState({
+  const checklistParam = useRouterState({
     select: (s) => (s.location.search as { checklist?: unknown }).checklist === true,
   });
+  // ...or a page asking for it (the checklist itself, useStoreSetupLook).
+  const [setupLookers, setSetupLookers] = useState(0);
+  const askSetupLook = useCallback(() => {
+    setSetupLookers((n) => n + 1);
+    return () => setSetupLookers((n) => n - 1);
+  }, []);
+  const setupStep = checklistParam || setupLookers > 0;
   // Pages with a bottom bar of their own hide the nav while it's up
   // (useHideStoreNav); a count, so overlapping asks can't reshow it early.
   const [navHiders, setNavHiders] = useState(0);
@@ -174,7 +181,9 @@ function StoreLayoutInner() {
           is up. pb-28 keeps the end of each page clear of it. */}
       <div className="pt-14 pb-28">
         <StoreNavHideContext.Provider value={hideNav}>
-          <Outlet />
+          <StoreSetupLookContext.Provider value={askSetupLook}>
+            <Outlet />
+          </StoreSetupLookContext.Provider>
         </StoreNavHideContext.Provider>
       </div>
       {lockedBanner}

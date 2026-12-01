@@ -8,14 +8,16 @@ import { isInstallablePhone } from "@/lib/platform";
 import { isStandalone } from "@/lib/standalone";
 import { startSetupPostGoal } from "@/lib/setup-post-goal";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useStoreSetupLook } from "@/components/store/store-nav";
 import { payoutStepState, plainStepState, type StepState } from "@/lib/setup-step-state";
 
 function StepNumber({ n }: { n: number }) {
   // Deliberately quiet. These are ordinals, not emphasis -- five solid black
   // circles down the left edge competed with the status marks, which are the
-  // thing on this screen actually carrying information.
+  // thing on this screen actually carrying information. A blue tint, not a
+  // fill: each card's touch of blue without shouting.
   return (
-    <span className="w-5 h-5 rounded-full bg-sd-soft text-sd-ink ring-1 ring-sd-line text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5">
+    <span className="w-5 h-5 rounded-full bg-sd-accent-tint text-sd-accent-ink ring-1 ring-sd-accent/30 text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5">
       {n}
     </span>
   );
@@ -96,6 +98,8 @@ function StatusLabel({ state }: { state: StepState }) {
  *  -- repeating all four requests and showing the seller a second skeleton
  *  after the first had already resolved. */
 export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
+  // The setup look -- blue wash, wavy header -- like every step it leads to.
+  useStoreSetupLook(true);
   const navigate = useNavigate();
   const router = useRouter();
   const { storeId } = useActiveStoreId();
@@ -298,9 +302,11 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
   }
 
   return (
-    <div className="px-4 py-6 font-normal">
-      <h1 className="text-lg font-semibold mb-1">Your online store is starting to take shape</h1>
-      <p className="text-sm text-sd-ink-muted mb-6">We recommend this order for simplicity.</p>
+    <div className="px-4 py-7 font-normal">
+      <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.02em] mb-2">
+        Your online store is starting to take shape
+      </h1>
+      <p className="text-[16px] text-sd-ink-muted mb-9">We recommend this order for simplicity.</p>
       {checklistLoading && (
         <span className="sr-only" role="status">
           Loading your setup checklist
@@ -312,11 +318,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
           ? // Same box as a real row, so nothing moves when the real ones
             // replace it — only the contents resolve.
             Array.from({ length: steps.length }).map((_, i) => (
-              <div
-                key={i}
-                aria-hidden="true"
-                className="flex items-start gap-3 border border-sd-line rounded-2xl p-4"
-              >
+              <div key={i} aria-hidden="true" className="flex items-start gap-3 sd-step-card p-4">
                 <Skeleton className="w-5 h-5 rounded-full shrink-0 mt-0.5" />
                 <Skeleton className="w-[34px] h-[34px] rounded-full shrink-0" />
                 <div className="flex-1 pt-1">
@@ -330,10 +332,10 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
                 key={step.label}
                 type="button"
                 onClick={() => handleStepTap(i)}
-                className="flex items-start gap-3 border border-sd-line rounded-2xl p-4 hover:bg-sd-elevated active:scale-[0.99] active:bg-sd-elevated oak-motion-control text-left"
+                className="flex items-start gap-3 sd-step-card p-4 active:scale-[0.99] oak-motion-control text-left"
               >
                 <StepNumber n={i + 1} />
-                <div className="p-2 rounded-full bg-sd-soft relative">
+                <div className="p-2 rounded-full bg-sd-accent-tint text-sd-accent-ink relative">
                   <step.icon size={18} />
                   <StatusMark state={step.state} />
                 </div>
@@ -401,7 +403,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
                   setOrderWarningKey(null);
                   if (target !== -1) steps[target].go();
                 }}
-                className="rounded-xl bg-sd-ink py-3.5 text-sm font-semibold text-sd-bg"
+                className="rounded-full bg-sd-accent py-3.5 text-sm font-semibold text-sd-on-accent active:bg-sd-accent-pressed"
               >
                 {blockedByInstall ? "Get the webapp" : "Go in order"}
               </button>

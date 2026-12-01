@@ -7,6 +7,17 @@ import { createContext, useContext, useEffect } from "react";
  *  bring the nav back early. */
 export const StoreNavHideContext = createContext<() => () => void>(() => () => {});
 
+/** Pages that want the setup look (blue wash, wavy header) from the layout
+ *  without a ?checklist=true in the URL -- the setup checklist on /store
+ *  itself. Counted like the nav hiders. */
+export const StoreSetupLookContext = createContext<() => () => void>(() => () => {});
+
+/** Give the dashboard layout the setup look while `on` is true. */
+export function useStoreSetupLook(on: boolean) {
+  const register = useContext(StoreSetupLookContext);
+  useEffect(() => (on ? register() : undefined), [on, register]);
+}
+
 /** Hide the store nav while `hide` is true. */
 export function useHideStoreNav(hide: boolean) {
   const register = useContext(StoreNavHideContext);
