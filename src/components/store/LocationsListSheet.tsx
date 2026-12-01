@@ -276,7 +276,7 @@ export function LocationsListSheet({
       </div>
 
       {fromChecklist && (
-        <div className="sticky bottom-0 z-20 px-4 pt-3 oak-safe-bottom sd-step-header shrink-0">
+        <div className="sticky bottom-0 z-20 px-4 pt-3 oak-safe-bottom sd-step-footer shrink-0">
           <button
             type="button"
             onClick={onClose}

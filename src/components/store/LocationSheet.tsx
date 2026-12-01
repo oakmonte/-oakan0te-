@@ -594,7 +594,7 @@ export function LocationSheet({
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-20 px-4 pt-3 oak-safe-bottom sd-step-header shrink-0">
+      <div className="sticky bottom-0 z-20 px-4 pt-3 oak-safe-bottom sd-step-footer shrink-0">
         {checkError && <p className="text-xs text-sd-danger-ink mb-2.5">{checkError}</p>}
         {match ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">

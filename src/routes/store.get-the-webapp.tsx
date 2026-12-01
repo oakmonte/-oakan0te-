@@ -65,7 +65,7 @@ function GetTheWebappPage() {
 
   if (installed) {
     return (
-      <div className="min-h-dvh sd-step-bg px-4 py-6">
+      <div className="px-4 py-6">
         <div className="flex flex-col items-center text-center gap-3 sd-step-card p-8 animate-in fade-in duration-300">
           <div className="p-3 rounded-full bg-sd-accent">
             <Check size={20} className="text-sd-on-accent" />
@@ -90,7 +90,7 @@ function GetTheWebappPage() {
 
   return (
     <DesktopPanel>
-      <div className="min-h-dvh sd-step-bg px-4 py-6 md:px-6 md:pt-6 md:rounded-3xl">
+      <div className="px-4 py-6 md:px-0 md:pt-0">
         <h1 className="text-lg font-semibold mb-1">Get the webapp</h1>
         <p className="text-sm text-sd-ink-muted mb-6">
           Put Oakmonte on your home screen. Everything after this — your orders, your camera, your

@@ -108,6 +108,11 @@ function StoreLayoutInner() {
   // happens after the navigation, so neither problem can arise. The backdrop
   // and the X still close it directly — those really are dismissals in place.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // A screen opened from the setup checklist (?checklist=true): the setup
+  // look -- blue wash, grey header -- so every step reads as one flow.
+  const setupStep = useRouterState({
+    select: (s) => (s.location.search as { checklist?: unknown }).checklist === true,
+  });
   // Pages with a bottom bar of their own hide the nav while it's up
   // (useHideStoreNav); a count, so overlapping asks can't reshow it early.
   const [navHiders, setNavHiders] = useState(0);
@@ -141,8 +146,12 @@ function StoreLayoutInner() {
   }, [user]);
 
   return (
-    <div className="min-h-dvh bg-sd-bg text-sd-ink">
-      <div className="fixed inset-x-0 top-0 z-30 bg-sd-surface border-b border-sd-line px-4 h-14 flex items-center justify-between">
+    <div className={`min-h-dvh text-sd-ink ${setupStep ? "sd-step-bg" : "bg-sd-bg"}`}>
+      <div
+        className={`fixed inset-x-0 top-0 z-30 px-4 h-14 flex items-center justify-between ${
+          setupStep ? "sd-step-header" : "bg-sd-surface border-b border-sd-line"
+        }`}
+      >
         <button
           onClick={() => setDrawerOpen(true)}
           className="-ml-2.5 grid h-11 w-11 place-items-center oak-motion-control active:scale-90"

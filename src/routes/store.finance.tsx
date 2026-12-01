@@ -163,18 +163,16 @@ function FinancePage() {
           Where your payouts go once your store starts selling.
         </p>
 
-        {account === undefined && (
-          <div className="border border-sd-line rounded-2xl h-32 bg-sd-elevated animate-pulse" />
-        )}
+        {account === undefined && <div className="sd-step-card h-32 animate-pulse" />}
 
         {account === null && (
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
-            className="w-full flex flex-col items-center gap-3 border border-dashed border-sd-line rounded-2xl p-8 text-center oak-motion-control animate-in fade-in duration-300"
+            className="w-full flex flex-col items-center gap-3 sd-step-card p-8 text-center oak-motion-control animate-in fade-in duration-300"
           >
-            <div className="p-3 rounded-full bg-sd-soft">
-              <Landmark size={20} className="text-sd-ink-muted" />
+            <div className="p-3 rounded-full bg-sd-accent-tint">
+              <Landmark size={20} className="text-sd-accent-ink" />
             </div>
             <div>
               <p className="text-sm font-medium text-sd-ink">Give us your bank account</p>
@@ -250,7 +248,7 @@ function FinancePage() {
               type="button"
               onClick={handleNext}
               disabled={nextBusy}
-              className="w-full bg-sd-ink text-sd-bg text-sm font-semibold rounded-full py-4 oak-motion-control active:scale-[0.98] disabled:opacity-60"
+              className="w-full bg-sd-accent text-sd-on-accent text-[15px] font-semibold rounded-full py-4 oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed disabled:opacity-60"
             >
               Next
             </button>
