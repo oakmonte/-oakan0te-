@@ -179,9 +179,17 @@
        the screen has layers instead of one flat colour (Diadem, 2026-12-01).
        Used through the sd-step-* utilities below. */
     --sd-step-bg: linear-gradient(180deg, #e8edff 0%, #f3f5fc 34%, #f6f7f9 70%);
-    /* The page's blue wash carried up into the header, a shade deeper at the
-       top, so header and page read as one gradient. */
-    --sd-step-header: linear-gradient(180deg, rgba(212, 221, 255, 0.96), rgba(232, 237, 255, 0.94));
+    /* Grey, with the page's blue wash rising into it in uneven waves: soft
+       blue blobs of different sizes and heights along the bottom edge, then a
+       thin band at the very bottom matching the top of --sd-step-bg, so
+       there's no seam with the page. */
+    --sd-step-header:
+      radial-gradient(38% 95% at 12% 118%, rgba(206, 217, 255, 0.95), transparent 72%),
+      radial-gradient(30% 70% at 44% 112%, rgba(214, 223, 255, 0.95), transparent 70%),
+      radial-gradient(42% 120% at 74% 128%, rgba(206, 217, 255, 0.95), transparent 72%),
+      radial-gradient(22% 60% at 96% 108%, rgba(214, 223, 255, 0.95), transparent 70%),
+      linear-gradient(180deg, transparent 82%, rgba(232, 237, 255, 0.94) 100%),
+      rgba(236, 238, 242, 0.94);
     --sd-step-footer: rgba(246, 247, 249, 0.94);
     --sd-step-card: #ffffff;
     --sd-step-edge: rgba(10, 10, 10, 0.08);
@@ -240,7 +248,13 @@
       --sd-focus: #6e8cff;
 
       --sd-step-bg: linear-gradient(180deg, #0f1a45 0%, #080d22 30%, #000000 68%);
-      --sd-step-header: linear-gradient(180deg, rgba(24, 40, 104, 0.96), rgba(15, 26, 69, 0.94));
+      --sd-step-header:
+        radial-gradient(38% 95% at 12% 118%, rgba(26, 44, 112, 0.95), transparent 72%),
+        radial-gradient(30% 70% at 44% 112%, rgba(20, 34, 88, 0.95), transparent 70%),
+        radial-gradient(42% 120% at 74% 128%, rgba(26, 44, 112, 0.95), transparent 72%),
+        radial-gradient(22% 60% at 96% 108%, rgba(20, 34, 88, 0.95), transparent 70%),
+        linear-gradient(180deg, transparent 82%, rgba(15, 26, 69, 0.94) 100%),
+        rgba(28, 30, 34, 0.94);
       --sd-step-footer: rgba(16, 18, 21, 0.94);
       --sd-step-card: #101215;
       --sd-step-edge: rgba(255, 255, 255, 0.09);
