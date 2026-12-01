@@ -193,6 +193,11 @@
     --sd-step-footer: rgba(246, 247, 249, 0.94);
     --sd-step-card: #ffffff;
     --sd-step-edge: rgba(10, 10, 10, 0.08);
+    /* Cards have to lift off the blue wash, not sink into it: an edge plus a
+       soft drop, and in dark a lighter card with a lit top edge. */
+    --sd-step-card-edge: rgba(33, 81, 245, 0.14);
+    --sd-step-card-shadow:
+      0 12px 32px -16px rgba(33, 81, 245, 0.35), 0 2px 6px rgba(10, 10, 10, 0.04);
   }
 
   /* The dark scheme. The surface ramp is the existing --color-chat-* set that
@@ -256,8 +261,11 @@
         linear-gradient(180deg, transparent 82%, rgba(15, 26, 69, 0.94) 100%),
         rgba(28, 30, 34, 0.94);
       --sd-step-footer: rgba(16, 18, 21, 0.94);
-      --sd-step-card: #101215;
+      --sd-step-card: #1b1e24;
       --sd-step-edge: rgba(255, 255, 255, 0.09);
+      --sd-step-card-edge: rgba(255, 255, 255, 0.16);
+      --sd-step-card-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 40px -14px rgba(0, 0, 0, 0.85);
 
       /* shadcn's tokens, remapped to the same ramp so Dialog, AlertDialog,
          Skeleton and Switch match the rest of the dashboard. NOT the stock
@@ -1249,7 +1257,8 @@ body.oak-page-sheet-open [data-app-root] {
 }
 @utility sd-step-card {
   background: var(--sd-step-card);
-  border: 1px solid var(--sd-step-edge);
+  border: 1px solid var(--sd-step-card-edge);
+  box-shadow: var(--sd-step-card-shadow);
   border-radius: 1.5rem;
 }
 
