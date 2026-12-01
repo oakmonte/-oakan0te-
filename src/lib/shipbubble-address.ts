@@ -5,6 +5,12 @@
 // ("Covenant University, KM 10 Idiroko Rd"), "Ogun State" rather than "Ogun",
 // or a GPS pin that disagrees with the text. Each step drops one of those.
 //
+// The pin is the big one. Logged 2026-12-01 (a seller on Covenant
+// University's campus): every version sent WITH the phone's pin failed, and
+// the same text without it passed. So each version is tried with the pin and
+// then straight away without it -- the fullest text that works wins, rather
+// than the plainest.
+//
 // Shared by the seller's pickup-location check and the buyer's checkout check,
 // so both get the same chances.
 
@@ -30,12 +36,11 @@ export function addressAttempts(full: string, loose: string, hasPin: boolean): A
     if (out.some((a) => a.text === text && a.usePin === usePin)) return;
     out.push({ text, usePin });
   };
-  add(full, hasPin);
-  if (loose) add(loose, hasPin);
-  const plain = plainAddress(loose || full);
-  add(plain, hasPin);
-  // Last: the plain text alone, in case the pin is what it disagrees with.
-  if (hasPin) add(plain, false);
+  const texts = [full, loose, plainAddress(loose || full)].filter(Boolean);
+  for (const text of texts) {
+    if (hasPin) add(text, true);
+    add(text, false);
+  }
   return out;
 }
 

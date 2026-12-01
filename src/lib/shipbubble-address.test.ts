@@ -15,7 +15,7 @@ describe("plainAddress", () => {
 });
 
 describe("addressAttempts", () => {
-  test("full, loose, plain, then plain without the pin", () => {
+  test("each version with the pin, then without it", () => {
     const a = addressAttempts(
       "Covenant University, KM 10 Idiroko Rd, Chapel, Ota, Ogun State, Nigeria, 112104",
       "Covenant University, KM 10 Idiroko Rd, Ota, Ogun State, Nigeria",
@@ -23,7 +23,9 @@ describe("addressAttempts", () => {
     );
     expect(a.map((x) => [x.text, x.usePin])).toEqual([
       ["Covenant University, KM 10 Idiroko Rd, Chapel, Ota, Ogun State, Nigeria, 112104", true],
+      ["Covenant University, KM 10 Idiroko Rd, Chapel, Ota, Ogun State, Nigeria, 112104", false],
       ["Covenant University, KM 10 Idiroko Rd, Ota, Ogun State, Nigeria", true],
+      ["Covenant University, KM 10 Idiroko Rd, Ota, Ogun State, Nigeria", false],
       ["KM 10 Idiroko Rd, Ota, Ogun, Nigeria", true],
       ["KM 10 Idiroko Rd, Ota, Ogun, Nigeria", false],
     ]);
