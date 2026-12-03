@@ -7,18 +7,18 @@
 //
 // The round trip keeps the web flow exactly: same Google client, same
 // redirect, https://oakmonte.store/auth/callback. The app marks the attempt as
-// its own (a state prefix for Google, an `app=1` query for Supabase/Apple) and
-// the return reaches the app one of two ways:
+// its own (a state prefix for Google, an `app=1` query for Supabase/Apple).
+// The return lands on /auth/callback in that browser, which sees the app's
+// mark, knows it is in the wrong place, and forwards everything to
+// store.oakmonte.app://auth/callback (on Android an intent: URL naming the
+// app's package, so no other app can take it).
 //
-//   1. App Link. android/app/src/main/AndroidManifest.xml claims exactly
-//      /auth/callback, verified by public/.well-known/assetlinks.json, so
-//      Chrome hands the URL straight to the app without loading it.
-//   2. Bounce. If Chrome loads the page anyway (the link isn't verified for
-//      this build's signing key yet), /auth/callback sees the app's mark,
-//      knows it is in the wrong place, and forwards everything to
-//      store.oakmonte.app://auth/callback.
+// Not an App Link / universal link on /auth/callback, on purpose: the phone's
+// browser would then hand the website's own sign-ins to the app too, and the
+// app doesn't hold their nonce. (Android manifest and iOS AASA both claim no
+// paths for it.)
 //
-// Either way the app receives a URL, turns it back into /auth/callback on our
+// The app receives that URL, turns it back into /auth/callback on our
 // own origin (appReturnPath) and loads it in the WebView, where the ordinary
 // web callback finishes the sign-in. That page holds the nonce / PKCE verifier
 // that the attempt stored before leaving, which is also why a token caught in

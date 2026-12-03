@@ -1,8 +1,18 @@
 # CLAUDE.md
 
 Oakmonte — content-driven fashion marketplace. TanStack Start (React 19, file-based routing),
-Tailwind v4, deployed to Vercel. Mobile-first **webapp** — never suggest React Native or
-native-only APIs.
+Tailwind v4, deployed to Vercel. Mobile-first **webapp** — the web app is the product; never
+suggest React Native.
+
+## Native apps (Capacitor, since 2026-12-01)
+
+The Android/iOS apps (`store.oakmonte.app`) are a Capacitor 8 shell that loads the live site
+(`capacitor.config.ts`), so web changes reach the apps with each Vercel deploy. Native APIs run
+only behind `isNativeApp()` (`src/lib/native/platform.ts`), from modules imported dynamically, and
+the website must behave exactly as before. Android code is in `android/`, iOS in `ios/`; build steps
+and gotchas in `native/README.md`. Don't add hosts to `server.allowNavigation` (it grants them the
+native bridge; see `OakmonteWebViewClient.java`). Push tokens live in `push_devices` (service role
+only); senders are `src/lib/push.server.ts` (FCM) and `push-apns.server.ts`.
 
 Don't rewrite pushed history (force push / rebase / amend / squash) — the remote is shared.
 

@@ -30,24 +30,15 @@
             <!--
               Sign-in coming back from the system browser (src/lib/native/oauth.ts).
               Google refuses to sign in inside a WebView, so sign-in runs in a
-              Chrome Custom Tab and returns to https://oakmonte.store/auth/callback.
-              With this App Link verified (public/.well-known/assetlinks.json),
-              Chrome hands that URL straight to the app. Only this one path:
-              every other oakmonte.store link keeps opening in the browser.
-            -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="oakmonte.store" />
-                <data android:path="/auth/callback" />
-            </intent-filter>
+              Chrome Custom Tab, returns to https://oakmonte.store/auth/callback
+              there, and that page bounces an app-started sign-in (marked by its
+              state) to store.oakmonte.app://auth/callback, via an intent: URL
+              naming this package.
 
-            <!--
-              Fallback when the App Link isn't verified (a sideloaded build whose
-              signing key isn't in assetlinks.json yet): the callback page, open
-              in the Custom Tab, bounces to store.oakmonte.app://auth/callback.
+              Deliberately NOT an App Link on /auth/callback: Chrome would then
+              hand the WEBSITE's own Google sign-ins on this phone to the app,
+              which doesn't hold their nonce, and website sign-in would break
+              for everyone who has the app installed.
             -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
