@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronDown, ShoppingBag, Store, Upload, Check, X } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { authedFetch } from "@/lib/authed-fetch";
@@ -7,6 +7,8 @@ import { useActiveStoreId } from "@/hooks/use-own-store";
 import { Spinner } from "@/components/spinner";
 import { csvFileProblem } from "@/lib/csv-file-check";
 import { DesktopPanel } from "@/components/store/DesktopPanel";
+import { isNativeApp } from "@/lib/native/platform";
+import { openSignInBrowser } from "@/lib/native/oauth";
 
 export const Route = createFileRoute("/store/products_/upload")({
   component: ProductsUpload,
@@ -144,18 +146,27 @@ function ProductsUpload() {
   // What this store has connected; "Import my … products" only appears once
   // there's a connection to import from.
   const [connected, setConnected] = useState({ shopify: false, bumpa: false });
+  const loadConnections = useCallback(async () => {
+    try {
+      const res = await authedFetch("/api/store/connections");
+      const data = (res.ok ? await res.json() : null) as {
+        shopify?: boolean;
+        bumpa?: boolean;
+      } | null;
+      return data ? { shopify: !!data.shopify, bumpa: !!data.bumpa } : null;
+    } catch {
+      return null;
+    }
+  }, []);
   useEffect(() => {
     let cancelled = false;
-    void authedFetch("/api/store/connections")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { shopify?: boolean; bumpa?: boolean } | null) => {
-        if (!cancelled && data) setConnected({ shopify: !!data.shopify, bumpa: !!data.bumpa });
-      })
-      .catch(() => undefined);
+    void loadConnections().then((next) => {
+      if (!cancelled && next) setConnected(next);
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadConnections]);
   const [job, setJob] = useState<JobStatus | null>(null);
 
   const shopifyPicker = useFilePicker();
@@ -268,6 +279,17 @@ function ProductsUpload() {
       if (!res.ok || !data.url) throw new Error(data.error ?? "Could not start Shopify connect");
       // Shopify's own consent screen is where the merchant actually
       // authorizes — nothing here can or should skip that step.
+      if (isNativeApp()) {
+        // The app can't navigate away to myshopify.com (it would land in
+        // Chrome and leave this page spinning). Approve in the phone's browser
+        // instead; when it closes, the server already has the connection.
+        await openSignInBrowser(data.url);
+        const next = await loadConnections();
+        if (next) setConnected(next);
+        if (next?.shopify) setConnectedNote("shopify");
+        setBusy(false);
+        return;
+      }
       window.location.href = data.url;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect Shopify");

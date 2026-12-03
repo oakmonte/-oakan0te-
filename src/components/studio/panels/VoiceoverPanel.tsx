@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { StudioSheet } from "../controls";
 import { formatTimecode } from "@/lib/studio/types";
+import { canOpenAppSettings } from "@/lib/native/settings";
 
 // Talk over the video. Recorded in the app, never picked from the phone: a
 // sound on a post is Oakmonte distributing it, and the one sound a seller
@@ -58,7 +59,11 @@ export function VoiceoverPanel({
         audio: { echoCancellation: true, noiseSuppression: true },
       });
     } catch {
-      setError("Oakmonte needs your microphone for this. Allow it in your browser's settings.");
+      setError(
+        canOpenAppSettings()
+          ? "Oakmonte needs your microphone for this. Turn on Microphone in Oakmonte's settings (phone Settings → Apps → Oakmonte → Permissions)."
+          : "Oakmonte needs your microphone for this. Allow it in your browser's settings.",
+      );
       return;
     }
     const mimeType = recorderMime();

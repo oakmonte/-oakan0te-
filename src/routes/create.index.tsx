@@ -51,6 +51,7 @@ import { CAMERA_LAYOUTS } from "@/components/camera/layout-data";
 import type { CameraLayout, LayoutCell } from "@/components/camera/layout-data";
 import { useLockedViewport } from "@/hooks/use-locked-viewport";
 import { GLASS_RIM, glassClear } from "@/lib/liquid-glass";
+import { canOpenAppSettings, isPermissionRefusal, openAppSettings } from "@/lib/native/settings";
 
 export const Route = createFileRoute("/create/")({
   // `?tab=create` opens straight onto the CREATE panel instead of the camera.
@@ -399,6 +400,19 @@ function CreatePage() {
   // the per-cell preview <video> elements — which hold their own srcObject
   // outside the effect that owns streamRef — know to rebind to it.
   const [streamVersion, setStreamVersion] = useState(0);
+  // Camera permission refused. The browser can't ask again on its own, so the
+  // viewfinder says so instead of staying black; `cameraAttempt` retries when
+  // the page comes back into view (back from the phone's Settings).
+  const [cameraBlocked, setCameraBlocked] = useState(false);
+  const [cameraAttempt, setCameraAttempt] = useState(0);
+  useEffect(() => {
+    if (!cameraBlocked) return;
+    const retry = () => {
+      if (document.visibilityState === "visible") setCameraAttempt((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", retry);
+    return () => document.removeEventListener("visibilitychange", retry);
+  }, [cameraBlocked]);
 
   useEffect(() => {
     let cancelled = false;
@@ -438,6 +452,7 @@ function CreatePage() {
         // carried-over value here.
         advancedConstraintsRef.current = {};
         if (videoRef.current) videoRef.current.srcObject = stream;
+        setCameraBlocked(false);
         setStreamVersion((v) => v + 1);
 
         const track = stream.getVideoTracks()[0];
@@ -451,6 +466,7 @@ function CreatePage() {
         setCssZoomScale(1);
       } catch (err) {
         console.error("Camera access failed:", err);
+        if (!cancelled && isPermissionRefusal(err)) setCameraBlocked(true);
       }
     }
     start();
@@ -458,7 +474,7 @@ function CreatePage() {
       cancelled = true;
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
-  }, [facing]);
+  }, [facing, cameraAttempt]);
 
   // Rebind every per-cell live-preview video to the current stream whenever
   // it changes — these elements set srcObject imperatively via ref callback
@@ -1573,6 +1589,7 @@ function CreatePage() {
             transition: pinchStateRef.current ? "none" : "transform 100ms ease-out",
           }}
         />
+        {cameraBlocked && <CameraBlockedNotice />}
 
         {focusPoint && (
           <div
@@ -2308,6 +2325,30 @@ function CreatePage() {
         onChange={setSelectedLayoutId}
         onToggleSave={toggleLayoutSaved}
       />
+    </div>
+  );
+}
+
+/** Shown over the viewfinder when camera permission was refused. */
+function CameraBlockedNotice() {
+  const inApp = canOpenAppSettings();
+  return (
+    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black px-8 text-center text-white">
+      <p className="text-[17px] font-semibold">Camera is off for Oakmonte</p>
+      <p className="text-[14px] leading-snug text-white/70">
+        {inApp
+          ? "Turn on Camera (and Microphone for sound) in Oakmonte's settings, then come back."
+          : "Allow camera access for this site in your browser's settings, then reload the page."}
+      </p>
+      {inApp && (
+        <button
+          type="button"
+          onClick={() => void openAppSettings()}
+          className="mt-2 rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-black"
+        >
+          Open settings
+        </button>
+      )}
     </div>
   );
 }
