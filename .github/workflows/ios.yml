@@ -1,0 +1,303 @@
+# iOS app (Capacitor shell around https://oakmonte.store), built on GitHub's
+# macOS runners because there's no Mac here. Free for a public repo.
+#
+# simulator  -- every push that touches the iOS side: builds the app for the
+#               simulator, boots an iPhone, launches it, and uploads a
+#               screenshot plus the app's log (Actions run -> Artifacts).
+# testflight -- pushes to sellers-only, or a manual run: archives a Release
+#               build, signs it in the cloud and uploads it to TestFlight.
+#               Skipped (not failed) until the secrets below exist.
+#
+# Secrets for testflight (Settings -> Secrets and variables -> Actions):
+#   APP_STORE_CONNECT_API_KEY_ID   key ID of an App Store Connect API key
+#   APP_STORE_CONNECT_ISSUER_ID    issuer ID shown above the keys list
+#   APP_STORE_CONNECT_API_KEY_P8   full contents of the downloaded .p8 file
+#   APPLE_TEAM_ID                  10-character team ID
+# The API key needs the Admin role: cloud signing creates the certificate and
+# provisioning profile itself, and lower roles can't.
+#
+# Temporary fallback: until package.json carries the Capacitor deps (another
+# branch adds them, with capacitor.config.ts and native/www), the "Capacitor
+# deps" step adds them CI-only and writes a stand-in config. Nothing is
+# committed. Delete that step once package.json has @capacitor/ios.
+name: iOS
+
+on:
+  push:
+    branches: ["claude/native-ios-*", sellers-only]
+    paths:
+      - "ios/**"
+      - capacitor.config.ts
+      - package.json
+      - bun.lock
+      - "native/**"
+      - .github/workflows/ios.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+
+      - name: Capacitor deps (temporary fallback)
+        run: |
+          set -euo pipefail
+          if ! grep -q '"@capacitor/ios"' package.json; then
+            echo "package.json has no Capacitor deps yet -- adding them for this run only"
+            bun add --exact \
+              @capacitor/cli@8.6.3 @capacitor/core@8.6.3 @capacitor/ios@8.6.3 \
+              @capacitor/app@8.1.2 @capacitor/browser@8.0.5 @capacitor/filesystem@8.1.6 \
+              @capacitor/push-notifications@8.1.3 @capacitor/share@8.0.3 \
+              @capacitor/splash-screen@8.0.2 @capacitor/status-bar@8.0.4
+          fi
+          if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
+            echo "No capacitor.config.ts -- writing a stand-in capacitor.config.json"
+            cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "store.oakmonte.app",
+            "appName": "Oakmonte",
+            "webDir": "native/www",
+            "appendUserAgent": "OakmonteApp",
+            "server": {
+              "url": "https://oakmonte.store",
+              "appStartPath": "/welcome",
+              "errorPath": "app-offline.html"
+            },
+            "plugins": {
+              "SplashScreen": {
+                "launchAutoHide": false,
+                "backgroundColor": "#ffffff",
+                "showSpinner": false
+              }
+            }
+          }
+          EOF
+          fi
+          mkdir -p native/www
+          [ -f native/www/index.html ] || printf '<!doctype html><html><head><meta charset="utf-8"><title>Oakmonte</title></head><body></body></html>\n' > native/www/index.html
+          [ -f native/www/app-offline.html ] || printf '<!doctype html><html><head><meta charset="utf-8"><title>Offline</title></head><body><p>You are offline.</p></body></html>\n' > native/www/app-offline.html
+
+      - run: bunx cap sync ios
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          XCODE=$(ls -d /Applications/Xcode_2*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 \
+            | tee build/xcodebuild-simulator.log \
+            | if command -v xcbeautify >/dev/null; then xcbeautify; else cat; fi
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: xcodebuild-simulator-log
+          path: build/xcodebuild-simulator.log
+          retention-days: 7
+
+      - name: Boot an iPhone simulator
+        run: |
+          set -euo pipefail
+          # Newest iOS runtime, last iPhone listed for it.
+          UDID=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[]
+              | select(.key | test("SimRuntime\\.iOS-"))
+              | .key as $k
+              | .value[] | select(.name | startswith("iPhone"))
+              | {udid, name, v: ($k | capture("iOS-(?<a>\\d+)-(?<b>\\d+)") | [(.a|tonumber), (.b|tonumber)])}]
+            | sort_by(.v) | last | .udid')
+          if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
+            echo "No available iPhone simulator"; xcrun simctl list devices available; exit 1
+          fi
+          xcrun simctl list devices available | grep "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Install, launch and capture
+        run: |
+          set -uo pipefail
+          mkdir -p sim-artifacts
+          xcrun simctl install "$SIM_UDID" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$SIM_UDID" store.oakmonte.app
+          sleep 25
+          xcrun simctl io "$SIM_UDID" screenshot sim-artifacts/launch.png || true
+          xcrun simctl spawn "$SIM_UDID" log show --last 2m --predicate 'process == "App"' \
+            > sim-artifacts/app.log 2>&1 || true
+          if xcrun simctl spawn "$SIM_UDID" launchctl list | grep -q 'store.oakmonte.app'; then
+            echo "App is running after 25s"
+          else
+            echo "::error::App is not running 25s after launch (crashed or exited) -- see app.log"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-launch
+          path: sim-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  testflight:
+    needs: simulator
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/sellers-only'
+    runs-on: macos-26
+    timeout-minutes: 45
+    # Same env-flag pattern as ci.yml's e2e job: skipped until the secrets exist.
+    env:
+      HAS_ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID != '' }}
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - name: No App Store Connect key yet
+        if: env.HAS_ASC_KEY != 'true'
+        run: echo "APP_STORE_CONNECT_API_KEY_ID is not set -- skipping TestFlight upload."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_ASC_KEY == 'true'
+      - uses: oven-sh/setup-bun@v2
+        if: env.HAS_ASC_KEY == 'true'
+      - run: bun install --frozen-lockfile
+        if: env.HAS_ASC_KEY == 'true'
+
+      - name: Capacitor deps (temporary fallback)
+        if: env.HAS_ASC_KEY == 'true'
+        run: |
+          set -euo pipefail
+          if ! grep -q '"@capacitor/ios"' package.json; then
+            bun add --exact \
+              @capacitor/cli@8.6.3 @capacitor/core@8.6.3 @capacitor/ios@8.6.3 \
+              @capacitor/app@8.1.2 @capacitor/browser@8.0.5 @capacitor/filesystem@8.1.6 \
+              @capacitor/push-notifications@8.1.3 @capacitor/share@8.0.3 \
+              @capacitor/splash-screen@8.0.2 @capacitor/status-bar@8.0.4
+          fi
+          if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
+            cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "store.oakmonte.app",
+            "appName": "Oakmonte",
+            "webDir": "native/www",
+            "appendUserAgent": "OakmonteApp",
+            "server": {
+              "url": "https://oakmonte.store",
+              "appStartPath": "/welcome",
+              "errorPath": "app-offline.html"
+            },
+            "plugins": {
+              "SplashScreen": {
+                "launchAutoHide": false,
+                "backgroundColor": "#ffffff",
+                "showSpinner": false
+              }
+            }
+          }
+          EOF
+          fi
+          mkdir -p native/www
+          [ -f native/www/index.html ] || printf '<!doctype html><html><head><meta charset="utf-8"><title>Oakmonte</title></head><body></body></html>\n' > native/www/index.html
+          [ -f native/www/app-offline.html ] || printf '<!doctype html><html><head><meta charset="utf-8"><title>Offline</title></head><body><p>You are offline.</p></body></html>\n' > native/www/app-offline.html
+
+      - run: bunx cap sync ios
+        if: env.HAS_ASC_KEY == 'true'
+
+      - name: Select Xcode
+        if: env.HAS_ASC_KEY == 'true'
+        run: |
+          set -euo pipefail
+          XCODE=$(ls -d /Applications/Xcode_2*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Write App Store Connect key
+        if: env.HAS_ASC_KEY == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/private_keys
+          KEY_PATH="$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Archive (Release, cloud signing)
+        if: env.HAS_ASC_KEY == 'true'
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive archive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 \
+            | tee build/xcodebuild-archive.log \
+            | if command -v xcbeautify >/dev/null; then xcbeautify; else cat; fi
+
+      - name: Export and upload to TestFlight
+        if: env.HAS_ASC_KEY == 'true'
+        run: |
+          set -o pipefail
+          cat > build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath build/App.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 \
+            | tee build/xcodebuild-export.log \
+            | if command -v xcbeautify >/dev/null; then xcbeautify; else cat; fi
+
+      - name: Delete App Store Connect key
+        if: always()
+        run: rm -rf ~/private_keys
+
+      - uses: actions/upload-artifact@v4
+        if: failure() && env.HAS_ASC_KEY == 'true'
+        with:
+          name: xcodebuild-release-logs
+          path: build/*.log
+          if-no-files-found: ignore
+          retention-days: 7

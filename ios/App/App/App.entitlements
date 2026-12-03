@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Push. "development" is right: exporting for TestFlight / the App Store re-signs it as
+	     "production", the APNs host the server uses (src/lib/apns.server.ts). -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- Native Sign in with Apple (AppleSignInPlugin.swift). -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
+	<!-- Universal links and passkeys. Both need oakmonte.store/.well-known/apple-app-site-association
+	     to name TEAMID.store.oakmonte.app (served once APPLE_TEAM_ID is set in Vercel).
+	     webcredentials is what lets WebAuthn (src/routes/passkey.tsx) work inside the web view. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:oakmonte.store</string>
+		<string>webcredentials:oakmonte.store</string>
+	</array>
+</dict>
+</plist>

@@ -201,10 +201,17 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
     setError(null);
     setBusy("apple");
     markOAuthStarted("apple");
-    const { error: oauthError } = await signInWithApple();
-    if (oauthError) {
-      setError(oauthError.message);
+    const result = await signInWithApple();
+    if (result.error) {
+      setError(result.error.message);
       setBusy(null);
+      return;
+    }
+    // The iOS app signs in on the spot (native sheet, no redirect): finish
+    // here. A cancelled sheet comes back with neither a user nor an error.
+    if ("userId" in result) {
+      if (result.userId) await finish(result.userId);
+      else setBusy(null);
     }
   };
 

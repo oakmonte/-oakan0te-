@@ -441,6 +441,18 @@ export const APPLE_SIGN_IN_ENABLED = true;
  *  already falls back to the chosen username, so nothing downstream breaks --
  *  don't "fix" it by reaching for user_metadata.full_name here. */
 export async function signInWithApple() {
+  // The iOS app: Apple's own sheet, no browser round trip, signed in on return
+  // (src/lib/native/apple-sign-in.ts). The caller finishes like a passkey
+  // sign-in when `userId` comes back. Browsers have no window.Capacitor, so
+  // the website never even loads that module.
+  if ("Capacitor" in window) {
+    const native = await import("@/lib/native/apple-sign-in");
+    if (native.canUseNativeAppleSignIn()) {
+      const { userId, error } = await native.signInWithAppleNative();
+      return { data: null, error, userId };
+    }
+  }
+
   if (isStandalone()) {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "apple",
