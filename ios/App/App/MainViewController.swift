@@ -3,7 +3,8 @@ import WebKit
 import Capacitor
 
 /// The app's root view controller: Capacitor's bridge plus the plugins that live in this app
-/// target rather than on npm (AppleSignInPlugin, WebAuthSessionPlugin, GalleryPlugin).
+/// target rather than on npm (AppleSignInPlugin, WebAuthSessionPlugin,
+/// GalleryPlugin, PaymentNavigationPlugin).
 ///
 /// Camera and microphone need nothing here. Capacitor's web view delegate grants the page's
 /// getUserMedia request itself, so the only prompt is iOS's own (Info.plist's
@@ -13,6 +14,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AppleSignInPlugin())
         bridge?.registerPluginInstance(WebAuthSessionPlugin())
         bridge?.registerPluginInstance(GalleryPlugin())
+        bridge?.registerPluginInstance(PaymentNavigationPlugin())
 
         // Swiping in from the left edge goes back, as it does in Safari and in the installed
         // web app. use-overlay-history.ts depends on it: every sheet pushes a history entry so

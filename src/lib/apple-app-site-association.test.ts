@@ -33,14 +33,10 @@ describe("buildAppleAppSiteAssociation", () => {
     expect(detail.appIDs).toEqual([`${TEAM}.${BUNDLE}`]);
   });
 
-  test("excludes come before the catch-all, which is last", () => {
-    const last = detail.components.at(-1)!;
-    expect(last["/"]).toBe("*");
-    expect(last.exclude).toBeUndefined();
-    const rest = detail.components.slice(0, -1);
-    expect(rest.length).toBeGreaterThan(0);
-    expect(rest.every((c) => c.exclude === true)).toBe(true);
-    expect(rest.map((c) => c["/"])).toEqual(
+  test("claims no paths yet: every component is an exclude", () => {
+    expect(detail.components.length).toBeGreaterThan(0);
+    expect(detail.components.every((c) => c.exclude === true)).toBe(true);
+    expect(detail.components.map((c) => c["/"])).toEqual(
       expect.arrayContaining(["/api/*", "/.well-known/*", "/auth/*", "/order/*", "/staff*"]),
     );
   });

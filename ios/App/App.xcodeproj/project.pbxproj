@@ -20,6 +20,7 @@
 		7A11E00000000000000000B3 /* WebAuthSessionPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A3 /* WebAuthSessionPlugin.swift */; };
 		7A11E00000000000000000B6 /* GalleryPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A6 /* GalleryPlugin.swift */; };
 		7A11E00000000000000000B4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A4 /* PrivacyInfo.xcprivacy */; };
+		7A11E00000000000000000B7 /* PaymentNavigationPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A7 /* PaymentNavigationPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,6 +40,7 @@
 		7A11E00000000000000000A6 /* GalleryPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryPlugin.swift; sourceTree = "<group>"; };
 		7A11E00000000000000000A4 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7A11E00000000000000000A5 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		7A11E00000000000000000A7 /* PaymentNavigationPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentNavigationPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -73,6 +75,7 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				7A11E00000000000000000A7 /* PaymentNavigationPlugin.swift */,
 				7A11E00000000000000000A5 /* App.entitlements */,
 				7A11E00000000000000000A4 /* PrivacyInfo.xcprivacy */,
 				7A11E00000000000000000A6 /* GalleryPlugin.swift */,
@@ -172,6 +175,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7A11E00000000000000000B7 /* PaymentNavigationPlugin.swift in Sources */,
 				7A11E00000000000000000B6 /* GalleryPlugin.swift in Sources */,
 				7A11E00000000000000000B3 /* WebAuthSessionPlugin.swift in Sources */,
 				7A11E00000000000000000B2 /* AppleSignInPlugin.swift in Sources */,

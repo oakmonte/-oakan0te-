@@ -38,8 +38,11 @@ export const APPLINK_COMPONENTS: readonly Component[] = [
   { "/": "/order/*", exclude: true, comment: "payment returns" },
   // Staff tools are web-only (covers /staff, /staff/* and /staff-open).
   { "/": "/staff*", exclude: true, comment: "staff tools" },
-  // Everything else opens in the app.
-  { "/": "*", comment: "everything else" },
+  // Nothing is claimed yet (agreed with the Android app, 2026-12-03): every
+  // link still opens in the browser. Universal links for shared posts, orders
+  // and messages come later, for both apps at once, by adding a catch-all
+  // { "/": "*" } here, after the excludes. The file is still needed now for
+  // passkeys (webcredentials below).
 ];
 
 export type AppleAppSiteAssociation = {
