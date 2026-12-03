@@ -49,6 +49,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WhatsYourStyleRouteImport } from './routes/whats-your-style'
 import { Route as WhereDidYouHearAboutUsRouteImport } from './routes/where-did-you-hear-about-us'
+import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as ApiOffersRouteImport } from './routes/api.offers'
 import { Route as ApiOrdersRouteImport } from './routes/api.orders'
 import { Route as ApiPostMediaRouteImport } from './routes/api.post-media'
@@ -357,6 +358,12 @@ const WhereDidYouHearAboutUsRoute = WhereDidYouHearAboutUsRouteImport.update({
   path: '/where-did-you-hear-about-us',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownAppleAppSiteAssociationRoute =
+  DotwellKnownAppleAppSiteAssociationRouteImport.update({
+    id: '/.well-known/apple-app-site-association',
+    path: '/.well-known/apple-app-site-association',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOffersRoute = ApiOffersRouteImport.update({
   id: '/api/offers',
   path: '/api/offers',
@@ -943,6 +950,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/whats-your-style': typeof WhatsYourStyleRoute
   '/where-did-you-hear-about-us': typeof WhereDidYouHearAboutUsRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/api/offers': typeof ApiOffersRouteWithChildren
   '/api/orders': typeof ApiOrdersRouteWithChildren
   '/api/post-media': typeof ApiPostMediaRoute
@@ -1089,6 +1097,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
   '/whats-your-style': typeof WhatsYourStyleRoute
   '/where-did-you-hear-about-us': typeof WhereDidYouHearAboutUsRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/api/offers': typeof ApiOffersRouteWithChildren
   '/api/orders': typeof ApiOrdersRouteWithChildren
   '/api/post-media': typeof ApiPostMediaRoute
@@ -1238,6 +1247,7 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/whats-your-style': typeof WhatsYourStyleRoute
   '/where-did-you-hear-about-us': typeof WhereDidYouHearAboutUsRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/api/offers': typeof ApiOffersRouteWithChildren
   '/api/orders': typeof ApiOrdersRouteWithChildren
   '/api/post-media': typeof ApiPostMediaRoute
@@ -1389,6 +1399,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/whats-your-style'
     | '/where-did-you-hear-about-us'
+    | '/.well-known/apple-app-site-association'
     | '/api/offers'
     | '/api/orders'
     | '/api/post-media'
@@ -1535,6 +1546,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/whats-your-style'
     | '/where-did-you-hear-about-us'
+    | '/.well-known/apple-app-site-association'
     | '/api/offers'
     | '/api/orders'
     | '/api/post-media'
@@ -1683,6 +1695,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/whats-your-style'
     | '/where-did-you-hear-about-us'
+    | '/.well-known/apple-app-site-association'
     | '/api/offers'
     | '/api/orders'
     | '/api/post-media'
@@ -1833,6 +1846,7 @@ export interface RootRouteChildren {
   WelcomeRoute: typeof WelcomeRoute
   WhatsYourStyleRoute: typeof WhatsYourStyleRoute
   WhereDidYouHearAboutUsRoute: typeof WhereDidYouHearAboutUsRoute
+  DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   ApiOffersRoute: typeof ApiOffersRouteWithChildren
   ApiOrdersRoute: typeof ApiOrdersRouteWithChildren
   ApiPostMediaRoute: typeof ApiPostMediaRoute
@@ -2173,6 +2187,13 @@ declare module '@tanstack/react-router' {
       path: '/where-did-you-hear-about-us'
       fullPath: '/where-did-you-hear-about-us'
       preLoaderRoute: typeof WhereDidYouHearAboutUsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/apple-app-site-association': {
+      id: '/.well-known/apple-app-site-association'
+      path: '/.well-known/apple-app-site-association'
+      fullPath: '/.well-known/apple-app-site-association'
+      preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/offers': {
@@ -3171,6 +3192,8 @@ const rootRouteChildren: RootRouteChildren = {
   WelcomeRoute: WelcomeRoute,
   WhatsYourStyleRoute: WhatsYourStyleRoute,
   WhereDidYouHearAboutUsRoute: WhereDidYouHearAboutUsRoute,
+  DotwellKnownAppleAppSiteAssociationRoute:
+    DotwellKnownAppleAppSiteAssociationRoute,
   ApiOffersRoute: ApiOffersRouteWithChildren,
   ApiOrdersRoute: ApiOrdersRouteWithChildren,
   ApiPostMediaRoute: ApiPostMediaRoute,
