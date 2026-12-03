@@ -12,6 +12,7 @@ import {
   requireCaller,
   validateBody,
 } from "@/lib/chat/chat.server";
+import { notifyNewMessage, withTimeout } from "@/lib/push.server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS: MessageKind[] = ["text", "image", "audio"];
@@ -111,6 +112,16 @@ export const Route = createFileRoute("/api/chat/messages")({
             replyToId: replyToId ?? null,
             forwarded: input.forwarded === true,
           });
+          // The other side's phone, if they have the app. Capped and
+          // error-proof: the message is already sent either way.
+          await withTimeout(
+            notifyNewMessage({
+              conversationId,
+              senderId: caller.value.me,
+              kind: kind as MessageKind,
+              body,
+            }),
+          );
           return privateJson({ message }, { status: 201 });
         } catch (err) {
           return failure(err, "Message not sent");

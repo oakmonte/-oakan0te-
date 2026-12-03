@@ -24,6 +24,7 @@ import {
 } from "@/lib/onboarding-state";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { isStandalone } from "@/lib/standalone";
+import { isNativeApp, nativePlatform } from "@/lib/native/platform";
 import { isIOS } from "@/lib/platform";
 import { AppleIcon, GoogleIcon } from "@/components/auth-icons";
 import { Spinner } from "@/components/spinner";
@@ -147,9 +148,13 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
   // Set from an effect, not a lazy initial value: isStandalone() reads
   // `window`, so seeding state with it would render differently on the server
   // than on the client's first pass and trip hydration.
+  //
+  // The Android app is the exception: there Google runs in a Chrome Custom
+  // Tab (src/lib/native/oauth.ts), the real browser with the phone's Google
+  // accounts and passkeys, so it keeps its place at the top.
   const [emailFirst, setEmailFirst] = useState(false);
   useEffect(() => {
-    setEmailFirst(isStandalone());
+    setEmailFirst(isStandalone() && nativePlatform() !== "android");
   }, []);
 
   // Apple leads on iPhone, Google everywhere else. On iOS Apple is genuinely
@@ -191,6 +196,11 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
     if (oauthError) {
       setError(oauthError.message);
       setBusy(null);
+    } else if (isNativeApp()) {
+      // The app signs in through the phone's browser and this page never
+      // leaves; that browser has closed now. If it signed in, the callback is
+      // already taking over; if it was cancelled, the button must work again.
+      setBusy(null);
     }
   };
 
@@ -204,6 +214,9 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
     const { error: oauthError } = await signInWithApple();
     if (oauthError) {
       setError(oauthError.message);
+      setBusy(null);
+    } else if (isNativeApp()) {
+      // Same as Google: the browser has closed, signed in or not.
       setBusy(null);
     }
   };

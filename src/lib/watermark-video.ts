@@ -13,6 +13,7 @@
 // uploaded file, decoded once, marked, encoded once.
 
 import logoUrl from "@/assets/logo-o.png";
+import { isNativeApp } from "@/lib/native/platform";
 
 export type WatermarkProgress = (fraction: number) => void;
 
@@ -128,8 +129,16 @@ export async function watermarkVideo(
 export async function saveVideoFile(
   blob: Blob,
   fileName: string,
-): Promise<"shared" | "downloaded"> {
+): Promise<"saved" | "shared" | "downloaded"> {
   const file = new File([blob], fileName, { type: "video/mp4" });
+  // The Android/iOS app saves straight into the gallery (no download manager
+  // in a WebView). A dismissed share sheet rejects like the web one does.
+  if (isNativeApp()) {
+    const { saveFileToPhone } = await import("@/lib/native/save-file");
+    const outcome = await saveFileToPhone(file);
+    if (outcome === "cancelled") throw new DOMException("Share cancelled", "AbortError");
+    return outcome;
+  }
   if (navigator.canShare?.({ files: [file] })) {
     await navigator.share({ files: [file] });
     return "shared";

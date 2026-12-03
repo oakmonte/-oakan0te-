@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { isNativeApp } from "@/lib/native/platform";
+import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, Loader2, Plus, SendHorizontal, Trash2, X } from "lucide-react";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
@@ -27,6 +29,12 @@ export function ImageViewer({
       const file = new File([blob], `oakmonte-${message?.id.slice(0, 8)}.jpg`, {
         type: blob.type || "image/jpeg",
       });
+      // The Android/iOS app saves straight into the gallery.
+      if (isNativeApp()) {
+        const { saveFileToPhone } = await import("@/lib/native/save-file");
+        if ((await saveFileToPhone(file)) === "saved") toast("Saved to your gallery");
+        return;
+      }
       // Phones: the share sheet is how a web page saves to Photos.
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });

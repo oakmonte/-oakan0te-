@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Offline · Oakmonte</title>
+    <!--
+      Bundled inside the Android/iOS app and shown by Capacitor when the live
+      site can't be fetched at all: no connection on the very first launch,
+      before public/sw.js has saved anything. Once the service worker is in
+      charge it answers offline itself, with the same look as this page.
+      Plain HTML on purpose: no build step, no network, no app code.
+    -->
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background: #fff;
+        color: #111827;
+        padding: 24px;
+        box-sizing: border-box;
+        text-align: center;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 8px;
+      }
+      p {
+        margin: 0 0 20px;
+        color: #667085;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      button {
+        border: 0;
+        border-radius: 999px;
+        background: #111827;
+        color: #fff;
+        font: 600 15px system-ui;
+        padding: 13px 26px;
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <h1>You're offline</h1>
+      <p>Oakmonte needs a connection to open.<br />Connect to the internet and try again.</p>
+      <button type="button" id="retry">Try again</button>
+    </div>
+    <script>
+      // The page that failed is the entry just behind this one, so going back
+      // retries it and the user lands where they were heading.
+      function retry() {
+        if (history.length > 1) history.back();
+        else location.replace("/welcome");
+      }
+      document.getElementById("retry").addEventListener("click", retry);
+      window.addEventListener("online", retry);
+    </script>
+  </body>
+</html>

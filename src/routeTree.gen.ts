@@ -105,6 +105,7 @@ import { Route as ApiOrdersMineRouteImport } from './routes/api.orders.mine'
 import { Route as ApiPaystackWebhookRouteImport } from './routes/api.paystack.webhook'
 import { Route as ApiPlacesAutocompleteRouteImport } from './routes/api.places.autocomplete'
 import { Route as ApiProductsUploadImageRouteImport } from './routes/api.products.upload-image'
+import { Route as ApiPushDevicesRouteImport } from './routes/api.push.devices'
 import { Route as ApiShipbubblePingRouteImport } from './routes/api.shipbubble.ping'
 import { Route as ApiShipbubbleWebhookRouteImport } from './routes/api.shipbubble.webhook'
 import { Route as ApiShippingAddressRouteImport } from './routes/api.shipping.address'
@@ -638,6 +639,11 @@ const ApiProductsUploadImageRoute = ApiProductsUploadImageRouteImport.update({
   path: '/api/products/upload-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPushDevicesRoute = ApiPushDevicesRouteImport.update({
+  id: '/api/push/devices',
+  path: '/api/push/devices',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiShipbubblePingRoute = ApiShipbubblePingRouteImport.update({
   id: '/api/shipbubble/ping',
   path: '/api/shipbubble/ping',
@@ -999,6 +1005,7 @@ export interface FileRoutesByFullPath {
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/places/autocomplete': typeof ApiPlacesAutocompleteRoute
   '/api/products/upload-image': typeof ApiProductsUploadImageRoute
+  '/api/push/devices': typeof ApiPushDevicesRoute
   '/api/shipbubble/ping': typeof ApiShipbubblePingRoute
   '/api/shipbubble/webhook': typeof ApiShipbubbleWebhookRoute
   '/api/shipping/address': typeof ApiShippingAddressRoute
@@ -1144,6 +1151,7 @@ export interface FileRoutesByTo {
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/places/autocomplete': typeof ApiPlacesAutocompleteRoute
   '/api/products/upload-image': typeof ApiProductsUploadImageRoute
+  '/api/push/devices': typeof ApiPushDevicesRoute
   '/api/shipbubble/ping': typeof ApiShipbubblePingRoute
   '/api/shipbubble/webhook': typeof ApiShipbubbleWebhookRoute
   '/api/shipping/address': typeof ApiShippingAddressRoute
@@ -1294,6 +1302,7 @@ export interface FileRoutesById {
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/places/autocomplete': typeof ApiPlacesAutocompleteRoute
   '/api/products/upload-image': typeof ApiProductsUploadImageRoute
+  '/api/push/devices': typeof ApiPushDevicesRoute
   '/api/shipbubble/ping': typeof ApiShipbubblePingRoute
   '/api/shipbubble/webhook': typeof ApiShipbubbleWebhookRoute
   '/api/shipping/address': typeof ApiShippingAddressRoute
@@ -1445,6 +1454,7 @@ export interface FileRouteTypes {
     | '/api/paystack/webhook'
     | '/api/places/autocomplete'
     | '/api/products/upload-image'
+    | '/api/push/devices'
     | '/api/shipbubble/ping'
     | '/api/shipbubble/webhook'
     | '/api/shipping/address'
@@ -1590,6 +1600,7 @@ export interface FileRouteTypes {
     | '/api/paystack/webhook'
     | '/api/places/autocomplete'
     | '/api/products/upload-image'
+    | '/api/push/devices'
     | '/api/shipbubble/ping'
     | '/api/shipbubble/webhook'
     | '/api/shipping/address'
@@ -1739,6 +1750,7 @@ export interface FileRouteTypes {
     | '/api/paystack/webhook'
     | '/api/places/autocomplete'
     | '/api/products/upload-image'
+    | '/api/push/devices'
     | '/api/shipbubble/ping'
     | '/api/shipbubble/webhook'
     | '/api/shipping/address'
@@ -1866,6 +1878,7 @@ export interface RootRouteChildren {
   ApiPaystackWebhookRoute: typeof ApiPaystackWebhookRoute
   ApiPlacesAutocompleteRoute: typeof ApiPlacesAutocompleteRoute
   ApiProductsUploadImageRoute: typeof ApiProductsUploadImageRoute
+  ApiPushDevicesRoute: typeof ApiPushDevicesRoute
   ApiShipbubblePingRoute: typeof ApiShipbubblePingRoute
   ApiShipbubbleWebhookRoute: typeof ApiShipbubbleWebhookRoute
   ApiShippingAddressRoute: typeof ApiShippingAddressRoute
@@ -2567,6 +2580,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProductsUploadImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/push/devices': {
+      id: '/api/push/devices'
+      path: '/api/push/devices'
+      fullPath: '/api/push/devices'
+      preLoaderRoute: typeof ApiPushDevicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/shipbubble/ping': {
       id: '/api/shipbubble/ping'
       path: '/api/shipbubble/ping'
@@ -3204,6 +3224,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPaystackWebhookRoute: ApiPaystackWebhookRoute,
   ApiPlacesAutocompleteRoute: ApiPlacesAutocompleteRoute,
   ApiProductsUploadImageRoute: ApiProductsUploadImageRoute,
+  ApiPushDevicesRoute: ApiPushDevicesRoute,
   ApiShipbubblePingRoute: ApiShipbubblePingRoute,
   ApiShipbubbleWebhookRoute: ApiShipbubbleWebhookRoute,
   ApiShippingAddressRoute: ApiShippingAddressRoute,

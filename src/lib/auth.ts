@@ -4,6 +4,8 @@ import { clearSavedPages } from "@/lib/offline-app";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { isStandalone } from "@/lib/standalone";
 import { isIOS } from "@/lib/platform";
+import { isNativeApp } from "@/lib/native/platform";
+import { APP_RETURN_PARAM, APP_STATE_PREFIX, openSignInBrowser } from "@/lib/native/oauth";
 import { isPasswordResetPending, readIntent, setIntent, type Intent } from "@/lib/onboarding-state";
 
 function callbackUrl() {
@@ -353,10 +355,22 @@ async function sha256Hex(value: string) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/*
+ *  The Android/iOS app is a WebView, and Google refuses sign-in inside one
+ *  (403 disallowed_useragent). There the same URL opens in the phone's real
+ *  browser instead, and comes back to the app by App Link or a bounce from
+ *  /auth/callback -- see src/lib/native/oauth.ts. The `app.` prefix on state
+ *  is how the callback recognises that return. The pending nonce still lives
+ *  in the app's own storage, so the app is where the token gets exchanged.
+ *
+ *  In the app this resolves once the browser is closed, signed in or not; the
+ *  caller's spinner should stop then.
+ */
 export async function signInWithGoogle(): Promise<{ error: Error | null }> {
   try {
+    const native = isNativeApp();
     const nonce = randomToken();
-    const state = randomToken();
+    const state = (native ? APP_STATE_PREFIX : "") + randomToken();
     localStorage.setItem(GOOGLE_PENDING_KEY, JSON.stringify({ nonce, state }));
     const params = new URLSearchParams({
       client_id: GOOGLE_CLIENT_ID,
@@ -368,8 +382,13 @@ export async function signInWithGoogle(): Promise<{ error: Error | null }> {
       state,
       prompt: "select_account",
     });
+    const url = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+    if (native) {
+      await openSignInBrowser(url);
+      return { error: null };
+    }
     // Same tab, same storage jar. Not window.open -- see above.
-    window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+    window.location.assign(url);
     return { error: null };
   } catch {
     return { error: new Error("Couldn't start Google sign-in. Please try again.") };
@@ -441,6 +460,25 @@ export const APPLE_SIGN_IN_ENABLED = true;
  *  already falls back to the chosen username, so nothing downstream breaks --
  *  don't "fix" it by reaching for user_metadata.full_name here. */
 export async function signInWithApple() {
+  // The Android/iOS app: Apple's pages open in the phone's browser like
+  // Google's (signInWithGoogle), and Supabase sends the code back to
+  // /auth/callback?app=1, which the app catches (src/lib/native/oauth.ts). The
+  // PKCE verifier stays in the app's storage, where the exchange happens.
+  if (isNativeApp()) {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "apple",
+      options: {
+        redirectTo: `${callbackUrl()}?${APP_RETURN_PARAM}=1`,
+        skipBrowserRedirect: true,
+      },
+    });
+    if (error) return { data, error };
+    if (data?.url) {
+      await openSignInBrowser(data.url);
+    }
+    return { data, error: null };
+  }
+
   if (isStandalone()) {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "apple",
@@ -521,6 +559,14 @@ export async function setAccountPassword(password: string) {
 }
 
 export async function signOut() {
+  // The app's push registration names this account; drop it while the
+  // session still exists to authorise that, so the next person to sign in on
+  // this phone doesn't get the last one's order alerts. Never blocks sign-out.
+  if (isNativeApp()) {
+    await import("@/lib/native/push")
+      .then(({ forgetPushDevice }) => forgetPushDevice())
+      .catch((err) => console.error("signOut: couldn't drop push device", err));
+  }
   clearSavedPages();
   forgetRemembered();
   return supabase.auth.signOut();

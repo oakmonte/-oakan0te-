@@ -1,4 +1,6 @@
 import { MAX_CAROUSEL_ITEMS } from "@/lib/media-limits";
+import { isNativeApp } from "@/lib/native/platform";
+import { toast } from "sonner";
 import { acceptedFiles } from "@/hooks/use-file-picker";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -856,10 +858,20 @@ function PhotoEditor() {
       const blob = await bake(active, layersFor(active), (r) =>
         setBusy(`Saving… ${Math.round(r * 100)}%`),
       );
+      const fileName = `oakmonte-${Date.now()}.${active.kind === "live" ? "mp4" : "jpg"}`;
+      // The Android/iOS app has no downloads: straight into the gallery.
+      if (isNativeApp()) {
+        const { saveFileToPhone } = await import("@/lib/native/save-file");
+        const type = blob.type || (active.kind === "live" ? "video/mp4" : "image/jpeg");
+        if ((await saveFileToPhone(new File([blob], fileName, { type }))) === "saved") {
+          toast("Saved to your gallery");
+        }
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `oakmonte-${Date.now()}.${active.kind === "live" ? "mp4" : "jpg"}`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       a.remove();

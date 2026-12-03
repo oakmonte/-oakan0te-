@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { Bell, Check } from "lucide-react";
 import { markSellerWelcomeSeen } from "./seller-welcome";
+import { isNativeApp } from "@/lib/native/platform";
 
 /**
  * A new seller's first look at their storefront, then a three-stop tour of
@@ -83,6 +84,17 @@ export function SellerWelcomeTour({
   // Nothing announces the tour: with no permission to ask for, the
   // storefront just slides away into it.
   const afterStorefront = useCallback(() => {
+    // The Android/iOS app has no web Notification API; it asks for the
+    // phone's own push permission instead (src/lib/native/push.ts).
+    if (isNativeApp()) {
+      void import("@/lib/native/push")
+        .then(({ nativePushPermission }) => nativePushPermission())
+        .then(
+          (permission) => (permission === "prompt" ? setPhase("prompt") : startTour()),
+          () => startTour(),
+        );
+      return;
+    }
     if (notificationState() === "ask") setPhase("prompt");
     else startTour();
   }, [startTour]);
@@ -142,7 +154,12 @@ function NotifyPrompt({ onContinue }: { onContinue: () => void }) {
     setOn(true);
     let result: NotificationPermission = "default";
     try {
-      result = await Notification.requestPermission();
+      if (isNativeApp()) {
+        const { enableNativePush } = await import("@/lib/native/push");
+        result = (await enableNativePush()) === "granted" ? "granted" : "denied";
+      } else {
+        result = await Notification.requestPermission();
+      }
     } catch {
       result = "denied";
     }
