@@ -17,6 +17,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { preloadStoreThemeAssets } from "../lib/preload-store-theme-assets";
 import { useSession } from "../hooks/use-session";
 import { markStandalone } from "@/lib/standalone";
+import { isNativeApp } from "@/lib/native/platform";
 import { captureInstallPrompt, stampInstalledApp } from "@/lib/installed-app";
 import { useBuildFreshness } from "../hooks/use-build-freshness";
 import { registerOfflineApp } from "@/lib/offline-app";
@@ -335,6 +336,26 @@ function RootComponent() {
   // the CSS that has to tell them apart — see standalone.ts. Runs once here
   // rather than per-screen so there is one answer for the whole app.
   useEffect(markStandalone, []);
+
+  // The Android/iOS app: deep links, the back button, status bar, share
+  // sheet, push. Loaded only inside the app, so the website never downloads a
+  // line of it. See src/lib/native/app.ts.
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import("@/lib/native/app")
+      .then(({ startNativeApp }) => startNativeApp(router))
+      .then((cleanup) => {
+        if (cancelled) cleanup();
+        else stop = cleanup;
+      })
+      .catch((err) => console.error("native app: start failed", err));
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [router]);
 
   // Has to be here rather than on the screen that offers the install:
   // `beforeinstallprompt` fires during page load, so a listener added when

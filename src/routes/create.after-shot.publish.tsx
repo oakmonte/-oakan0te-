@@ -1,4 +1,6 @@
 import { BLANK_IMAGE } from "@/lib/blank-image";
+import { isNativeApp } from "@/lib/native/platform";
+import { toast } from "sonner";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -616,7 +618,20 @@ function PublishPage() {
  *  otherwise. */
 async function saveToDevice(blob: Blob, type: "photo" | "video") {
   const ext = type === "video" ? "mp4" : blob.type === "image/png" ? "png" : "jpg";
-  const file = new File([blob], `oakmonte-post.${ext}`, { type: blob.type });
+  const file = new File([blob], `oakmonte-post.${ext}`, {
+    type: blob.type || (type === "video" ? "video/mp4" : "image/jpeg"),
+  });
+  // The Android/iOS app: straight into the gallery (src/lib/native/save-file.ts).
+  if (isNativeApp()) {
+    try {
+      const { saveFileToPhone } = await import("@/lib/native/save-file");
+      if ((await saveFileToPhone(file)) === "saved") toast("Saved to your gallery");
+    } catch (err) {
+      console.error("Save to phone failed", err);
+      toast.error("Couldn't save to your phone. Try again.");
+    }
+    return;
+  }
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });

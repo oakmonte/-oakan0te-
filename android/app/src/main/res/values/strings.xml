@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Oakmonte</string>
+    <string name="title_activity_main">Oakmonte</string>
+    <string name="package_name">store.oakmonte.app</string>
+    <string name="custom_url_scheme">store.oakmonte.app</string>
+    <!-- Must match a channel created in src/lib/native/push.ts. -->
+    <string name="default_notification_channel">orders</string>
+</resources>

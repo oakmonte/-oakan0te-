@@ -16,10 +16,16 @@
 // the non-standard `navigator.standalone` — so both are checked and either one
 // counts.
 
+import { isNativeApp } from "@/lib/native/platform";
+
 type IosNavigator = Navigator & { standalone?: boolean };
 
 export function isStandalone(): boolean {
   if (typeof window === "undefined") return false;
+  // The Android/iOS app (src/lib/native/) is standalone in every sense above:
+  // no browser chrome, and its own storage jar, so it starts signed out. Its
+  // WebView reports display-mode "browser", so it has to be asked directly.
+  if (isNativeApp()) return true;
   if ((navigator as IosNavigator).standalone === true) return true;
   return window.matchMedia?.("(display-mode: standalone)").matches ?? false;
 }

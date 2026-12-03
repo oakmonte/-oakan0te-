@@ -1,0 +1,278 @@
+// Push notifications to the Android/iOS app: a new order for the seller, a new
+// message for whoever is on the other end of a chat. Server-only.
+//
+// Android goes through Firebase Cloud Messaging (HTTP v1), authorised with a
+// service account: FCM_SERVICE_ACCOUNT on Vercel holds that account's JSON
+// key (as-is, or base64 of it). iOS goes straight to Apple (push-apns.server.ts).
+// Unset credentials make this a no-op, so the website deploys and runs the
+// same with or without push configured.
+//
+// Nothing here may break or slow what triggered it: every entry point catches
+// its own errors, and callers cap the wait (withTimeout).
+
+import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
+import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
+import { sendApns } from "@/lib/push-apns.server";
+
+export type PushMessage = {
+  title: string;
+  body: string;
+  /** Same-origin path the app opens when the notification is tapped. */
+  url: string;
+  kind: "order" | "message" | "support";
+  /** Android notification channel, created by the app (src/lib/native/push.ts). */
+  channel: "orders" | "messages";
+};
+
+type ServiceAccount = { project_id: string; client_email: string; private_key: string };
+
+/** FCM_SERVICE_ACCOUNT as stored on Vercel: the JSON key, or base64 of it. */
+export function parseServiceAccount(raw: string | undefined): ServiceAccount | null {
+  if (!raw?.trim()) return null;
+  const text = raw.trim().startsWith("{")
+    ? raw
+    : Buffer.from(raw.trim(), "base64").toString("utf8");
+  try {
+    const json = JSON.parse(text) as Partial<ServiceAccount>;
+    if (!json.project_id || !json.client_email || !json.private_key) return null;
+    return {
+      project_id: json.project_id,
+      client_email: json.client_email,
+      // Pasted keys sometimes arrive with literal "\n" instead of newlines.
+      private_key: json.private_key.replace(/\\n/g, "\n"),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The FCM v1 request body for one device. */
+export function fcmMessage(token: string, message: PushMessage) {
+  return {
+    message: {
+      token,
+      notification: { title: message.title, body: message.body },
+      data: { url: message.url, kind: message.kind },
+      android: {
+        priority: "high",
+        notification: {
+          channel_id: message.channel,
+          icon: "ic_stat_oakmonte",
+          color: "#000000",
+        },
+      },
+    },
+  };
+}
+
+function base64url(input: ArrayBuffer | Uint8Array | string): string {
+  const buffer =
+    typeof input === "string" ? Buffer.from(input, "utf8") : Buffer.from(input as ArrayBuffer);
+  return buffer.toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+/** Claims of the service-account JWT exchanged for an access token. */
+export function jwtClaims(account: ServiceAccount, nowSeconds: number) {
+  return {
+    iss: account.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: nowSeconds,
+    exp: nowSeconds + 3600,
+  };
+}
+
+async function signedJwt(account: ServiceAccount): Promise<string> {
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = base64url(JSON.stringify(jwtClaims(account, Math.floor(Date.now() / 1000))));
+  const pem = account.private_key
+    .replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s+/g, "")
+    .trim();
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    Buffer.from(pem, "base64"),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    key,
+    new TextEncoder().encode(`${header}.${claims}`),
+  );
+  return `${header}.${claims}.${base64url(signature)}`;
+}
+
+let cachedToken: { value: string; expiresAt: number } | null = null;
+
+async function accessToken(account: ServiceAccount): Promise<string> {
+  if (cachedToken && cachedToken.expiresAt - 5 * 60_000 > Date.now()) return cachedToken.value;
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: await signedJwt(account),
+    }),
+  });
+  if (!response.ok) throw new Error(`FCM auth failed: ${response.status}`);
+  const json = (await response.json()) as { access_token: string; expires_in: number };
+  cachedToken = { value: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 };
+  return json.access_token;
+}
+
+/** Whether FCM's answer means this token will never work again. */
+export function isDeadToken(status: number, body: string): boolean {
+  if (status === 404 || body.includes("UNREGISTERED")) return true;
+  return status === 400 && body.includes("INVALID_ARGUMENT") && /token/i.test(body);
+}
+
+let warnedUnconfigured = false;
+
+async function sendFcm(
+  token: string,
+  message: PushMessage,
+): Promise<"ok" | "invalid-token" | "error"> {
+  const account = parseServiceAccount(process.env.FCM_SERVICE_ACCOUNT);
+  if (!account) {
+    if (!warnedUnconfigured) {
+      warnedUnconfigured = true;
+      console.warn("push: FCM_SERVICE_ACCOUNT is not set; Android devices get no pushes");
+    }
+    return "error";
+  }
+  const response = await fetch(
+    `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await accessToken(account)}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(fcmMessage(token, message)),
+    },
+  );
+  if (response.ok) return "ok";
+  const text = await response.text();
+  if (isDeadToken(response.status, text)) return "invalid-token";
+  console.error("push: FCM send failed", response.status, text.slice(0, 300));
+  return "error";
+}
+
+type DeviceRow = { id: string; token: string; platform: "android" | "ios" };
+
+/** Sends to every phone signed in as this user. Never throws. */
+export async function sendToUser(userId: string, message: PushMessage): Promise<void> {
+  try {
+    const { data } = await untypedTable(supabaseAdmin, "push_devices")
+      .select("id, token, platform")
+      .eq("user_id", userId);
+    const devices = (data ?? []) as DeviceRow[];
+    await Promise.all(
+      devices.map(async (device) => {
+        const result =
+          device.platform === "ios"
+            ? await sendApns(device.token, message)
+            : await sendFcm(device.token, message);
+        if (result === "invalid-token") {
+          await untypedTable(supabaseAdmin, "push_devices").delete().eq("id", device.id);
+        }
+      }),
+    );
+  } catch (err) {
+    console.error("push: send failed", err);
+  }
+}
+
+/** Resolves when `work` does or after `ms`, whichever is first; never rejects.
+ *  For callers whose own response must not wait on Google or Apple. */
+export function withTimeout(work: Promise<unknown>, ms = 2000): Promise<void> {
+  return Promise.race([
+    work.then(
+      () => undefined,
+      (err) => console.error("push:", err),
+    ),
+    new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  ]);
+}
+
+function naira(kobo: number): string {
+  return `₦${Math.round(kobo / 100).toLocaleString("en-NG")}`;
+}
+
+/** "Photo", "Voice note", or the start of the text. */
+export function messagePreview(kind: string, body: string | null): string {
+  if (kind === "image") return "Photo";
+  if (kind === "audio") return "Voice note";
+  const text = (body ?? "").replace(/\s+/g, " ").trim();
+  return text.length > 100 ? `${text.slice(0, 99)}…` : text || "New message";
+}
+
+/** The seller hears about an order the moment it is paid. */
+export async function notifyNewOrder(orderId: string): Promise<void> {
+  try {
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("id, store_id, total_kobo")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (!order) return;
+    const [{ data: store }, { count }] = await Promise.all([
+      supabaseAdmin.from("stores").select("owner_id").eq("id", order.store_id).maybeSingle(),
+      supabaseAdmin
+        .from("order_items")
+        .select("id", { count: "exact", head: true })
+        .eq("order_id", orderId),
+    ]);
+    if (!store?.owner_id) return;
+    const items = count ?? 0;
+    await sendToUser(store.owner_id, {
+      title: "New order",
+      body: `${items === 1 ? "1 item" : `${items} items`} · ${naira(order.total_kobo)}`,
+      url: `/store/orders/${orderId}`,
+      kind: "order",
+      channel: "orders",
+    });
+  } catch (err) {
+    console.error("push: new order notification failed", err);
+  }
+}
+
+/** Everyone else in the chat hears about a new message, unless they muted it. */
+export async function notifyNewMessage(input: {
+  conversationId: string;
+  senderId: string;
+  kind: string;
+  body: string | null;
+}): Promise<void> {
+  try {
+    const [{ data: members }, { data: sender }] = await Promise.all([
+      untypedTable(supabaseAdmin, "conversation_members")
+        .select("user_id, muted")
+        .eq("conversation_id", input.conversationId),
+      supabaseAdmin
+        .from("profiles")
+        .select("display_name, personal_username")
+        .eq("id", input.senderId)
+        .maybeSingle(),
+    ]);
+    const recipients = ((members ?? []) as { user_id: string; muted: boolean }[]).filter(
+      (m) => m.user_id !== input.senderId && !m.muted,
+    );
+    if (recipients.length === 0) return;
+    const title = sender?.display_name?.trim() || sender?.personal_username || "New message";
+    await Promise.all(
+      recipients.map((m) =>
+        sendToUser(m.user_id, {
+          title,
+          body: messagePreview(input.kind, input.body),
+          url: `/messages/${input.conversationId}`,
+          kind: "message",
+          channel: "messages",
+        }),
+      ),
+    );
+  } catch (err) {
+    console.error("push: new message notification failed", err);
+  }
+}

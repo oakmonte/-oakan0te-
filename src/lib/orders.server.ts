@@ -2,6 +2,7 @@ import { markOfferUsed } from "@/lib/offers.server";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { applyTopUpPayment } from "@/lib/delivery-topup.server";
 import { isTopUpReference } from "@/lib/self-delivery";
+import { notifyNewOrder, withTimeout } from "@/lib/push.server";
 
 // Settles an order from a confirmed Paystack payment. Called from the signed
 // webhook and from the return-page verify; both can fire for one payment, so
@@ -73,5 +74,8 @@ export async function settlePaystackPayment(input: {
         .eq("id", it.variant_id);
     }
   }
+  // Exactly once per order: only the caller that won the claim above gets
+  // here. Capped so a slow push service never holds up Paystack's webhook.
+  await withTimeout(notifyNewOrder(payment.order_id));
   return "settled";
 }
