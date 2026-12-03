@@ -37,7 +37,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Oakmonte uses your camera to film and photograph your products, send photos in messages and scan product barcodes.</string>
+	<string>Oakmonte uses your camera to film and photograph your products and send photos in messages.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Oakmonte uses your microphone to record sound for the videos you film and for voice notes in messages.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

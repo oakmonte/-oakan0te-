@@ -111,14 +111,20 @@ in the UI yet, so it's not urgent, but it's the most serious thing still open.
 Supabase supports TOTP; 0 factors enrolled, no enrolment UI or recovery codes. Should be a
 launch gate for sellers holding bank details.
 
-### 2.3 Apple sign-in · code done, dark behind `APPLE_SIGN_IN_ENABLED`
+### 2.3 Apple sign-in · live since 2026-09-24 (checked 2026-12-03)
 
-Wired and merged in `src/lib/auth.ts`, hidden because a disabled provider makes Supabase
-return a raw "Unsupported provider" error into the UI. Flip the const once the Apple
-Developer Program account is live.
+`APPLE_SIGN_IN_ENABLED` is `true` and Supabase's Apple provider is on with Services ID
+`store.oakmonte.web` (Apple names it "Oakmonte"); 6 accounts had signed in with Apple by
+2026-12-03. The Apple team behind it is an individual membership whose Account Holder's
+device Diadem doesn't have to hand, so changes in the developer portal need that person once
+(see `ios/README.md` for the one-time list: invite Diadem's own Apple ID as Admin, enable the
+App Store Connect API, create the APNs key). Diadem's own enrollment is still blocked on ID
+(the NIMC card is rejected; needs a passport or driver's licence) -- and per the first trap
+below, a second team of Diadem's own would orphan those Apple accounts unless the app is
+transferred with Apple's user-migration step.
 
-**Blocked on ID verification** — Apple's individual enrollment rejects the Nigerian NIMC
-card outright ("document type isn't supported"); needs a passport or driver's licence.
+The iOS app signs in natively (`src/lib/native/apple-sign-in.ts`): Supabase's Apple provider
+must list `store.oakmonte.app` under Client IDs beside `store.oakmonte.web`.
 
 Traps that will cost real time if not known when this resumes:
 
