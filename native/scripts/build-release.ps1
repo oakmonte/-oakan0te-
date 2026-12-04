@@ -16,7 +16,12 @@ Push-Location $root
 try {
     # --- JDK and SDK (same as build-debug.ps1) -------------------------------------
     if (-not $env:JAVA_HOME) {
-        $env:JAVA_HOME = Join-Path $env:ProgramFiles "Android\Android Studio\jbr"
+        $env:JAVA_HOME = Join-Path $env:LOCALAPPDATA "Programs\jdk21"
+        # Gradle 8.14 (Capacitor 8) cannot run on Android Studio's bundled Java 25,
+        # so builds use a separate JDK 21 (native/README.md, one-time setup).
+        if (-not (Test-Path (Join-Path $env:JAVA_HOME "bin\java.exe"))) {
+            $env:JAVA_HOME = Join-Path $env:ProgramFiles "Android\Android Studio\jbr"
+        }
     }
     $keytool = Join-Path $env:JAVA_HOME "bin\keytool.exe"
     if (-not (Test-Path $keytool)) {

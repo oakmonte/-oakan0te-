@@ -44,6 +44,57 @@ export const Route = createFileRoute("/api/account/delete")({
         const storeIds = (stores ?? []).map((s) => s.id);
 
         if (storeIds.length > 0) {
+          // Orders and payout records outlive the account (migration
+          // 20261204120000: their store link is cleared, not the rows). But a
+          // seller can't walk away from a paid order a buyer is waiting for, or
+          // from money still owed to them -- finish those first.
+          const [{ count: openOrders, error: openError }, { count: owed, error: owedError }] =
+            await Promise.all([
+              supabaseAdmin
+                .from("orders")
+                .select("id", { count: "exact", head: true })
+                .in("store_id", storeIds)
+                .in("status", ["paid", "shipped"]),
+              supabaseAdmin
+                .from("payout_ledger")
+                .select("id", { count: "exact", head: true })
+                .in("store_id", storeIds)
+                .eq("kind", "seller")
+                .eq("status", "owed"),
+            ]);
+          if (openError || owedError) {
+            console.error("account delete: failed to check orders", openError ?? owedError);
+            return Response.json({ error: "Could not delete account" }, { status: 500 });
+          }
+          if (openOrders) {
+            return Response.json(
+              {
+                error:
+                  "You have orders that are paid but not delivered yet. Deliver or refund them, then delete your account.",
+              },
+              { status: 409 },
+            );
+          }
+          if (owed) {
+            return Response.json(
+              {
+                error:
+                  "Oakmonte still owes you a payout. Once it has been paid out you can delete your account.",
+              },
+              { status: 409 },
+            );
+          }
+          // Nobody has paid for these, so nobody is waiting on them.
+          const { error: cancelError } = await supabaseAdmin
+            .from("orders")
+            .update({ status: "cancelled", updated_at: new Date().toISOString() })
+            .in("store_id", storeIds)
+            .in("status", ["awaiting_acceptance", "awaiting_payment"]);
+          if (cancelError) {
+            console.error("account delete: failed to cancel unpaid orders", cancelError);
+            return Response.json({ error: "Could not delete account" }, { status: 500 });
+          }
+
           const { data: products, error: productsError } = await supabaseAdmin
             .from("products")
             .select("id")

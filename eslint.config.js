@@ -18,6 +18,10 @@ export default tseslint.config(
       // server code and appeared to hang.
       ".vercel",
       ".wrangler",
+      // The Android/iOS projects: Gradle and Xcode copy Capacitor's bundled JS
+      // into their build folders, and none of it is ours to lint.
+      "android",
+      "ios",
       // Agent tooling. Claude Code creates worktrees at .claude/worktrees/<name>
       // -- each one a complete second checkout of this repo, often with its own
       // .vercel build output. `eslint .` in the main checkout linted every one

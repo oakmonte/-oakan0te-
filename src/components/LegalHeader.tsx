@@ -1,5 +1,7 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
+import { useEffect, useState } from "react";
+import { isNativeApp } from "@/lib/native/platform";
 
 /** The top bar of the Terms and Privacy pages: a real back button that stays
  *  in reach while a long document scrolls, the logo, and Print.
@@ -11,6 +13,10 @@ import { ChevronLeft } from "lucide-react";
 export function LegalHeader() {
   const router = useRouter();
   const navigate = useNavigate();
+  // The Android/iOS app's WebView ignores window.print(), so the button
+  // would do nothing there. Read in an effect: the server has no window.
+  const [canPrint, setCanPrint] = useState(true);
+  useEffect(() => setCanPrint(!isNativeApp()), []);
   const goBack = () => {
     if (window.history.length > 1) router.history.back();
     else void navigate({ to: "/", replace: true });
@@ -33,6 +39,7 @@ export function LegalHeader() {
         <button
           type="button"
           onClick={() => window.print()}
+          hidden={!canPrint}
           className="text-[11px] tracking-widest uppercase opacity-70 transition-opacity hover:opacity-100 print:hidden"
         >
           Print / PDF

@@ -6,7 +6,9 @@
     "target": {
       "namespace": "android_app",
       "package_name": "store.oakmonte.app",
-      "sha256_cert_fingerprints": []
+      "sha256_cert_fingerprints": [
+        "60:00:8B:D0:AA:ED:E5:FA:7D:C9:49:4D:51:73:C3:1F:E4:BF:6A:7B:43:06:5E:C4:32:F8:A4:50:C6:16:BF:73"
+      ]
     }
   }
 ]
