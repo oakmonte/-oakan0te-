@@ -22,6 +22,7 @@
 		7A11E00000000000000000B4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A4 /* PrivacyInfo.xcprivacy */; };
 		7A11E00000000000000000B7 /* PaymentNavigationPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A7 /* PaymentNavigationPlugin.swift */; };
 		7A11E00000000000000000B8 /* AppRootViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A8 /* AppRootViewController.swift */; };
+		7A11E00000000000000000B9 /* AppSettingsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A9 /* AppSettingsPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -43,6 +44,7 @@
 		7A11E00000000000000000A5 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		7A11E00000000000000000A7 /* PaymentNavigationPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentNavigationPlugin.swift; sourceTree = "<group>"; };
 		7A11E00000000000000000A8 /* AppRootViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRootViewController.swift; sourceTree = "<group>"; };
+		7A11E00000000000000000A9 /* AppSettingsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -77,6 +79,7 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				7A11E00000000000000000A9 /* AppSettingsPlugin.swift */,
 				7A11E00000000000000000A8 /* AppRootViewController.swift */,
 				7A11E00000000000000000A7 /* PaymentNavigationPlugin.swift */,
 				7A11E00000000000000000A5 /* App.entitlements */,
@@ -178,6 +181,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7A11E00000000000000000B9 /* AppSettingsPlugin.swift in Sources */,
 				7A11E00000000000000000B8 /* AppRootViewController.swift in Sources */,
 				7A11E00000000000000000B7 /* PaymentNavigationPlugin.swift in Sources */,
 				7A11E00000000000000000B6 /* GalleryPlugin.swift in Sources */,
