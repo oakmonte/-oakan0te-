@@ -140,12 +140,16 @@ jobs:
           set -uo pipefail
           mkdir -p sim-artifacts
           xcrun simctl install "$SIM_UDID" build/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch "$SIM_UDID" store.oakmonte.app
+          # Prints "store.oakmonte.app: <pid>". Simulator apps are ordinary macOS
+          # processes, so the pid is checkable from here (launchctl list inside the
+          # simulator doesn't reliably show a foreground app).
+          APP_PID=$(xcrun simctl launch "$SIM_UDID" store.oakmonte.app | awk -F': ' '{print $2}' | tr -d '[:space:]')
+          echo "Launched, pid ${APP_PID:-unknown}"
           sleep 25
           xcrun simctl io "$SIM_UDID" screenshot sim-artifacts/launch.png || true
           xcrun simctl spawn "$SIM_UDID" log show --last 2m --predicate 'process == "App"' \
             > sim-artifacts/app.log 2>&1 || true
-          if xcrun simctl spawn "$SIM_UDID" launchctl list | grep -q 'store.oakmonte.app'; then
+          if [ -n "${APP_PID:-}" ] && ps -p "$APP_PID" > /dev/null; then
             echo "App is running after 25s"
           else
             echo "::error::App is not running 25s after launch (crashed or exited) -- see app.log"
