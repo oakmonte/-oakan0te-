@@ -19,6 +19,7 @@ import { canRecordVoice, VoiceRecorder, type VoiceRecording } from "@/lib/chat/m
 import { formatDuration } from "@/lib/chat/model";
 import { EmojiPicker } from "./EmojiPicker";
 import { glassPanel } from "./glass";
+import { canOpenAppSettings } from "@/lib/native/settings";
 
 export type ComposerContext =
   | { mode: "reply"; author: string; text: string }
@@ -127,7 +128,11 @@ export function Composer({
       setLevels([]);
       setRecorder(started);
     } catch {
-      onError?.("Allow microphone access to send voice messages");
+      onError?.(
+        canOpenAppSettings()
+          ? "Turn on Microphone for Oakmonte in your phone's Settings to send voice messages"
+          : "Allow microphone access to send voice messages",
+      );
     }
   };
 
