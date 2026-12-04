@@ -35,6 +35,9 @@ const config: CapacitorConfig = {
     // origin, and a path here would be an invalid origin rule.
     url: site,
     // Same start page as the installed web app (manifest.webmanifest).
+    // iOS refuses to start (exit(1), no crash report) unless a local file
+    // exists at webDir + this path: native/www/welcome/index.html. Rename it
+    // if this ever changes.
     appStartPath: "/welcome",
     // Shown only when the page itself can't be fetched (no connection on the
     // very first launch, before the service worker has saved anything). HTTP
