@@ -17,10 +17,14 @@ All scripts run from the repo root in PowerShell:
 
 ## One-time setup
 
-1. Install Android Studio (default `C:\Program Files\Android\Android Studio`; its `jbr`
-   folder is the JDK the scripts use).
-2. Open Android Studio once and finish the setup wizard. It installs the SDK into
-   `%LOCALAPPDATA%\Android\Sdk`, including platform-tools (`adb`).
+1. Install Android Studio (default `C:\Program Files\Android\Android Studio`).
+2. Install a JDK 21 at `%LOCALAPPDATA%\Programs\jdk21` (the Eclipse Temurin 21 zip from
+   adoptium.net, unzipped there). Android Studio bundles Java 25, which Gradle 8.14
+   (Capacitor 8's version) can't run ("Unsupported class file major version 69"); the
+   build scripts use this JDK 21 when it's there. Done on Diadem's laptop 2026-12-04.
+3. The Android SDK lives in `%LOCALAPPDATA%\Android\Sdk` (platform-tools/`adb` included).
+   Opening Android Studio once sets it up; on Diadem's laptop it was installed from the
+   command-line tools instead, and Gradle downloads the platform and build tools it needs.
 3. On the phone: Settings -> About phone -> tap **Build number** 7 times -> back to
    Settings -> System -> **Developer options** -> turn on **USB debugging**.
 4. Plug the phone in, accept the "Allow USB debugging?" prompt, and check it shows up:
