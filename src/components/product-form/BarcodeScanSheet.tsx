@@ -27,7 +27,17 @@ declare global {
 }
 
 async function getBarcodeDetectorCtor(): Promise<BarcodeDetectorCtor> {
-  if (typeof window !== "undefined" && window.BarcodeDetector) return window.BarcodeDetector;
+  // The built-in detector only when it actually reads these formats. On
+  // Android it leans on Google Play services; on a phone without them (and
+  // in some WebViews) it exists but rejects every frame, and the scan loop
+  // swallows per-frame errors, so the scanner would sit there reading nothing.
+  const native = typeof window !== "undefined" ? window.BarcodeDetector : undefined;
+  const supported = await (
+    native as unknown as { getSupportedFormats?: () => Promise<string[]> } | undefined
+  )
+    ?.getSupportedFormats?.()
+    .catch(() => [] as string[]);
+  if (native && supported?.includes("ean_13") && supported.includes("qr_code")) return native;
   const { BarcodeDetector } = await import("barcode-detector/ponyfill");
   return BarcodeDetector as unknown as BarcodeDetectorCtor;
 }
