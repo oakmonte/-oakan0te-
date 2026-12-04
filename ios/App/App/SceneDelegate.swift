@@ -11,7 +11,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // UISceneStoryboardFile / UIMainStoryboardFile, which would make iOS build a second,
         // unused bridge (and a second web view loading the site) on every launch.
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = MainViewController()
+        // AppRootViewController keeps the page below the status bar, like the installed web app;
+        // the Capacitor bridge (MainViewController) lives inside it.
+        window?.rootViewController = AppRootViewController()
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
