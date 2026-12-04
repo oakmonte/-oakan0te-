@@ -38,7 +38,10 @@ export const Route = createFileRoute("/api/orders/mine")({
 
         const rows = orders ?? [];
         const ids = rows.map((o) => o.id);
-        const storeIds = [...new Set(rows.map((o) => o.store_id))];
+        // A deleted store leaves its orders with no store (migration 20261204120000).
+        const storeIds = [
+          ...new Set(rows.map((o) => o.store_id).filter((id): id is string => !!id)),
+        ];
         const [{ data: items }, { data: stores }, payments] = await Promise.all([
           ids.length
             ? supabaseAdmin
