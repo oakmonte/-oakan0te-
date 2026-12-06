@@ -20,3 +20,8 @@ export const IDENTIFIERS_ENABLED = false;
  *  a price, the seller accepts or counters in Messages -> Offers, and checkout
  *  charges the agreed price (lib/offers.server.ts). */
 export const OFFERS_ENABLED = true;
+
+/** The row of round faces at the top of Messages (recent people, an online
+ *  dot), the "stories"-style rail. Parked 2026-12-06 (Diadem: "we're not
+ *  doing stories"); the chat list below works the same without it. */
+export const MESSAGES_PEOPLE_RAIL_ENABLED = false;

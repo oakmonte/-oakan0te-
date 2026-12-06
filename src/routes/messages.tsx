@@ -1,3 +1,4 @@
+import { MESSAGES_PEOPLE_RAIL_ENABLED } from "@/lib/features";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { OffersList } from "@/components/messages/OffersList";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -650,33 +651,37 @@ export function MessagesView({
               <>
                 {!showArchived && (
                   <>
-                    {!sellerOnly && rail.length > 0 && !needle && folder === "all" && (
-                      <div
-                        data-swipe-owner
-                        className="flex gap-3 overflow-x-auto px-4 pb-1 pt-2 no-scrollbar"
-                      >
-                        {rail.map((chat) => (
-                          <button
-                            key={chat.id}
-                            type="button"
-                            onClick={() => openThread(chat)}
-                            className="flex w-[66px] shrink-0 flex-col items-center gap-1.5 active:opacity-70"
-                          >
-                            <Avatar
-                              kind="direct"
-                              name={chat.title}
-                              src={chat.peer?.avatarUrl}
-                              seed={chat.peer?.id}
-                              size={62}
-                              online={isOnline(chat.peerLastActiveAt)}
-                            />
-                            <span className="w-full truncate text-center text-[12px] text-chat-muted">
-                              {chat.title.split(" ")[0]}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                    {MESSAGES_PEOPLE_RAIL_ENABLED &&
+                      !sellerOnly &&
+                      rail.length > 0 &&
+                      !needle &&
+                      folder === "all" && (
+                        <div
+                          data-swipe-owner
+                          className="flex gap-3 overflow-x-auto px-4 pb-1 pt-2 no-scrollbar"
+                        >
+                          {rail.map((chat) => (
+                            <button
+                              key={chat.id}
+                              type="button"
+                              onClick={() => openThread(chat)}
+                              className="flex w-[66px] shrink-0 flex-col items-center gap-1.5 active:opacity-70"
+                            >
+                              <Avatar
+                                kind="direct"
+                                name={chat.title}
+                                src={chat.peer?.avatarUrl}
+                                seed={chat.peer?.id}
+                                size={62}
+                                online={isOnline(chat.peerLastActiveAt)}
+                              />
+                              <span className="w-full truncate text-center text-[12px] text-chat-muted">
+                                {chat.title.split(" ")[0]}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
                     <div
                       data-swipe-owner
