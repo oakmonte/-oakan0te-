@@ -30,6 +30,9 @@ const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 6;
 // Long side of the exported PNG.
 const OUTPUT_PX = 900;
+// Oakmonte blue: the selected option, the sliders, the frame outline, Done.
+const BLUE = "#2151f5";
+
 const BACKGROUNDS: { id: string; label: string }[] = [
   { id: "none", label: "None" },
   { id: "#ffffff", label: "White" },
@@ -253,24 +256,25 @@ export function LogoEditor({
   }
 
   if (typeof document === "undefined") return null;
-  const previewScale = 44 / fh;
+  const previewScale = 52 / fh;
   const showCorners = shape === "rounded" || shape === "wide";
 
   return createPortal(
     <div className="fixed inset-0 z-[130] flex flex-col bg-[#0b0b0c] text-white">
       <div
         className="flex shrink-0 items-center justify-between px-4"
-        style={{ paddingTop: "calc(env(safe-area-inset-top) + 14px)" }}
+        style={{ paddingTop: "calc(env(safe-area-inset-top) + 14px)", paddingBottom: 8 }}
       >
-        <button type="button" onClick={onCancel} className="py-2 text-[15px] text-white/75">
+        <button type="button" onClick={onCancel} className="py-2 text-[17px] text-white/75">
           Cancel
         </button>
-        <p className="text-[15px] font-semibold">Store logo</p>
+        <p className="text-[18px] font-semibold">Store logo</p>
         <button
           type="button"
           onClick={finish}
           disabled={!natural || exporting}
-          className="rounded-full bg-white px-4 py-1.5 text-[14px] font-semibold text-black disabled:opacity-40"
+          className="h-10 rounded-full px-5 text-[16px] font-semibold text-white active:scale-95 disabled:opacity-40"
+          style={{ background: BLUE }}
         >
           {exporting ? "Saving…" : "Done"}
         </button>
@@ -281,7 +285,7 @@ export function LogoEditor({
             shows faintly outside the frame so there's something to aim with. */}
         <div
           className="relative flex shrink-0 touch-none select-none items-center justify-center overflow-hidden"
-          style={{ height: stage + 40 }}
+          style={{ height: stage + 56 }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -292,7 +296,8 @@ export function LogoEditor({
             <button
               type="button"
               onClick={() => pickerRef.current?.click()}
-              className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/40 px-8 py-10 text-[14px] font-semibold text-white/80"
+              className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-10 py-12 text-[16px] font-semibold text-white"
+              style={{ borderColor: BLUE }}
             >
               Choose a photo
             </button>
@@ -321,14 +326,14 @@ export function LogoEditor({
                     visibility: natural ? "visible" : "hidden",
                   }}
                 />
-                {framed(1, { boxShadow: "0 0 0 1.5px rgba(255,255,255,0.8)" })}
+                {framed(1, { boxShadow: `0 0 0 2.5px ${BLUE}` })}
               </>
             )
           )}
         </div>
 
         <div
-          className="mx-auto w-full max-w-md px-5"
+          className="mx-auto flex w-full max-w-md flex-col gap-8 px-5 pt-2"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 24px)" }}
         >
           {/* A new picture from the gallery, framed right here. */}
@@ -343,145 +348,168 @@ export function LogoEditor({
             <button
               type="button"
               onClick={() => pickerRef.current?.click()}
-              className="mb-4 flex h-11 w-full items-center justify-center rounded-full bg-white/10 text-[15px] font-semibold text-white hover:bg-white/15"
+              className="flex h-[52px] w-full items-center justify-center rounded-full bg-white/10 text-[17px] font-semibold text-white active:scale-[0.98] hover:bg-white/15"
             >
               Change photo
             </button>
           )}
-          <input
-            type="range"
-            min={MIN_ZOOM}
-            max={MAX_ZOOM}
-            step={0.01}
-            value={zoom}
-            onChange={(e) => applyZoom(Number(e.target.value))}
-            aria-label="Zoom"
-            className="w-full accent-white"
-            disabled={!natural}
-          />
-          <div className="mt-2 flex justify-between text-[12px] text-white/50">
-            <button
-              type="button"
-              onClick={() => applyZoom(1)}
-              className="underline-offset-2 hover:underline"
-            >
-              Fit whole logo
-            </button>
-            <button
-              type="button"
-              onClick={() => applyZoom(coverZoom)}
-              className="underline-offset-2 hover:underline"
-            >
-              Fill the frame
-            </button>
+          <div>
+            <p className="mb-3 text-[17px] font-semibold">Size</p>
+            <input
+              type="range"
+              min={MIN_ZOOM}
+              max={MAX_ZOOM}
+              step={0.01}
+              value={zoom}
+              onChange={(e) => applyZoom(Number(e.target.value))}
+              aria-label="Zoom"
+              className="h-2 w-full"
+              style={{ accentColor: BLUE }}
+              disabled={!natural}
+            />
+            <div className="mt-3 flex justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => applyZoom(1)}
+                className="h-10 rounded-full border border-white/20 px-4 text-[15px] text-white/85 active:scale-95"
+              >
+                Fit whole logo
+              </button>
+              <button
+                type="button"
+                onClick={() => applyZoom(coverZoom)}
+                className="h-10 rounded-full border border-white/20 px-4 text-[15px] text-white/85 active:scale-95"
+              >
+                Fill the frame
+              </button>
+            </div>
           </div>
 
-          <p className="mt-6 text-[13px] font-semibold text-white/80">Frame</p>
-          <div className="mt-2 grid grid-cols-5 gap-2">
-            {SHAPES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => chooseShape(s.id)}
-                aria-pressed={shape === s.id}
-                className={`flex flex-col items-center gap-2 rounded-xl border py-3 text-[12px] transition-colors active:scale-[0.97] ${
-                  shape === s.id ? "border-white bg-white/10" : "border-white/40 text-white/70"
-                }`}
-              >
-                <span
-                  className={`block border-2 border-current ${s.id === "free" ? "border-dashed" : ""}`}
-                  style={{
-                    width: s.id === "wide" ? 34 : 22,
-                    height: s.id === "wide" ? 14 : 22,
-                    borderRadius: s.id === "circle" ? 999 : s.id === "square" ? 2 : 6,
-                  }}
+          <div>
+            <p className="mb-3 text-[17px] font-semibold">Frame</p>
+            <div className="grid grid-cols-5 gap-2">
+              {SHAPES.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => chooseShape(s.id)}
+                  aria-pressed={shape === s.id}
+                  className={`flex flex-col items-center gap-2.5 rounded-2xl border-2 py-4 text-[14px] font-medium transition-colors active:scale-[0.97] ${
+                    shape === s.id ? "text-white" : "border-white/15 text-white/70"
+                  }`}
+                  style={
+                    shape === s.id ? { borderColor: BLUE, background: `${BLUE}26` } : undefined
+                  }
+                >
+                  <span
+                    className={`block border-2 border-current ${s.id === "free" ? "border-dashed" : ""}`}
+                    style={{
+                      width: s.id === "wide" ? 38 : 26,
+                      height: s.id === "wide" ? 16 : 26,
+                      borderRadius: s.id === "circle" ? 999 : s.id === "square" ? 2 : 7,
+                      color: shape === s.id ? BLUE : undefined,
+                    }}
+                  />
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            {showCorners && (
+              <label className="mt-5 block">
+                <span className="text-[15px] text-white/75">Corners</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={0.5}
+                  step={0.01}
+                  value={corners}
+                  onChange={(e) => setCorners(Number(e.target.value))}
+                  className="mt-3 h-2 w-full"
+                  style={{ accentColor: BLUE }}
                 />
-                {s.label}
-              </button>
-            ))}
+              </label>
+            )}
           </div>
 
-          {showCorners && (
-            <label className="mt-4 block">
-              <span className="text-[12px] text-white/60">Corners</span>
-              <input
-                type="range"
-                min={0}
-                max={0.5}
-                step={0.01}
-                value={corners}
-                onChange={(e) => setCorners(Number(e.target.value))}
-                className="mt-1 w-full accent-white"
-              />
-            </label>
-          )}
-
-          <p className="mt-6 text-[13px] font-semibold text-white/80">Background</p>
-          <p className="text-[12px] text-white/45">
-            Fills behind the logo, where it&rsquo;s transparent or doesn&rsquo;t reach the edges.
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {BACKGROUNDS.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => setBackground(b.id)}
-                aria-pressed={background === b.id}
-                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] ${
-                  background === b.id ? "border-white bg-white/10" : "border-white/40 text-white/70"
+          <div>
+            <p className="text-[17px] font-semibold">Background</p>
+            <p className="mt-1 text-[14px] leading-snug text-white/55">
+              Fills behind the logo, where it&rsquo;s transparent or doesn&rsquo;t reach the edges.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2.5">
+              {BACKGROUNDS.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setBackground(b.id)}
+                  aria-pressed={background === b.id}
+                  className={`flex h-11 items-center gap-2.5 rounded-full border-2 px-4 text-[15px] ${
+                    background === b.id ? "text-white" : "border-white/15 text-white/75"
+                  }`}
+                  style={
+                    background === b.id ? { borderColor: BLUE, background: `${BLUE}26` } : undefined
+                  }
+                >
+                  <span
+                    className="h-5 w-5 rounded-full border border-white/40"
+                    style={{
+                      background:
+                        b.id === "none"
+                          ? "repeating-conic-gradient(#777 0 25%, #333 0 50%) 50% / 8px 8px"
+                          : b.id,
+                    }}
+                  />
+                  {b.label}
+                  {background === b.id && <Check size={16} color={BLUE} strokeWidth={3} />}
+                </button>
+              ))}
+              {/* Any colour: the native picker, behind a swatch. */}
+              <label
+                className={`flex h-11 cursor-pointer items-center gap-2.5 rounded-full border-2 px-4 text-[15px] ${
+                  !BACKGROUNDS.some((b) => b.id === background)
+                    ? "text-white"
+                    : "border-white/15 text-white/75"
                 }`}
+                style={
+                  !BACKGROUNDS.some((b) => b.id === background)
+                    ? { borderColor: BLUE, background: `${BLUE}26` }
+                    : undefined
+                }
               >
                 <span
-                  className="h-4 w-4 rounded-full border border-white/40"
+                  className="h-5 w-5 rounded-full border border-white/40"
                   style={{
-                    background:
-                      b.id === "none"
-                        ? "repeating-conic-gradient(#777 0 25%, #333 0 50%) 50% / 8px 8px"
-                        : b.id,
+                    background: BACKGROUNDS.some((b) => b.id === background)
+                      ? "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)"
+                      : background,
                   }}
                 />
-                {b.label}
-                {background === b.id && <Check size={13} />}
-              </button>
-            ))}
-            {/* Any colour: the native picker, behind a swatch. */}
-            <label
-              className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] ${
-                !BACKGROUNDS.some((b) => b.id === background)
-                  ? "border-white bg-white/10"
-                  : "border-white/40 text-white/70"
-              }`}
-            >
-              <span
-                className="h-4 w-4 rounded-full border border-white/40"
-                style={{
-                  background: BACKGROUNDS.some((b) => b.id === background)
-                    ? "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)"
-                    : background,
-                }}
-              />
-              Custom
-              <input
-                type="color"
-                className="sr-only"
-                value={BACKGROUNDS.some((b) => b.id === background) ? "#c8a96a" : background}
-                onChange={(e) => setBackground(e.target.value)}
-              />
-            </label>
+                Custom
+                <input
+                  type="color"
+                  className="sr-only"
+                  value={BACKGROUNDS.some((b) => b.id === background) ? "#c8a96a" : background}
+                  onChange={(e) => setBackground(e.target.value)}
+                />
+              </label>
+            </div>
           </div>
 
           {/* How it reads in a storefront header, on a light and a dark page. */}
-          <p className="mt-6 text-[13px] font-semibold text-white/80">On your storefront</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {(["#f4f4f5", "#0f0f10"] as const).map((ground) => (
-              <div
-                key={ground}
-                className="flex h-16 items-center rounded-xl border border-white/30 px-3"
-                style={{ background: ground }}
-              >
-                {natural && framed(previewScale)}
-              </div>
-            ))}
+          <div>
+            <p className="mb-3 text-[17px] font-semibold">On your storefront</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(["#f4f4f5", "#0f0f10"] as const).map((ground) => (
+                <div
+                  key={ground}
+                  className="flex h-20 items-center rounded-2xl border border-white/20 px-4"
+                  style={{ background: ground }}
+                >
+                  {natural && framed(previewScale)}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
