@@ -1443,12 +1443,23 @@ const DESKTOP_MIN_W = 1024 + 6 + 17;
  *  desktop takes every pixel of width it has. Only a screen too narrow for a
  *  desktop layout (a phone previewing Desktop) zooms out to show it whole.
  *  `w`/`h` are layout pixels, drawn at `zoom`. */
+/** Desktop is drawn as a laptop: a bezel around the screen and the base
+ *  under it (the Website tab's sample uses the same look). */
+const LAPTOP_BEZEL = 10;
+const LAPTOP_BASE = 16;
+
 function previewFrame(device: "phone" | "desktop", availW: number, availH: number) {
   if (!availW || !availH) return { w: PHONE_W, h: 600, zoom: 1 };
   if (device === "phone") return { w: Math.min(PHONE_W, availW), h: availH, zoom: 1 };
-  if (availW >= DESKTOP_MIN_W) return { w: availW, h: availH, zoom: 1 };
-  const zoom = availW / DESKTOP_MIN_W;
-  return { w: DESKTOP_MIN_W, h: availH / zoom, zoom };
+  // A laptop screen: 16:10, at a laptop's width, scaled down to fit. It used
+  // to take every pixel of height the sheet had, which on a phone made a
+  // tall, narrow "desktop" that read as a tablet.
+  const roomW = availW - LAPTOP_BEZEL * 2;
+  const roomH = availH - LAPTOP_BEZEL * 2 - LAPTOP_BASE;
+  const zoom = Math.min(1, roomW / DESKTOP_MIN_W);
+  const w = roomW / zoom;
+  const h = Math.min(w * 0.625, roomH / zoom);
+  return { w, h, zoom };
 }
 
 export function ThemePreviewSheet({
@@ -2159,7 +2170,12 @@ export function ThemePreviewSheet({
             or on a bigger screen.
           </p>
         )}
-        <div ref={stageRef} className="flex min-h-0 w-full flex-1 justify-center">
+        <div
+          ref={stageRef}
+          className={`flex min-h-0 w-full flex-1 justify-center ${
+            device === "desktop" ? "flex-col items-center" : ""
+          }`}
+        >
           {/* Only Desktop on a too-small screen (an iPad, a phone) is drawn
               smaller. That used to be CSS `zoom`, which Safari applies unlike
               Chrome -- rem-based radii and the frame's shape came out wrong on
@@ -2172,23 +2188,37 @@ export function ThemePreviewSheet({
               preview, which is what a preview should do anyway. */}
           <div
             className="shrink-0"
-            style={{ width: frame.w * frame.zoom, height: frame.h * frame.zoom }}
+            // Desktop: the laptop's bezel, around the screen.
+            style={
+              device === "desktop"
+                ? {
+                    padding: LAPTOP_BEZEL,
+                    background: "#171717",
+                    borderRadius: 18,
+                    boxShadow: "0 30px 80px rgba(0,0,0,0.55)",
+                  }
+                : undefined
+            }
           >
             <div
-              className={`relative shrink-0 overflow-hidden border-[3px] border-neutral-900 bg-neutral-900 shadow-[0_30px_80px_rgba(0,0,0,0.55)] ${
-                device === "desktop"
-                  ? "rounded-2xl"
-                  : "rounded-t-[2.5rem] border-b-0 sm:rounded-b-[2.5rem] sm:border-b-[3px]"
-              }`}
-              style={{
-                width: frame.w,
-                height: frame.h,
-                ...(frame.zoom < 1
-                  ? { transform: `scale(${frame.zoom})`, transformOrigin: "top left" }
-                  : null),
-              }}
+              className="shrink-0"
+              style={{ width: frame.w * frame.zoom, height: frame.h * frame.zoom }}
             >
-              {/* overflow-y-auto alone makes the x axis scrollable too, and edit
+              <div
+                className={`relative shrink-0 overflow-hidden bg-neutral-900 ${
+                  device === "desktop"
+                    ? "rounded-[6px]"
+                    : "rounded-t-[2.5rem] border-[3px] border-b-0 border-neutral-900 shadow-[0_30px_80px_rgba(0,0,0,0.55)] sm:rounded-b-[2.5rem] sm:border-b-[3px]"
+                }`}
+                style={{
+                  width: frame.w,
+                  height: frame.h,
+                  ...(frame.zoom < 1
+                    ? { transform: `scale(${frame.zoom})`, transformOrigin: "top left" }
+                    : null),
+                }}
+              >
+                {/* overflow-y-auto alone makes the x axis scrollable too, and edit
               mode carries things that poke past the frame's right edge (the
               remove dots, counter-scaled fields), so the whole storefront
               could be dragged sideways — and iOS scrolled it sideways on its
@@ -2197,28 +2227,39 @@ export function ThemePreviewSheet({
               a scroll container computes to hidden, which is still
               programmatically scrollable, and that is exactly what focus
               does. */}
-              <div className="h-full overflow-y-auto">
-                {/* @container: the storefront's wide layout answers to this
+                <div className="h-full overflow-y-auto">
+                  {/* @container: the storefront's wide layout answers to this
                 frame's width, so Desktop shows the real laptop layout and
                 Phone stays a phone on a laptop. */}
-                <div className="@container overflow-x-clip">
-                  <FullPreview
-                    themeId={theme.id}
-                    editing={editingProps}
-                    storeId={storeId}
-                    brandName={brandName}
-                  />
+                  <div className="@container overflow-x-clip">
+                    <FullPreview
+                      themeId={theme.id}
+                      editing={editingProps}
+                      storeId={storeId}
+                      brandName={brandName}
+                    />
+                  </div>
                 </div>
+                {hint && (
+                  // w-max + a cap: a bare left-1/2 box is only half the frame
+                  // wide, so longer hints broke into a lumpy two-line pill.
+                  <div className="pointer-events-none absolute bottom-4 left-1/2 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-2xl bg-black/80 px-4 py-2 text-center text-[13px] leading-snug text-white backdrop-blur">
+                    {hint}
+                  </div>
+                )}
               </div>
-              {hint && (
-                // w-max + a cap: a bare left-1/2 box is only half the frame
-                // wide, so longer hints broke into a lumpy two-line pill.
-                <div className="pointer-events-none absolute bottom-4 left-1/2 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-2xl bg-black/80 px-4 py-2 text-center text-[13px] leading-snug text-white backdrop-blur">
-                  {hint}
-                </div>
-              )}
             </div>
           </div>
+          {/* The laptop's base, under the screen. */}
+          {device === "desktop" && (
+            <div
+              className="shrink-0 rounded-b-[10px] bg-neutral-700"
+              style={{
+                width: Math.min(stage.w, (frame.w * frame.zoom + LAPTOP_BEZEL * 2) * 1.12),
+                height: LAPTOP_BASE - 4,
+              }}
+            />
+          )}
         </div>
       </div>
 
