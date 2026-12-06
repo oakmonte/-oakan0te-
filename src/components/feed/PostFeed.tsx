@@ -7,9 +7,11 @@ import {
   useEffect,
   useRef,
   useState,
+  type ImgHTMLAttributes,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
+  type SyntheticEvent,
 } from "react";
 import { useOneTimeHint } from "@/hooks/use-one-time-hint";
 import { createPortal } from "react-dom";
@@ -384,6 +386,22 @@ export function PostFeed({
   }, [initialPostId, posts]);
 
   const looping = loop && !!posts && posts.length > 1;
+  // An endless feed (Diadem, 2026-12-06: no "You're all caught up" card):
+  // the posts repeat, one more round added whenever the viewer is within two
+  // screens of the end. Each card mounts its video only near the screen, so
+  // the repeats cost DOM, not decoders.
+  const [rounds, setRounds] = useState(1);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!looping || !el) return;
+    const onScroll = () => {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < el.clientHeight * 2) {
+        setRounds((r) => r + 1);
+      }
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [looping]);
 
   // `relative` on the embedded shell matters: the inner layers are
   // `absolute inset-0`, and embedded mode has no `fixed` to position against.
@@ -590,9 +608,14 @@ export function PostFeed({
             // iOS pull-to-refresh, mid-feed).
             style={{ scrollSnapType: "y mandatory", overscrollBehaviorY: "contain" }}
           >
-            {posts.map((post) => (
+            {(looping
+              ? Array.from({ length: rounds }, (_, round) =>
+                  posts.map((post) => ({ post, key: `${round}:${post.id}` })),
+                ).flat()
+              : posts.map((post) => ({ post, key: post.id }))
+            ).map(({ post, key }) => (
               <FeedPostCard
-                key={post.id}
+                key={key}
                 post={post}
                 viewerId={viewerId}
                 isProfileViewer={scope.type === "user"}
@@ -605,7 +628,6 @@ export function PostFeed({
                 onSwipePastEnd={onSwipePastEnd}
               />
             ))}
-            {looping && <BackToStartCard scroller={containerRef} />}
           </div>
           {scope.type === "author" && posts.length > 1 && <ScrollHint scroller={containerRef} />}
         </motion.div>
@@ -624,27 +646,6 @@ export function PostFeed({
     return createPortal(body, document.body);
   }
   return <>{body}</>;
-}
-
-/** The card after the last post in a looping feed: one tap back to the
- *  first post. A full-height snap page like the posts, so the fling lands on
- *  it cleanly instead of on a duplicate of the first post. */
-function BackToStartCard({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
-  return (
-    <div
-      className="flex h-full w-full flex-col items-center justify-center gap-4 bg-black px-8 text-center text-white"
-      style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-    >
-      <p className="text-[17px] font-semibold">You're all caught up</p>
-      <button
-        type="button"
-        onClick={() => scroller.current?.scrollTo({ top: 0, behavior: "smooth" })}
-        className="h-11 rounded-full bg-white px-6 text-[15px] font-semibold text-black active:scale-95"
-      >
-        Watch from the start
-      </button>
-    </div>
-  );
 }
 
 /** First visit to a store's feed: a floating up-arrow and "Swipe up to see
@@ -733,6 +734,38 @@ function useVideoBuffering(ref: RefObject<HTMLVideoElement | null>, active: bool
     };
   }, [ref]);
   return active && buffering && !paused;
+}
+
+/** A post photo that shows the loading spinner until it has arrived. Before,
+ *  a slow photo left only the blurred backdrop on screen -- "frosted glass"
+ *  with nothing to say it was still coming. `complete` covers a photo already
+ *  in the cache, whose load event can fire before React attaches onLoad. */
+function LoadingImg({
+  onLoad,
+  ...props
+}: ImgHTMLAttributes<HTMLImageElement> & {
+  onLoad?: (e: SyntheticEvent<HTMLImageElement>) => void;
+}) {
+  const [loaded, setLoaded] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    if (ref.current?.complete && ref.current.naturalWidth) setLoaded(true);
+  }, [props.src]);
+  return (
+    <>
+      <img
+        ref={ref}
+        {...props}
+        onLoad={(e) => {
+          setLoaded(true);
+          onLoad?.(e);
+        }}
+        // A broken photo stops the spinner rather than spinning forever.
+        onError={() => setLoaded(true)}
+      />
+      {!loaded && <BufferingSpinner />}
+    </>
+  );
 }
 
 function BufferingSpinner() {
@@ -876,7 +909,7 @@ function PostCarousel({
                 }}
               />
             ) : (
-              <img
+              <LoadingImg
                 src={item.url}
                 alt=""
                 draggable={false}
@@ -1541,7 +1574,7 @@ function FeedPostCard({
             {singleVideoBuffering && <BufferingSpinner />}
           </>
         ) : (
-          <img
+          <LoadingImg
             src={post.media_url}
             alt=""
             onLoad={(e) => {
