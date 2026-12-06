@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { ShoppingBag } from "lucide-react";
 import { useGoRoot } from "@/hooks/use-back";
+import { SwipeUpDismiss } from "@/components/SwipeUpDismiss";
 
 export type BagToastMessage = {
   title: string;
@@ -29,12 +30,22 @@ export function useBagToast(): {
   const [seq, setSeq] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showBagToast = useCallback((next: BagToastMessage) => {
+  const hold = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    setMessage(next);
-    setSeq((n) => n + 1);
-    timer.current = setTimeout(() => setMessage(null), 3600);
   }, []);
+  const arm = useCallback((ms: number) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setMessage(null), ms);
+  }, []);
+
+  const showBagToast = useCallback(
+    (next: BagToastMessage) => {
+      setMessage(next);
+      setSeq((n) => n + 1);
+      arm(3600);
+    },
+    [arm],
+  );
 
   useEffect(
     () => () => {
@@ -52,7 +63,12 @@ export function useBagToast(): {
             className="fixed inset-x-0 z-[200] flex justify-center px-4"
             style={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
           >
-            <div className="flex w-full max-w-md items-center gap-3 rounded-2xl bg-white py-2.5 pl-2.5 pr-2.5 text-black shadow-[0_12px_40px_rgba(0,0,0,0.35)] animate-in fade-in slide-in-from-top-4 duration-300">
+            <SwipeUpDismiss
+              className="flex w-full max-w-md items-center gap-3 rounded-2xl bg-white py-2.5 pl-2.5 pr-2.5 text-black shadow-[0_12px_40px_rgba(0,0,0,0.35)] animate-in fade-in slide-in-from-top-4 duration-300"
+              onDismiss={() => setMessage(null)}
+              onHold={hold}
+              onRelease={() => arm(2400)}
+            >
               <button
                 type="button"
                 onClick={() => setMessage(null)}
@@ -96,7 +112,7 @@ export function useBagToast(): {
                   View bag
                 </button>
               )}
-            </div>
+            </SwipeUpDismiss>
           </div>,
           document.body,
         )
