@@ -286,14 +286,11 @@ export function StorefrontFeed({
     <div
       ref={containerRef}
       onWheel={handleWheel}
-      className="relative h-full w-full overflow-hidden bg-[#1c1c1e] text-white"
+      className="relative h-full w-full overflow-hidden bg-black text-white"
     >
-      {/* The post on screen, blurred and dimmed, filling the screen around
-          the column. Keyed so a new post fades in. */}
+      {/* Plain black around the column, like TikTok. */}
       <div
-        className={`relative mx-auto h-full overflow-hidden bg-black ${
-          framed ? "shadow-[0_0_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10" : ""
-        }`}
+        className={`relative mx-auto h-full overflow-hidden bg-black `}
         // Eases from one post's shape to the next as the feed scrolls.
         style={{ width: width || "100%", transition: "width 350ms cubic-bezier(0.2, 0, 0, 1)" }}
       >

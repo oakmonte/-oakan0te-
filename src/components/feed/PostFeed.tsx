@@ -1531,30 +1531,15 @@ function FeedPostCard({
     <div
       ref={cardRef}
       data-post-id={post.id}
-      className={`relative w-full h-full text-white ${railOutside ? "" : "bg-neutral-950"}`}
+      className={`relative w-full h-full text-white ${railOutside ? "" : "bg-black"}`}
       // "always": one post per swipe, however hard the flick -- without it a
       // fling skipped several posts and started (and dropped) a video for each.
       style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
     >
       <MediaBox outside={railOutside}>
-        {/* Profile viewer only: the post keeps its own shape (contained, never
-          cropped) and the space around it is filled with a blurred, dimmed
-          copy of the post — TikTok's treatment for media that isn't 9:16 —
-          rather than flat black bars. Explore stays edge-to-edge cover. A
-          still is enough for the backdrop; a second playing video per card
-          would double the decode work for something nobody looks at. */}
-        {fitContain && backdropUrl && near && (
-          <div className="absolute inset-0 overflow-hidden" aria-hidden>
-            <img
-              src={backdropUrl}
-              alt=""
-              loading="lazy"
-              className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-70"
-            />
-            <div className="absolute inset-0 bg-black/35" />
-          </div>
-        )}
-
+        {/* A post that isn't the screen's shape sits whole on plain black,
+          like TikTok -- no blurred copy of it around the edges (Diadem,
+          2026-12-06: the "frosted glass" read as something still loading). */}
         {!near && (isCarousel || isVideo) ? (
           // Off screen: the cover still, no decoder. See `near` above.
           coverStill ? (
