@@ -1254,7 +1254,11 @@ function FeedPostCard({
   // feed fills the screen. See the backdrop below.
   // The storefront feed too: a seller's post shown whole, never cropped at
   // the edges (cropping loses what's at the edge and blows up what's left).
-  const fitContain = isProfileViewer || storefront;
+  // TikTok's rule: media close to a phone's shape (2:3 or taller) fills the
+  // screen, a little cropped at the sides; anything wider sits whole on
+  // black. Before, storefront and profile posts were always contained, so a
+  // 9:16 video on a taller phone got black bars above and below.
+  const fitContain = (isProfileViewer || storefront) && !(aspect !== null && aspect <= 2 / 3);
   // Where the rail and caption bottom out. Both share it so the last rail
   // button lines up with the last line of the caption, as on TikTok. Against
   // the safe-area inset rather than a bare number: installed on an iPhone the
