@@ -897,6 +897,11 @@ const DEFAULT_ASPECT_RATIO = 4 / 5;
 const MIN_SLIDESHOW_ASPECT = 0.5;
 const MAX_SLIDESHOW_ASPECT = 1.91;
 
+/** An editable hero line while editing: a blue dashed box with a clearly
+ *  readable placeholder, so "Add a headline" reads as something to tap. */
+const HERO_FIELD_BOX =
+  "rounded-2xl border-2 border-dashed border-[#2151f5] bg-[#2151f5]/10 px-4 py-3 [&_input::placeholder]:opacity-85 [&_textarea::placeholder]:opacity-85";
+
 /** Floating cards / Slideshow: the seller's pick for the hero, in edit mode
  *  only. Floating cards are the default; the slideshow is the option. */
 function DesktopHeroToggle({
@@ -1035,24 +1040,33 @@ function DesktopHeroCards({
           over it. */}
       {(isEditing || (!moving && hasHeadline)) && (
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3 px-5 @3xl:mb-6 @3xl:gap-6 @3xl:px-12">
-          {/* With the ring turning, the headline sits over its front instead
-            (below); here it heads the still row. */}
-          {!moving && (hasHeadline || isEditing) && (
-            <div className="min-w-0 max-w-[760px]">
-              <ThemeText
-                editing={editing}
-                field="overlayLine1"
-                placeholder={isEditing ? "Add a headline" : undefined}
-                as="p"
-                className="font-display text-[32px] uppercase leading-[0.92] @3xl:text-[56px]"
-              />
-              <ThemeText
-                editing={editing}
-                field="overlayLine2"
-                placeholder={isEditing ? "Add a tagline" : undefined}
-                as="p"
-                className="mt-2 text-[14px] font-medium opacity-70 @3xl:text-[18px]"
-              />
+          {/* Live, with the ring turning, the headline sits over its front
+            instead (below); here it heads the still row. While editing it's
+            always here, each line in its own blue box: laid over the ring,
+            the empty "Add a headline" was faint text the cards turned across
+            and hid (Diadem, 2026-12-06). */}
+          {(!moving || isEditing) && (hasHeadline || isEditing) && (
+            <div
+              className={`min-w-0 max-w-[760px] ${isEditing ? "flex w-full flex-col gap-2.5" : ""}`}
+            >
+              <div className={isEditing ? HERO_FIELD_BOX : undefined}>
+                <ThemeText
+                  editing={editing}
+                  field="overlayLine1"
+                  placeholder={isEditing ? "Add a headline" : undefined}
+                  as="p"
+                  className="font-display text-[32px] uppercase leading-[0.92] @3xl:text-[56px]"
+                />
+              </div>
+              <div className={isEditing ? HERO_FIELD_BOX : undefined}>
+                <ThemeText
+                  editing={editing}
+                  field="overlayLine2"
+                  placeholder={isEditing ? "Add a tagline" : undefined}
+                  as="p"
+                  className={`text-[14px] font-medium @3xl:text-[18px] ${isEditing ? "" : "mt-2 opacity-70"}`}
+                />
+              </div>
             </div>
           )}
           <DesktopHeroToggle editing={editing} className="ml-auto shrink-0" />
@@ -1084,7 +1098,7 @@ function DesktopHeroCards({
           data-editing={isEditing || undefined}
         >
           <style>{HERO_CARD_MOTION_CSS}</style>
-          {(hasHeadline || isEditing) && (
+          {hasHeadline && !isEditing && (
             // Layered over the front of the ring like a magazine cover: white
             // with a soft shadow so it reads over any photo. Lets pointer
             // events through to the cards except on the text itself.
