@@ -698,26 +698,48 @@ function ScrollHint({ scroller }: { scroller: RefObject<HTMLDivElement | null> }
  *  frames to show yet (first load, or stalled mid-play). Drives the spinner
  *  over the poster, so a slow connection reads as "loading", not as a
  *  broken black post. */
+const NO_FRAME_GIVE_UP_MS = 10_000;
+
 function useVideoBuffering(ref: RefObject<HTMLVideoElement | null>, active: boolean): boolean {
   const [buffering, setBuffering] = useState(true);
   // Only while it's actually trying to play: an autoplay the browser refused
   // (iOS Low Power Mode) leaves it paused with no data coming, and a spinner
   // there would spin forever over a video that will never load by itself.
   const [paused, setPaused] = useState(true);
+  // No picture at all yet (no first frame): the spinner shows even while
+  // "paused", which is how a video sits before its first frame arrives --
+  // without this, a video post on a slow connection was just the blurred
+  // backdrop ("frosted glass"). Given up after NO_FRAME_GIVE_UP_MS, so a
+  // refused autoplay doesn't spin forever.
+  const [noFrame, setNoFrame] = useState(true);
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (!active || !noFrame) return;
+    setGaveUp(false);
+    const t = setTimeout(() => setGaveUp(true), NO_FRAME_GIVE_UP_MS);
+    return () => clearTimeout(t);
+  }, [active, noFrame]);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    const check = () => setBuffering(v.readyState < 3);
+    const check = () => {
+      setBuffering(v.readyState < 3);
+      setNoFrame(v.readyState < 2);
+    };
     const on = () => setBuffering(true);
     const off = () => setBuffering(false);
     const syncPaused = () => setPaused(v.paused);
     v.addEventListener("waiting", on);
     v.addEventListener("stalled", check);
     v.addEventListener("playing", off);
-    v.addEventListener("canplay", off);
+    v.addEventListener("canplay", check);
     v.addEventListener("loadeddata", check);
     // A broken file shouldn't spin forever; the poster is what's left.
-    v.addEventListener("error", off);
+    const failed = () => {
+      setBuffering(false);
+      setNoFrame(false);
+    };
+    v.addEventListener("error", failed);
     v.addEventListener("play", syncPaused);
     v.addEventListener("pause", syncPaused);
     check();
@@ -726,14 +748,14 @@ function useVideoBuffering(ref: RefObject<HTMLVideoElement | null>, active: bool
       v.removeEventListener("waiting", on);
       v.removeEventListener("stalled", check);
       v.removeEventListener("playing", off);
-      v.removeEventListener("canplay", off);
+      v.removeEventListener("canplay", check);
       v.removeEventListener("loadeddata", check);
-      v.removeEventListener("error", off);
+      v.removeEventListener("error", failed);
       v.removeEventListener("play", syncPaused);
       v.removeEventListener("pause", syncPaused);
     };
   }, [ref]);
-  return active && buffering && !paused;
+  return active && ((buffering && !paused) || (noFrame && !gaveUp));
 }
 
 /** A post photo that shows the loading spinner until it has arrived. Before,
