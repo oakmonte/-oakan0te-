@@ -309,22 +309,42 @@ async function feedVideo(event) {
     // is no-cors (opaque). The page's address goes as the Referer, which is
     // what Bunny's hotlink protection checks.
     res = await fetch(key, {
-      mode: "cors",
-      credentials: "omit",
+      ...fetchOpts(request),
       headers: rangeHeader ? { Range: rangeHeader } : {},
-      referrer: request.referrer && request.referrer !== "about:client" ? request.referrer : "/",
     });
   } catch {
     return fetch(request);
   }
   if (res.status === 200 || res.status === 206) {
-    event.waitUntil(keepVideo(key, res.clone()).catch(() => {}));
+    event.waitUntil(keepVideo(key, rangeHeader, res.clone(), fetchOpts(request)).catch(() => {}));
     return res;
   }
   return fetch(request);
 }
 
-async function keepVideo(key, res) {
+function fetchOpts(request) {
+  return {
+    mode: "cors",
+    credentials: "omit",
+    referrer: request.referrer && request.referrer !== "about:client" ? request.referrer : "/",
+  };
+}
+
+// A video's full size, for working out whether the kept pieces cover it.
+// Bunny doesn't expose Content-Range to scripts (only Content-Length), so the
+// size comes from the request when it runs to the end ("bytes=S-"), else from
+// a HEAD request -- headers only, no video bytes.
+const sizes = new Map();
+async function fileSize(key, opts) {
+  if (sizes.has(key)) return sizes.get(key);
+  const head = await fetch(key, { ...opts, method: "HEAD" });
+  const n = Number(head.headers.get("content-length"));
+  if (!head.ok || !n) return 0;
+  sizes.set(key, n);
+  return n;
+}
+
+async function keepVideo(key, rangeHeader, res, opts) {
   const type = res.headers.get("content-type") || "video/mp4";
   if (res.status === 200) {
     const buf = await res.arrayBuffer();
@@ -332,15 +352,19 @@ async function keepVideo(key, res) {
     await storeWhole(key, new Blob([buf], { type }));
     return;
   }
-  const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get("content-range") || "");
-  if (!m) return;
-  const start = Number(m[1]);
-  const total = Number(m[3]);
-  if (!total || total > MAX_VIDEO_BYTES) return;
+  // Where this piece starts: Content-Range when readable, else the Range we
+  // asked for (the CDN answers exactly that).
+  const cr = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get("content-range") || "");
+  const asked = /^bytes=(\d+)-(\d*)$/.exec((rangeHeader || "").trim());
+  if (!cr && !asked) return;
+  const start = cr ? Number(cr[1]) : Number(asked[1]);
   // The whole response, even if the player moved on (scrolled away): the
   // clone keeps downloading, and those bytes are the ones a repeat needs.
   const buf = await res.arrayBuffer();
   if (!buf.byteLength) return;
+  let total = cr ? Number(cr[3]) : asked && asked[2] === "" ? start + buf.byteLength : 0;
+  if (!total) total = await fileSize(key, opts);
+  if (!total || total > MAX_VIDEO_BYTES) return;
   const parts = await caches.open(FEED_PARTS);
   const partKey = `${key}?oak-part=${start}&oak-len=${buf.byteLength}&oak-total=${total}`;
   await parts.put(partKey, new Response(buf, { headers: { "Content-Type": type } }));
