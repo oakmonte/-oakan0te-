@@ -15,6 +15,8 @@
 //     their first play, so the endless feed's repeats and scrolling back play
 //     from the device instead of paying Bunny for the same bytes again. See
 //     feedVideo() below.
+//   - Feed photos and video covers (cdn.oakmonte.store/posts/...): the same,
+//     whole files kept after their first load. See feedPhoto().
 //   - Never touched: API routes, Supabase, payments, sign-in, checkout,
 //     orders, messages, other origins. Those pages are never saved on the phone.
 //
@@ -40,7 +42,9 @@ const SHELL_PATH = "/offline-videos";
 // Feed videos: whole files, and the byte ranges of ones still being assembled.
 const FEED_VIDEO = "oak-feed-video-v1";
 const FEED_PARTS = "oak-feed-video-parts-v1";
-const KNOWN = [ASSETS, PAGES, FONTS, SHELL, OFFLINE_MEDIA, FEED_VIDEO, FEED_PARTS];
+// Feed photos and video covers, whole files.
+const FEED_PHOTO = "oak-feed-photo-v1";
+const KNOWN = [ASSETS, PAGES, FONTS, SHELL, OFFLINE_MEDIA, FEED_VIDEO, FEED_PARTS, FEED_PHOTO];
 
 const MAX_ASSETS = 400;
 const MAX_PAGES = 40;
@@ -51,6 +55,8 @@ const MAX_FONTS = 60;
 const MAX_FEED_VIDEOS = 40;
 const MAX_FEED_PARTS = 160;
 const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+// Feed photos are about 0.3-0.8 MB each: 150 is roughly 75 MB at most.
+const MAX_FEED_PHOTOS = 150;
 // On a slow connection, how long a page load waits for the network before the
 // saved copy is used instead (the network answer still refreshes the copy).
 const NAV_TIMEOUT_MS = 3500;
@@ -117,6 +123,10 @@ self.addEventListener("fetch", (event) => {
   }
   if (isFeedVideo(url)) {
     event.respondWith(feedVideo(event));
+    return;
+  }
+  if (isFeedPhoto(url)) {
+    event.respondWith(feedPhoto(event));
     return;
   }
   if (url.origin !== self.location.origin) return;
@@ -414,6 +424,41 @@ async function storeWhole(key, blob) {
     }),
   );
   trim(cache, MAX_FEED_VIDEOS);
+}
+
+// ---------------------------------------------------------------------------
+// Feed photos and video covers
+//
+// Post photos and covers live on cdn.oakmonte.store/posts/... (Bunny Storage
+// behind our own domain), which allows cross-origin reads. Each is a whole
+// file, so: from the phone when kept, else from the network and kept. Read in
+// CORS mode, because an <img>'s own request is no-cors and an opaque answer
+// can't be kept sensibly (browsers pad it to megabytes of quota). A failure
+// falls back to the plain request the page would have made.
+
+function isFeedPhoto(url) {
+  return url.hostname === "cdn.oakmonte.store" && url.pathname.startsWith("/posts/");
+}
+
+async function feedPhoto(event) {
+  const request = event.request;
+  const key = request.url.split("#")[0];
+  try {
+    const cache = await caches.open(FEED_PHOTO);
+    const hit = await cache.match(key);
+    if (hit) return hit;
+    const res = await fetch(key, fetchOpts(request));
+    if (!res.ok) return fetch(request);
+    event.waitUntil(
+      cache
+        .put(key, res.clone())
+        .then(() => trim(cache, MAX_FEED_PHOTOS))
+        .catch(() => {}),
+    );
+    return res;
+  } catch {
+    return fetch(request);
+  }
 }
 
 // Answers a request from a stored whole file, honouring its Range header the
