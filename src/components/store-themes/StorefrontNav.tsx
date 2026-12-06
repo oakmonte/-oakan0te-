@@ -9,7 +9,6 @@ import { useBack } from "@/hooks/use-back";
 import shopIcon from "@/assets/Store.svg";
 import homeIcon from "@/assets/Home.svg";
 import messagesIcon from "@/assets/messages.svg";
-import { useLockedBanner } from "@/components/LockedBanner";
 import { StorefrontSearchContext } from "./live-storefront";
 import { isDark } from "./theme-spec";
 
@@ -53,7 +52,6 @@ export function StorefrontNav({
   // A public storefront already knows its handle (StorefrontDataContext).
   const seededUsername = useStorefrontSeed(storeId)?.store.store_username ?? null;
   const [storeUsername, setStoreUsername] = useState<string | null>(seededUsername);
-  const { banner: lockedBanner, showLocked } = useLockedBanner();
 
   useEffect(() => {
     if (seededUsername) return;
@@ -195,14 +193,14 @@ export function StorefrontNav({
               <Share2 size={23} strokeWidth={2} />
             </button>
             {preview && storeUsername ? (
-              <button
-                type="button"
-                onClick={() => showLocked("Website visit not yet authorised")}
+              <Link
+                to="/shop/$storeUsername"
+                params={{ storeUsername }}
                 aria-label="Open website"
                 className={iconBtn}
               >
                 <ExternalLink size={23} strokeWidth={2} />
-              </button>
+              </Link>
             ) : null}
           </div>
         </div>
@@ -262,20 +260,19 @@ export function StorefrontNav({
         </div>
 
         {preview && storeUsername ? (
-          <button
-            type="button"
-            onClick={() => showLocked("Website visit not yet authorised")}
+          <Link
+            to="/shop/$storeUsername"
+            params={{ storeUsername }}
             aria-label="Open website"
             className={`${GLASS_RIM} ${round}`}
             style={glassLight}
           >
             <ExternalLink size={22} strokeWidth={2.3} />
-          </button>
+          </Link>
         ) : (
           <span className="w-[52px]" />
         )}
       </nav>
-      {lockedBanner}
     </>
   );
 }
