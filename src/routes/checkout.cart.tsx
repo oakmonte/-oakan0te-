@@ -84,7 +84,7 @@ function CartCheckoutPage() {
           <button
             type="button"
             onClick={() => navigateUp({ to: "/cart" })}
-            className="mt-6 h-12 rounded-full bg-white px-8 text-[16px] font-semibold text-black"
+            className="mt-6 h-12 rounded-full bg-[#2151f5] px-8 text-[16px] font-semibold text-white active:scale-[0.98]"
           >
             Back to your bag
           </button>
@@ -95,7 +95,7 @@ function CartCheckoutPage() {
 
   return (
     <CheckoutShell back={back}>
-      <div className="rounded-2xl bg-white/[0.06] p-3">
+      <div className="rounded-2xl border-[1.5px] border-[#2151f5]/40 bg-[#2151f5]/[0.08] p-3">
         <p className="px-1 pb-1 text-[13px] text-white/55">
           {count} {count === 1 ? "piece" : "pieces"} from {lines[0].storeName}
         </p>
@@ -139,7 +139,7 @@ function CartCheckoutPage() {
         </ul>
       </div>
       {problem && (
-        <div className="mt-3 rounded-2xl border border-white/35 p-4 text-[14px] leading-snug text-white/75">
+        <div className="mt-3 rounded-2xl border-[1.5px] border-[#2151f5]/55 bg-[#2151f5]/10 p-4 text-[14px] leading-snug text-white/75">
           Something in this order changed since you added it.{" "}
           <button
             type="button"

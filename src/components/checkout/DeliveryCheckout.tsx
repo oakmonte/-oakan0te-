@@ -389,14 +389,14 @@ export function DeliveryCheckout({
         : subtotal;
 
   const field =
-    "w-full rounded-2xl border border-white/35 bg-white/[0.06] px-4 py-3.5 text-[16px] text-white outline-none placeholder:text-white/35 focus:border-white/40";
+    "w-full rounded-2xl border-[1.5px] border-[#2151f5]/55 bg-[#2151f5]/[0.07] px-4 py-3.5 text-[16px] text-white outline-none placeholder:text-white/40 focus:border-[#2151f5]";
 
   return (
     <>
       {notOpen && (
         <p
           role="status"
-          className="mt-6 rounded-2xl border border-white/35 bg-white/[0.06] px-4 py-3 text-[14px] leading-snug text-white/80"
+          className="mt-6 rounded-2xl border-[1.5px] border-[#2151f5]/55 bg-[#2151f5]/10 px-4 py-3 text-[14px] leading-snug text-white/80"
         >
           {notOpen}
         </p>
@@ -437,19 +437,19 @@ export function DeliveryCheckout({
             </p>
           )}
           <div className="my-7 flex items-center gap-3">
-            <div className="h-px flex-1 bg-white/30" />
+            <div className="h-px flex-1 bg-[#2151f5]/50" />
             <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-white/70">
               Address
             </span>
-            <div className="h-px flex-1 bg-white/30" />
+            <div className="h-px flex-1 bg-[#2151f5]/50" />
           </div>
           <button
             type="button"
             onClick={() => void locateMe()}
             disabled={locating}
-            className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/40 text-[15px] disabled:opacity-60"
+            className="flex h-12 items-center justify-center gap-2 rounded-2xl border-[1.5px] border-[#2151f5] bg-[#2151f5]/15 text-[15px] font-medium disabled:opacity-60 active:scale-[0.98]"
           >
-            <LocateFixed size={18} />
+            <LocateFixed size={18} className="text-[#8ea6ff]" />
             {locating ? "Finding you…" : "Use my current location"}
           </button>
           {nearby.length > 0 && <NearbyPlacesPicker places={nearby} onPick={pickNearby} />}
@@ -544,7 +544,7 @@ export function DeliveryCheckout({
             type="button"
             onClick={() => void confirmAddress()}
             disabled={checking}
-            className="mt-1 h-14 rounded-2xl bg-white text-[17px] font-semibold text-black disabled:opacity-60"
+            className="mt-1 h-14 rounded-2xl bg-[#2151f5] text-[17px] font-semibold text-white disabled:opacity-60 active:scale-[0.98]"
           >
             {checking ? "Checking address…" : "Continue"}
           </button>
@@ -554,7 +554,7 @@ export function DeliveryCheckout({
       {validated && (
         <div className="mt-6 flex flex-col gap-3">
           <h2 className="text-[20px] font-semibold">Delivering to</h2>
-          <div className="rounded-2xl bg-white/[0.06] p-4 text-[15px]">
+          <div className="rounded-2xl border-[1.5px] border-[#2151f5]/40 bg-[#2151f5]/[0.08] p-4 text-[15px]">
             <p className="font-medium">{name}</p>
             <p className="text-white/60">{phone}</p>
             <p className="mt-2 text-white/80">{validated.formattedAddress}</p>
@@ -562,7 +562,7 @@ export function DeliveryCheckout({
           <button
             type="button"
             onClick={() => setValidated(null)}
-            className="h-12 rounded-2xl border border-white/40 text-[15px]"
+            className="h-12 rounded-2xl border-[1.5px] border-[#2151f5]/70 text-[15px] font-medium active:scale-[0.98]"
           >
             Change address
           </button>
@@ -580,10 +580,10 @@ export function DeliveryCheckout({
                     key={c.serviceCode}
                     type="button"
                     onClick={() => setChosen(c.serviceCode)}
-                    className={`flex items-center justify-between rounded-2xl border px-4 py-3.5 text-left ${
+                    className={`flex items-center justify-between rounded-2xl border-[1.5px] px-4 py-3.5 text-left ${
                       chosen === c.serviceCode
-                        ? "border-white bg-white/10"
-                        : "border-white/35 bg-white/[0.04]"
+                        ? "border-[#2151f5] bg-[#2151f5]/25"
+                        : "border-[#2151f5]/35 bg-[#2151f5]/[0.05]"
                     }`}
                   >
                     <span>
@@ -596,7 +596,7 @@ export function DeliveryCheckout({
             </div>
           )}
           {pick && itemsTotal != null && (
-            <div className="mt-1 flex flex-col gap-1 rounded-2xl bg-white/[0.06] p-4 text-[15px]">
+            <div className="mt-1 flex flex-col gap-1 rounded-2xl border-[1.5px] border-[#2151f5]/40 bg-[#2151f5]/[0.08] p-4 text-[15px]">
               <div className="flex justify-between text-white/70">
                 <span>{subtotalLabel}</span>
                 <span>₦{itemsTotal.toLocaleString()}</span>
@@ -605,7 +605,7 @@ export function DeliveryCheckout({
                 <span>Delivery ({pick.name})</span>
                 <span>₦{pick.price.toLocaleString()}</span>
               </div>
-              <div className="mt-1 flex justify-between border-t border-white/30 pt-2 font-semibold">
+              <div className="mt-1 flex justify-between border-t border-[#2151f5]/40 pt-2 font-semibold">
                 <span>Total</span>
                 <span>₦{(itemsTotal + pick.price).toLocaleString()}</span>
               </div>
@@ -615,7 +615,7 @@ export function DeliveryCheckout({
             type="button"
             disabled={!pick || !requestToken || placing || !!blocked}
             onClick={() => void placeOrder()}
-            className="mt-1 h-14 rounded-2xl bg-white text-[17px] font-semibold text-black disabled:opacity-40"
+            className="mt-1 h-14 rounded-2xl bg-[#2151f5] text-[17px] font-semibold text-white disabled:opacity-40 active:scale-[0.98]"
           >
             {placing ? "Placing order…" : "Place order and pay"}
           </button>

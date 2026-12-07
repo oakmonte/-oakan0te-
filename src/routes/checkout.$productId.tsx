@@ -89,7 +89,7 @@ function CheckoutPage() {
     >
       {summary === null && <p className="text-white/60">This product isn&apos;t available.</p>}
       {summary && (
-        <div className="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-3">
+        <div className="flex items-center gap-3 rounded-2xl border-[1.5px] border-[#2151f5]/40 bg-[#2151f5]/[0.08] p-3">
           {summary.image && (
             <img src={summary.image} alt="" className="h-16 w-16 rounded-xl object-cover" />
           )}
