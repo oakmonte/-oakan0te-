@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { useActiveStoreId } from "@/hooks/use-own-store";
 import { useSession } from "@/hooks/use-session";
 import { useStoreSetupStatus } from "@/hooks/use-store-setup-status";
+import { useOnline } from "@/lib/offline-app";
 import { SetupChecklist } from "@/components/store/SetupChecklist";
 import { DashboardSkeleton } from "@/components/store/dashboard/DashboardSkeleton";
 
@@ -53,6 +54,7 @@ const DASHBOARD_HINT_KEY = "oak_store_dashboard_seen";
  *  skeleton that could never resolve. */
 function StoreHome() {
   const { user, loading: sessionLoading } = useSession();
+  const online = useOnline();
   const { storeId, loading: storeLoading } = useActiveStoreId();
   const status = useStoreSetupStatus(storeId ?? null);
   const graduated = status.complete || !!status.onboardedAt;
@@ -84,6 +86,9 @@ function StoreHome() {
       />
     );
   }
+  // Offline with no store saved on this phone yet: we can't tell, so don't
+  // claim the account has no store.
+  if (!storeId && !online) return <LoadFailed onRetry={() => window.location.reload()} />;
   if (!storeId) {
     return (
       <Notice

@@ -39,6 +39,9 @@ function WelcomePage() {
   const router = useRouter();
   const [username, setUsername] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // The profile couldn't be read (offline): the seller isn't mid-onboarding,
+  // so don't send them to choose a username; open the dashboard as usual.
+  const [profileFailed, setProfileFailed] = useState(false);
   const [typedOut, setTypedOut] = useState(false);
   const hasNavigated = useRef(false);
   // Straight from onboarding's Finish: the storefront showcase comes next.
@@ -63,6 +66,7 @@ function WelcomePage() {
       if (cancelled) return;
 
       setUsername(data?.personal_username ?? null);
+      setProfileFailed(!!error);
       setLoaded(true);
       clearOnboardingState();
     })();
@@ -90,7 +94,7 @@ function WelcomePage() {
     // No username here means onboarding didn't finish, so there is no profile
     // to wait for and nothing to show off -- send them back to fix it rather
     // than holding them through an animation.
-    if (!username) {
+    if (!username && !profileFailed) {
       hasNavigated.current = true;
       navigate({ to: "/choose-username", replace: true });
       return;
@@ -112,7 +116,7 @@ function WelcomePage() {
     // up a business -- see needsPasskeyForInstall in src/lib/auth.ts.
     // Sellers-only: the app opens on the store dashboard (the Home tab).
     navigate({ to: toShowcase ? "/showcase" : "/store", replace: true });
-  }, [loaded, typedOut, username, navigate, toShowcase]);
+  }, [loaded, typedOut, username, profileFailed, navigate, toShowcase]);
 
   // The installed app's first launch: signed out, so say this is the same
   // account and store before the sign-in, not a fresh start.
