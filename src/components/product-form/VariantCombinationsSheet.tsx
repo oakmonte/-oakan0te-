@@ -415,7 +415,7 @@ export function VariantCombinationsSheet({
                 header-plus-image-button, same field grid) so this reads as // "a variant row you
                 fill once", not a different control -- the // grey fill is the only thing marking it
                 as the template rather // than a real one.
-                <div className="border border-gray-400 rounded-xl p-3 mb-3 bg-gray-100 [&_.border-gray-400]:border-[#2151f5] [&_.border-gray-400]:border-[1.5px] [&_.text-gray-400]:text-gray-700 [&_.text-gray-500]:text-gray-800">
+                <div className="border border-gray-900 rounded-xl p-3 mb-3 bg-gray-100 [&_.border-gray-400]:border-[#2151f5] [&_.border-gray-400]:border-[1.5px] [&_.text-gray-400]:text-gray-700 [&_.text-gray-500]:text-gray-800">
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <p className="text-sm font-medium text-gray-900">Apply to all</p>
                     <button
@@ -495,7 +495,7 @@ export function VariantCombinationsSheet({
             {selected.map((row) => (
               <div
                 key={row.key}
-                className="border border-gray-400 rounded-xl p-3 [&_.border-gray-400]:border-[#2151f5] [&_.border-gray-400]:border-[1.5px] [&_.text-gray-400]:text-gray-600"
+                className="border border-gray-900 rounded-xl p-3 [&_.border-gray-400]:border-[#2151f5] [&_.border-gray-400]:border-[1.5px] [&_.text-gray-400]:text-gray-600"
               >
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <p className="min-w-0 text-sm font-medium text-gray-900">
