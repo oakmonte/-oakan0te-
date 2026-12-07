@@ -192,14 +192,17 @@ function DomainPage() {
             </div>
 
             {status?.connected ? (
-              <a
-                href={`https://${state.domain}`}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 inline-block text-sm font-bold text-sd-accent-ink"
-              >
-                Open {state.domain} →
-              </a>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <a
+                  href={`https://${state.domain}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-w-0 truncate text-sm font-bold text-sd-accent-ink"
+                >
+                  Open {state.domain} →
+                </a>
+                <AddressActions url={`https://${state.domain}`} name={state.domain} />
+              </div>
             ) : (
               <>
                 <p className="mt-4 text-xs leading-relaxed text-sd-ink-muted">
