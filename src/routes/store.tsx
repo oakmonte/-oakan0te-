@@ -11,6 +11,7 @@ import {
   Tag,
   Wallet,
   Globe,
+  Settings,
   ArrowLeftCircle,
   Store as StoreIcon,
 } from "lucide-react";
@@ -81,6 +82,7 @@ const NAV_ITEMS = [
   { label: "Discounts", to: "/store/discounts", icon: Tag },
   { label: "Finance", to: "/store/finance", icon: Wallet },
   { label: "Domain", to: "/store/domain", icon: Globe },
+  { label: "Settings", to: "/settings", icon: Settings },
   // Store themes and Pickup locations are deliberately NOT here. They belong to
   // the store home only (the Edit store button and Quick actions on the
   // dashboard, and the setup checklist before that) -- Diadem's call. Keeping
