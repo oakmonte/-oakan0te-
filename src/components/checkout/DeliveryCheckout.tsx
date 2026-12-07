@@ -406,7 +406,7 @@ export function DeliveryCheckout({
           <h2 className="text-[20px] font-semibold">Where should we deliver?</h2>
           <input
             className={`${field} ${bad(name.trim().split(/\s+/).filter(Boolean).length < 2)}`}
-            placeholder="Your bank account name (first and last)"
+            placeholder="Full name (first and last), for the courier"
             autoComplete="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
