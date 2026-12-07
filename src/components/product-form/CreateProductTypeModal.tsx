@@ -1,4 +1,5 @@
-import { X, Package, Boxes, ChevronRight } from "lucide-react";
+import { X, ChevronRight } from "lucide-react";
+import { OneShirtIcon, ShirtVariantsIcon } from "./product-type-icons";
 
 export function CreateProductTypeModal({
   onClose,
@@ -27,8 +28,8 @@ export function CreateProductTypeModal({
           type="button"
           className="w-full flex items-center gap-3 border-[1.5px] border-gray-900 rounded-xl p-4 mb-3 text-left oak-motion-control active:scale-[0.99]"
         >
-          <span className="p-2 rounded-lg bg-gray-100 text-gray-700 shrink-0">
-            <Package size={20} />
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gray-100">
+            <OneShirtIcon size={26} />
           </span>
           <span className="flex-1 min-w-0">
             <span className="block text-[15px] font-medium text-gray-900">Regular product</span>
@@ -44,8 +45,8 @@ export function CreateProductTypeModal({
           type="button"
           className="w-full flex items-center gap-3 border-[1.5px] border-gray-900 rounded-xl p-4 text-left oak-motion-control active:scale-[0.99]"
         >
-          <span className="p-2 rounded-lg bg-amber-50 text-amber-600 shrink-0">
-            <Boxes size={20} />
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gray-100">
+            <ShirtVariantsIcon size={34} />
           </span>
           <span className="flex-1 min-w-0">
             <span className="block text-[15px] font-medium text-gray-900">
