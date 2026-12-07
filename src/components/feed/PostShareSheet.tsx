@@ -205,7 +205,9 @@ export function PostShareSheet({
             aria-modal="true"
             aria-label="Share post"
             className="relative w-full max-w-[560px] overflow-hidden rounded-t-[24px] bg-chat-bg text-chat-text shadow-2xl"
-            style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}
+            style={{
+              paddingBottom: "calc(var(--oak-nav-clearance, env(safe-area-inset-bottom)) + 16px)",
+            }}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}

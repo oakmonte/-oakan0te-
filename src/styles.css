@@ -832,6 +832,13 @@ body.oak-page-sheet-open [data-app-root] {
   animation: oak-motion-fade-in 180ms ease-out both;
 }
 
+/* A bottom sheet's content stays above the floating bottom nav when the nav
+ * is on screen (BottomNav sets --oak-nav-clearance: its height, its gap and
+ * the safe area), and above the home indicator when it isn't. */
+.oak-above-nav {
+  padding-bottom: calc(var(--oak-nav-clearance, env(safe-area-inset-bottom)) + 20px);
+}
+
 .oak-motion-control {
   transition:
     transform 160ms cubic-bezier(0.22, 1, 0.36, 1),

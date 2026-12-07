@@ -123,7 +123,7 @@ function DateTimeSheet({
         className="absolute inset-0 bg-black/40 animate-in fade-in duration-200"
         onClick={onClose}
       />
-      <div className="relative w-full bg-sd-surface rounded-t-2xl px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]">
+      <div className="relative w-full bg-sd-surface rounded-t-2xl px-4 pt-4 oak-above-nav animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]">
         <div className="flex items-center justify-between mb-3">
           <button type="button" onClick={onClear} className="text-sm text-sd-ink-muted py-1">
             Clear

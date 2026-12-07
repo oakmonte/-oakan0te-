@@ -178,6 +178,21 @@ export function BottomNav({ active, ownUsername }: BottomNavProps) {
     setInstalled(isStandalone());
   }, []);
 
+  // How much of the bottom of the screen this bar takes, for anything that
+  // must stay clear of it (bottom sheets: `oak-above-nav` in styles.css). Set
+  // only while the bar is on screen, so a sheet on a page without it doesn't
+  // leave a bar-sized gap.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty(
+      "--oak-nav-clearance",
+      `calc(env(safe-area-inset-bottom) + ${(installed ? GAP_INSTALLED : GAP_BROWSER) + NAV_HEIGHT}px)`,
+    );
+    return () => {
+      root.style.removeProperty("--oak-nav-clearance");
+    };
+  }, [installed]);
+
   const activeIndex = Math.max(
     0,
     items.findIndex((item) => item.key === active),

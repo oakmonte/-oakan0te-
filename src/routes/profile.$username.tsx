@@ -1189,7 +1189,7 @@ export function ProfileView({
           className={`absolute inset-x-0 bottom-0 min-h-[28vh] rounded-t-[28px] bg-chat-bg border-t border-chat-text/10 transition-transform duration-300 ease-out ${
             storePickerOpen ? "translate-y-0" : "translate-y-full"
           }`}
-          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          style={{ paddingBottom: "var(--oak-nav-clearance, env(safe-area-inset-bottom))" }}
         >
           <div className="flex justify-center pt-2.5 pb-1">
             <div className="h-1 w-9 rounded-full bg-chat-text/25" />

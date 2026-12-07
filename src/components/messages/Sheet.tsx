@@ -62,7 +62,7 @@ export function Sheet({ open, onClose, title, tall, children, action }: SheetPro
                 <div className="flex min-w-10 justify-end">{action}</div>
               </header>
             )}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom)+12px)]">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(var(--oak-nav-clearance,env(safe-area-inset-bottom))+12px)]">
               {children}
             </div>
           </motion.section>
