@@ -170,8 +170,6 @@ export function ProductPage({
   visible?: boolean;
 }) {
   const navigate = useNavigate();
-  const [askAccount, setAskAccount] = useState(false);
-  const [confirmGuest, setConfirmGuest] = useState(false);
   function goCheckout() {
     void navigate({
       to: "/checkout/$productId",
@@ -179,15 +177,11 @@ export function ProductPage({
       search: { variant: variant?.id },
     });
   }
-  // Signed-in buyers go straight through; everyone else is invited to sign in
-  // or create an account, but can carry on as a guest.
-  async function buyNow() {
-    const { data: sess } = await supabase.auth.getSession();
-    if (sess.session) goCheckout();
-    else {
-      setConfirmGuest(false);
-      setAskAccount(true);
-    }
+  // Straight to checkout. A store's shoppers never need an Oakmonte account:
+  // checkout runs as the storefront's buyer (buyer-session.ts) and asks a
+  // guest for an email; Oakmonte sign-in is for sellers.
+  function buyNow() {
+    goCheckout();
   }
   const { toast: bagToast, showBagToast } = useBagToast();
   // On a store's website the message button opens an enquiry about this
@@ -593,49 +587,6 @@ export function ProductPage({
         );
         return embedded ? page : createPortal(page, document.body);
       })()}
-      {askAccount &&
-        createPortal(
-          <div className="fixed inset-0 z-[200]" role="dialog" aria-modal="true">
-            <div className="absolute inset-0 bg-black/40" onClick={() => setAskAccount(false)} />
-            <div
-              // md: a centred 440px card instead of a full-width bottom sheet.
-              // bottom-auto! beats the inline safe-area bottom set below.
-              className="absolute inset-x-3 rounded-[26px] bg-white px-6 pb-5 pt-7 text-center text-black shadow-[0_20px_60px_rgba(0,0,0,0.35)] md:inset-x-auto md:bottom-auto! md:left-1/2 md:top-1/2 md:w-[440px] md:-translate-x-1/2 md:-translate-y-1/2"
-              style={{ bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
-            >
-              <h2 className="text-[20px] font-bold leading-tight">
-                {confirmGuest ? "Are you sure?" : "Get the best experience"}
-              </h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-black/60">
-                {confirmGuest
-                  ? "Without an account you can't track this order in the app, message the seller or make offers. We'll email your updates instead."
-                  : "Sign in or create an account to track your order, message sellers and make offers."}
-              </p>
-              <button
-                type="button"
-                onClick={() => void navigate({ to: "/sign-in" })}
-                className="mt-6 h-12 w-full rounded-full bg-black text-[15px] font-semibold text-white"
-              >
-                {confirmGuest ? "Create an account" : "Sign in or create an account"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!confirmGuest) {
-                    setConfirmGuest(true);
-                    return;
-                  }
-                  setAskAccount(false);
-                  goCheckout();
-                }}
-                className="mt-2 h-11 w-full rounded-full text-[15px] font-semibold text-black/60"
-              >
-                {confirmGuest ? "Yes, continue as a guest" : "Continue without an account"}
-              </button>
-            </div>
-          </div>,
-          document.body,
-        )}
       {bagToast}
       {offerBanner}
       {offerOpen && data && variant?.price != null && (

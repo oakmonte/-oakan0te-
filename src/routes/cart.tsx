@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, RefreshCw, ShoppingBag } from "lucide-react";
 import { CartLine } from "@/components/cart/CartLine";
 import { useFreshCart } from "@/components/cart/use-fresh-cart";
-import { useSession } from "@/hooks/use-session";
 import { useGoRoot } from "@/hooks/use-back";
 import {
   groupByStore,
@@ -47,7 +46,6 @@ function blockedReason(statuses: LineStatus[], failed: boolean): string | null {
 function CartPage() {
   const navigate = useNavigate();
   const goRoot = useGoRoot();
-  const { user, loading: sessionLoading } = useSession();
   const ready = useCartReady();
   const items = useCart();
   const { fresh, queried, failed, notices, retry } = useFreshCart(items, ready);
@@ -121,20 +119,6 @@ function CartPage() {
           </div>
         ) : (
           <>
-            {!sessionLoading && !user && (
-              <div className="mx-4 mt-2 flex items-center gap-3 rounded-[18px] bg-chat-elevated px-4 py-3">
-                <p className="flex-1 text-[13.5px] leading-snug text-chat-muted">
-                  You can check out as a guest. Sign in to track orders in the app.
-                </p>
-                <Link
-                  to="/sign-in"
-                  className="flex h-10 shrink-0 items-center rounded-full bg-chat-soft px-4 text-[14px] font-semibold text-chat-text"
-                >
-                  Sign in
-                </Link>
-              </div>
-            )}
-
             {failed && (
               <div className="mx-4 mt-2 flex items-center gap-3 rounded-[18px] bg-chat-elevated px-4 py-3">
                 <p className="flex-1 text-[13.5px] leading-snug text-chat-muted">

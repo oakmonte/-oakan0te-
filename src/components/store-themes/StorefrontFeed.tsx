@@ -171,7 +171,7 @@ export function StorefrontFeed({
     ) : items.length === 1 ? (
       // One linked piece: its product page, right here. The list is for posts
       // that link several.
-      <div className={`h-full w-full ${wide ? "" : "pt-14"}`}>
+      <div className={`h-full w-full ${wide ? "pt-4" : "pt-14"}`}>
         <ProductPage
           key={items[0].id}
           embedded
@@ -189,7 +189,7 @@ export function StorefrontFeed({
         />
       </div>
     ) : (
-      <div className={`h-full w-full ${wide ? "" : "pt-14"}`}>
+      <div className={`h-full w-full ${wide ? "pt-4" : "pt-14"}`}>
         <ListedItemsPage items={items} onOpen={setOpened} />
       </div>
     );
