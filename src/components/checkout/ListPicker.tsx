@@ -44,7 +44,7 @@ export function ListPicker({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={`Search ${title.toLowerCase()}`}
-          className="w-full rounded-2xl border-[1.5px] border-[#2151f5]/55 bg-[#2151f5]/[0.07] px-4 py-3 text-[16px] outline-none placeholder:text-white/40 focus:border-[#2151f5]"
+          className="w-full rounded-2xl border border-white/35 bg-white/[0.06] px-4 py-3 text-[16px] outline-none placeholder:text-white/35 focus:border-[#2151f5]"
         />
       </div>
       <div className="flex-1 overflow-y-auto">
