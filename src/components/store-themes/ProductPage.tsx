@@ -24,7 +24,7 @@ const PUSH = "cubic-bezier(0.32, 0.72, 0, 1)";
 const OPEN_MS = 380;
 const CLOSE_MS = 260;
 
-type Variant = {
+export type Variant = {
   id: string;
   price: number | null;
   compare_at_price: number | null;
@@ -50,7 +50,7 @@ type ProductData = {
   ownerUsername: string | null;
 };
 
-async function loadProduct(productId: string): Promise<ProductData | null> {
+export async function loadProduct(productId: string): Promise<ProductData | null> {
   const { data, error } = await supabase
     .from("products")
     .select(
@@ -142,7 +142,7 @@ function pickVariant(
   )[0];
 }
 
-function inStock(v: Variant) {
+export function inStock(v: Variant) {
   return v.continue_selling_out_of_stock || (v.stock_qty ?? 0) > 0;
 }
 

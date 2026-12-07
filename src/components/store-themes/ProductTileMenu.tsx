@@ -39,7 +39,7 @@ const EDGE = 8;
  *    so the buyer offers and keeps shopping. The offer is on the product's
  *    first in-stock size (the sheet names it). Hidden while OFFERS_ENABLED is
  *    off (lib/features.ts). */
-export function useProductTileMenu(onOpenProduct: (tile: PreviewTile) => void): {
+export function useProductTileMenu(): {
   open: (tile: PreviewTile, anchor: DOMRect) => void;
   element: ReactNode;
 } {

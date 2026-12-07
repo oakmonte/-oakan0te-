@@ -1803,7 +1803,7 @@ export function CollectionsGrid({
     });
   }
   // The "..." menu on every product tile (grid and collection page alike).
-  const tileMenu = useProductTileMenu((t) => openProduct(t));
+  const tileMenu = useProductTileMenu();
   // The seller's phone column count (1 or 2) still decides how dense the grid
   // is on a wide screen: 3 then 4 across, or 2 then 3 for the big-tile choice.
   const gridClass = `mt-2.5 grid gap-1.5 @3xl:mt-5 @3xl:gap-4 ${
