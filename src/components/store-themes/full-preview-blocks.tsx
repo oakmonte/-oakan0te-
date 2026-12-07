@@ -1779,8 +1779,9 @@ export function CollectionsGrid({
   const [openedProduct, setOpenedProduct] = useState<{
     tile: PreviewTile;
     look: StorefrontLook;
+    offer?: boolean;
   } | null>(null);
-  function openProduct(tile: PreviewTile) {
+  function openProduct(tile: PreviewTile, opts?: { offer?: boolean }) {
     if (editing?.isEditing) {
       editing.onTileTapBlocked();
       return;
@@ -1790,6 +1791,7 @@ export function CollectionsGrid({
     setOpenedProduct({
       tile,
       look: readStorefrontLook(rootRef.current, { textColor, mutedColor, tileBg, accent }),
+      offer: opts?.offer,
     });
   }
   function openCollection(tile: PreviewTile) {
@@ -1803,7 +1805,7 @@ export function CollectionsGrid({
     });
   }
   // The "..." menu on every product tile (grid and collection page alike).
-  const tileMenu = useProductTileMenu((t) => openProduct(t));
+  const tileMenu = useProductTileMenu(openProduct);
   // The seller's phone column count (1 or 2) still decides how dense the grid
   // is on a wide screen: 3 then 4 across, or 2 then 3 for the big-tile choice.
   const gridClass = `mt-2.5 grid gap-1.5 @3xl:mt-5 @3xl:gap-4 ${
@@ -1922,6 +1924,7 @@ export function CollectionsGrid({
           <ProductPage
             tile={openedProduct.tile}
             look={openedProduct.look}
+            startWithOffer={openedProduct.offer}
             onClose={() => setOpenedProduct(null)}
           />
         )}

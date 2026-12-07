@@ -10,10 +10,10 @@ import { addProductsToCart } from "@/lib/cart-quote";
 import { GLASS_RIM, glassDark } from "@/lib/liquid-glass";
 import type { PreviewTile } from "./storefront-catalog";
 
-const MENU_WIDTH = 232;
-// Three 44px rows plus padding; used only to decide whether the menu opens
+const MENU_WIDTH = 196;
+// Three 38px rows plus padding; used only to decide whether the menu opens
 // above the button or below it.
-const MENU_HEIGHT = OFFERS_ENABLED ? 152 : 104;
+const MENU_HEIGHT = OFFERS_ENABLED ? 126 : 88;
 const EDGE = 8;
 
 /** The box a product tile's "..." button opens: Add to cart, See related
@@ -30,8 +30,12 @@ const EDGE = 8;
  *    the bag asks for the real size before checkout (addProductsToCart).
  *  - See related content: the store's posts that link this product, in a
  *    full-screen viewer.
- *  - Make offer: hidden while OFFERS_ENABLED is off (lib/features.ts). */
-export function useProductTileMenu(onOpenProduct: (tile: PreviewTile) => void): {
+ *  - Make offer: the product page with its offer sheet already up (the page
+ *    knows the size and price the offer is for). Hidden while OFFERS_ENABLED
+ *    is off (lib/features.ts). */
+export function useProductTileMenu(
+  onOpenProduct: (tile: PreviewTile, opts?: { offer?: boolean }) => void,
+): {
   open: (tile: PreviewTile, anchor: DOMRect) => void;
   element: ReactNode;
 } {
@@ -76,7 +80,7 @@ export function useProductTileMenu(onOpenProduct: (tile: PreviewTile) => void): 
           onClose={() => setMenu(null)}
           onAddToCart={() => void addToCart(menu.tile)}
           onRelated={() => setRelated({ id: menu.tile.id, anchor: menu.anchor })}
-          onMakeOffer={() => onOpenProduct(menu.tile)}
+          onMakeOffer={() => onOpenProduct(menu.tile, { offer: true })}
         />
       )}
       {related && (
@@ -125,16 +129,15 @@ function TileMenu({
 
   if (typeof document === "undefined") return null;
 
-  // Right edges line up with the button, above it when there's room, else below.
-  const left = Math.min(
-    Math.max(EDGE, anchor.right - MENU_WIDTH),
-    window.innerWidth - MENU_WIDTH - EDGE,
-  );
+  // Opens rightward from the button (its left edge at the button's), pulled
+  // back in where that would run off the screen; above it when there's room,
+  // else below.
+  const left = Math.min(Math.max(EDGE, anchor.left), window.innerWidth - MENU_WIDTH - EDGE);
   const above = anchor.top - MENU_HEIGHT - 8 >= EDGE;
   const top = above ? anchor.top - MENU_HEIGHT - 8 : anchor.bottom + 8;
 
   const row =
-    "flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium text-white transition-colors hover:bg-white/10 active:bg-white/15";
+    "flex h-[38px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[14px] font-medium text-white transition-colors hover:bg-white/10 active:bg-white/15";
   const choose = (action: () => void) => () => {
     onClose();
     action();
@@ -149,20 +152,20 @@ function TileMenu({
         aria-label="Product options"
         // top-0 left-0 pin it explicitly (a fixed box with no offset class drifts
         // on iOS); the inline left/top below are the real position.
-        className={`${GLASS_RIM} fixed left-0 top-0 z-[110] rounded-2xl p-1.5 animate-in fade-in zoom-in-95 duration-150`}
+        className={`${GLASS_RIM} fixed left-0 top-0 z-[110] rounded-[14px] p-1 animate-in fade-in zoom-in-95 duration-150`}
         style={{ ...glassDark, left, top, width: MENU_WIDTH }}
       >
         <button type="button" role="menuitem" className={row} onClick={choose(onAddToCart)}>
-          <ShoppingBag size={19} strokeWidth={2} />
+          <ShoppingBag size={16} strokeWidth={2} />
           Add to cart
         </button>
         <button type="button" role="menuitem" className={row} onClick={choose(onRelated)}>
-          <Clapperboard size={19} strokeWidth={2} />
+          <Clapperboard size={16} strokeWidth={2} />
           See related content
         </button>
         {OFFERS_ENABLED && (
           <button type="button" role="menuitem" className={row} onClick={choose(onMakeOffer)}>
-            <HandCoins size={19} strokeWidth={2} />
+            <HandCoins size={16} strokeWidth={2} />
             Make offer
           </button>
         )}
