@@ -414,7 +414,9 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
         : !productCount
           ? "List your first product"
           : !postsDone
-            ? "Post content"
+            ? postCount
+              ? "Post second content"
+              : "Post content"
             : !themeIdSet
               ? "Customise your store front"
               : null;

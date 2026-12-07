@@ -236,7 +236,11 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     },
     {
       key: "posts",
-      label: "Post content",
+      // One post up, one to go: name the step that's actually left.
+      label:
+        (postCount ?? 0) > 0 && (postCount ?? 0) < POSTS_NEEDED
+          ? "Post second content"
+          : "Post content",
       description:
         (postCount ?? 0) >= POSTS_NEEDED
           ? `${postCount} posts live.`
