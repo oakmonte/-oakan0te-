@@ -125,7 +125,7 @@ export function BottomNav({ active, ownUsername }: BottomNavProps) {
     to: string;
     params?: Record<string, string>;
   }[] = [
-    { key: "store", label: "Store", icon: storeIcon, to: "/store" },
+    { key: "store", label: "Home", icon: storeIcon, to: "/store" },
     { key: "website", label: "Website", icon: websiteIcon, to: "/home" },
     { key: "create", label: "Create", icon: createIcon, to: "/create" },
     { key: "messages", label: "Messages", icon: messagesIcon, to: "/messages" },
