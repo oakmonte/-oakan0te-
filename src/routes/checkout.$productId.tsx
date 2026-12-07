@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { checkoutAuthClient } from "@/lib/buyer-session";
 import { authedFetch } from "@/lib/authed-fetch";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
@@ -55,7 +56,7 @@ function CheckoutPage() {
       // its price whatever this page says.
       if (s && offer) {
         try {
-          const res = await authedFetch("/api/offers");
+          const res = await authedFetch("/api/offers", {}, await checkoutAuthClient(productId));
           const body = (await res.json()) as {
             offers?: { id: string; agreed: number | null; status: string }[];
           };

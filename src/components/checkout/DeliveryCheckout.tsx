@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { checkoutAuthClient } from "@/lib/buyer-session";
 import { isValidPhone, phoneInput } from "@/lib/phone";
 import { AddressAutocomplete, type PickedAddress } from "@/components/AddressAutocomplete";
 import { ChevronRight, LocateFixed } from "lucide-react";
@@ -154,10 +155,19 @@ export function DeliveryCheckout({
     [countryCode, statesReady],
   );
 
+  // The email field is skipped only for a buyer checking out as their own
+  // account (it's on file); an anonymous buyer -- a guest, or the seller
+  // trying their own store -- is asked for one.
   useEffect(() => {
-    void supabase.auth
-      .getSession()
-      .then(({ data }) => setUserEmail(data.session?.user.email ?? null));
+    const productId = "productId" in lines ? lines.productId : (lines.items[0]?.productId ?? "");
+    void checkoutAuthClient(productId)
+      .then((client) => client.auth.getSession())
+      .then(({ data }) =>
+        setUserEmail(data.session?.user.is_anonymous ? null : (data.session?.user.email ?? null)),
+      )
+      .catch(() => setUserEmail(null));
+    // Once per checkout: the store doesn't change while the page is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Back from Paystack's page can restore this one from the back/forward
@@ -349,23 +359,30 @@ export function DeliveryCheckout({
     // second tap in that gap would create a second order.
     let leaving = false;
     try {
-      const res = await authedFetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...lines,
-          offerId,
-          serviceCode: pick.serviceCode,
-          addressCode: validated.addressCode,
-          name: name.trim(),
-          phone: phone.trim(),
-          countryCode,
-          email: email.trim(),
-          address: validated.formattedAddress || fullAddress,
-          lat: validated.lat,
-          lng: validated.lng,
-        }),
-      });
+      // As the storefront's buyer (anonymous for a guest or the seller trying
+      // their own store), so an offer accepted for that buyer is honoured.
+      const productId = "productId" in lines ? lines.productId : (lines.items[0]?.productId ?? "");
+      const res = await authedFetch(
+        "/api/orders",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...lines,
+            offerId,
+            serviceCode: pick.serviceCode,
+            addressCode: validated.addressCode,
+            name: name.trim(),
+            phone: phone.trim(),
+            countryCode,
+            email: email.trim(),
+            address: validated.formattedAddress || fullAddress,
+            lat: validated.lat,
+            lng: validated.lng,
+          }),
+        },
+        await checkoutAuthClient(productId),
+      );
       const body = (await res.json().catch(() => null)) as {
         orderUrl?: string;
         authorizationUrl?: string | null;

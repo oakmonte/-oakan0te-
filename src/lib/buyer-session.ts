@@ -101,3 +101,30 @@ export function useStorefrontChat(): StorefrontChat | null {
 export function storefrontAuthClient(chat: StorefrontChat | null): Pick<SupabaseClient, "auth"> {
   return chat?.anonymous ? getBuyerClient() : supabase;
 }
+
+/** The session checkout runs as, by the same rule as useStorefrontBuyer, so a
+ *  buyer is one person from the storefront to payment: a real account buying
+ *  from someone else's store is itself; everyone else -- signed out, or the
+ *  seller buying from their own store to try it -- is the anonymous buyer
+ *  (signed in on first use). That is what lets an offer accepted for the
+ *  anonymous buyer be checked out at its price, and keeps the seller's own
+ *  test orders off their account. Pass the result to authedFetch. */
+export async function checkoutAuthClient(productId: string): Promise<Pick<SupabaseClient, "auth">> {
+  const { data: app } = await supabase.auth.getSession();
+  const user = app.session?.user;
+  if (user && !user.is_anonymous) {
+    const { data: product } = await supabase
+      .from("products")
+      .select("store_id")
+      .eq("id", productId)
+      .maybeSingle();
+    const { data: store } = product
+      ? await supabase.from("stores").select("owner_id").eq("id", product.store_id).maybeSingle()
+      : { data: null };
+    if (!store || store.owner_id !== user.id) return supabase;
+  }
+  const client = getBuyerClient();
+  const { data } = await client.auth.getSession();
+  if (!data.session) await client.auth.signInAnonymously();
+  return client;
+}

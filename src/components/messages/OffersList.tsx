@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { authedFetch } from "@/lib/authed-fetch";
+import { storefrontAuthClient, useStorefrontChat } from "@/lib/buyer-session";
+import { supabase } from "@/lib/integrations/my-supabase/client";
 import { TabPreview } from "./TabPreview";
 
 /** Mirrors OfferView in offers.server.ts. */
@@ -26,12 +28,16 @@ const naira = (n: number) => `₦${n.toLocaleString()}`;
  *  answers (accept a counter, then buy at the agreed price). A seller sees
  *  the offers on their pieces and accepts or counters each one. */
 export function OffersList({ buyer }: { buyer: boolean }) {
+  // On a storefront the buyer may be its anonymous buyer (buyer-session.ts):
+  // their offers were made as that buyer, so they're read as that buyer too.
+  const chat = useStorefrontChat();
+  const authClient = buyer ? storefrontAuthClient(chat) : supabase;
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const res = await authedFetch(buyer ? "/api/offers" : "/api/store/offers");
+      const res = await authedFetch(buyer ? "/api/offers" : "/api/store/offers", {}, authClient);
       if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json()) as { offers?: Offer[] };
       setOffers(body.offers ?? []);
@@ -39,7 +45,7 @@ export function OffersList({ buyer }: { buyer: boolean }) {
     } catch {
       setFailed(true);
     }
-  }, [buyer]);
+  }, [buyer, authClient]);
 
   useEffect(() => {
     void load();
@@ -86,6 +92,8 @@ function OfferCard({
   buyer: boolean;
   onChanged: () => void;
 }) {
+  const chat = useStorefrontChat();
+  const authClient = buyer ? storefrontAuthClient(chat) : supabase;
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,11 +104,15 @@ function OfferCard({
     setBusy(true);
     setError(null);
     try {
-      const res = await authedFetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body ?? {}),
-      });
+      const res = await authedFetch(
+        url,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body ?? {}),
+        },
+        authClient,
+      );
       const out = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(out.error ?? "Something went wrong.");
       setCountering(false);

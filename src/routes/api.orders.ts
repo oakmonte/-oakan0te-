@@ -116,7 +116,9 @@ export const Route = createFileRoute("/api/orders")({
             .from("orders")
             .insert({
               buyer_id: user?.id ?? null,
-              guest_email: user ? null : email || null,
+              // An anonymous buyer has no email of their own: like a guest,
+              // their updates go to the one they typed.
+              guest_email: user && !user.anonymous ? null : email || null,
               store_id: storeId,
               status: "awaiting_payment",
               items_total_kobo: itemsKobo,

@@ -11,7 +11,12 @@ import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 //   const { data } = await supabase.auth.getSession();
 //   fetch(url, { headers: authHeader(data.session) })
 
-export type ServerUser = { id: string; email: string | null };
+export type ServerUser = {
+  id: string;
+  email: string | null;
+  /** A Supabase anonymous sign-in (a storefront's buyer, buyer-session.ts). */
+  anonymous: boolean;
+};
 
 /** The caller's raw access token, for a handler that forwards it to Supabase
  *  so RLS runs as the caller. Not a check on its own — see getRequestUser. */
@@ -36,7 +41,11 @@ export async function getRequestUser(request: Request): Promise<ServerUser | nul
   try {
     const { data, error } = await supabaseAdmin.auth.getUser(token);
     if (error || !data.user) return null;
-    return { id: data.user.id, email: data.user.email ?? null };
+    return {
+      id: data.user.id,
+      email: data.user.email ?? null,
+      anonymous: data.user.is_anonymous === true,
+    };
   } catch (err) {
     console.error("getRequestUser: token validation failed", err);
     return null;
