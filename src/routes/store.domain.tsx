@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { Check, Clock, Copy, Globe, Loader2 } from "lucide-react";
+import { Check, Clock, Copy, Globe, Loader2, Share2 } from "lucide-react";
+import { toast } from "sonner";
 import { DesktopPanel } from "@/components/store/DesktopPanel";
 import { useActiveStoreId } from "@/hooks/use-own-store";
 import { authedFetch } from "@/lib/authed-fetch";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { storefrontLabel } from "@/lib/store-host";
+import { storefrontLabel, storefrontUrl } from "@/lib/store-host";
 
 export const Route = createFileRoute("/store/domain")({
   head: () => ({ meta: [{ title: "Domain — Oakmonte" }] }),
@@ -115,12 +116,13 @@ function DomainPage() {
             <div className="rounded-full bg-sd-accent-tint p-2.5">
               <Globe size={18} className="text-sd-accent-ink" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-xs text-sd-ink-muted">Your free address</p>
               <p className="truncate text-sm font-semibold text-sd-ink">
                 {storefrontLabel(handle)}
               </p>
             </div>
+            <AddressActions url={storefrontUrl(handle)} name={handle} />
           </div>
         )}
 
@@ -289,6 +291,41 @@ function RecordRow({ record }: { record: DnsRecord }) {
         ) : (
           <Copy size={14} className="shrink-0 text-sd-ink-muted" />
         )}
+      </button>
+    </div>
+  );
+}
+
+/** Copy and Share for a store address: Share opens the phone's share sheet
+ *  (copies where there's none), Copy puts the link on the clipboard. */
+function AddressActions({ url, name }: { url: string; name: string }) {
+  const [copied, setCopied] = useState(false);
+  const btn =
+    "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sd-soft text-sd-ink oak-motion-control active:scale-[0.94]";
+
+  function copy() {
+    void navigator.clipboard?.writeText(url).then(() => {
+      setCopied(true);
+      toast("Store link copied");
+      setTimeout(() => setCopied(false), 1500);
+    });
+  }
+
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <button type="button" onClick={copy} aria-label="Copy store link" className={btn}>
+        {copied ? <Check size={17} className="text-emerald-500" /> : <Copy size={17} />}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          if (navigator.share) void navigator.share({ title: name, url }).catch(() => {});
+          else copy();
+        }}
+        aria-label="Share store link"
+        className={btn}
+      >
+        <Share2 size={17} />
       </button>
     </div>
   );
