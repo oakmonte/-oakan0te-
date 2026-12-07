@@ -27,17 +27,22 @@ const naira = (n: number) => `₦${n.toLocaleString()}`;
 /** Messages -> Offers. A buyer sees the offers they made and the seller's
  *  answers (accept a counter, then buy at the agreed price). A seller sees
  *  the offers on their pieces and accepts or counters each one. */
-export function OffersList({ buyer }: { buyer: boolean }) {
+export function OffersList({ buyer, storeId }: { buyer: boolean; storeId?: string }) {
   // On a storefront the buyer may be its anonymous buyer (buyer-session.ts):
-  // their offers were made as that buyer, so they're read as that buyer too.
+  // their offers were made as that buyer, so they're read as that buyer too,
+  // once that buyer is known, and only the ones made on this store.
   const chat = useStorefrontChat();
+  const ready = !buyer || !chat || chat.ready;
   const authClient = buyer ? storefrontAuthClient(chat) : supabase;
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const res = await authedFetch(buyer ? "/api/offers" : "/api/store/offers", {}, authClient);
+      const url = buyer
+        ? `/api/offers${storeId ? `?storeId=${encodeURIComponent(storeId)}` : ""}`
+        : "/api/store/offers";
+      const res = await authedFetch(url, {}, authClient);
       if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json()) as { offers?: Offer[] };
       setOffers(body.offers ?? []);
@@ -45,11 +50,11 @@ export function OffersList({ buyer }: { buyer: boolean }) {
     } catch {
       setFailed(true);
     }
-  }, [buyer, authClient]);
+  }, [buyer, storeId, authClient]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (ready) void load();
+  }, [ready, load]);
 
   if (failed && !offers) {
     return (

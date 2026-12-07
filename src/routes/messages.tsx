@@ -729,8 +729,11 @@ export function MessagesView({
                 >
                   {!showArchived && (folder === "offers" || folder === "orders") ? (
                     folder === "offers" ? (
-                      <OffersList buyer={!!sellerOnly && !viewingOwnStore} />
-                    ) : !!sellerOnly && !viewingOwnStore ? (
+                      // A store's website shows the shopper's side, the owner trying
+                      // their own store included (they shop as its anonymous buyer);
+                      // offers they receive are answered from the dashboard.
+                      <OffersList buyer={!!sellerOnly} storeId={sellerOnly?.storeId} />
+                    ) : sellerOnly ? (
                       <BuyerOrdersList storeId={sellerOnly.storeId} />
                     ) : (
                       <TabPreview tab={folder} buyer={false} />

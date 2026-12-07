@@ -4,7 +4,8 @@ import { getRequestUser } from "@/lib/server-auth";
 import { listOffers, MIN_OFFER_SHARE, offersTable } from "@/lib/offers.server";
 
 // The buyer's side of Make Offer. POST names a price for one variant; GET lists
-// the caller's own offers for the Offers tab in Messages.
+// the caller's own offers for the Offers tab in Messages (?storeId= narrows them
+// to one store, for that store's website).
 const NO_STORE = { "Cache-Control": "no-store, private", Vary: "Authorization" } as const;
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: NO_STORE });
 
@@ -23,8 +24,9 @@ export const Route = createFileRoute("/api/offers")({
       GET: async ({ request }: { request: Request }) => {
         const user = await getRequestUser(request);
         if (!user) return json({ offers: [] });
+        const storeId = new URL(request.url).searchParams.get("storeId") || undefined;
         try {
-          return json({ offers: await listOffers({ buyerId: user.id }) });
+          return json({ offers: await listOffers({ buyerId: user.id, storeId }) });
         } catch (err) {
           console.error("offers list failed", err);
           return json({ error: "Couldn't load your offers." }, 500);
