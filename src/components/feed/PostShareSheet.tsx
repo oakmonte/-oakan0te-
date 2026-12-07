@@ -11,7 +11,10 @@ import {
   Download,
   Link2,
   Loader2,
+  PackagePlus,
+  Pencil,
   Share,
+  Trash2,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -65,6 +68,15 @@ function copyWithSelection(text: string): boolean {
 
 type CopyState = "idle" | "copied" | "manual";
 
+/** The owner's own actions on their post, shown under the share rows when the
+ *  sheet is opened from the post's "..." button. */
+export type PostManageActions = {
+  caption: string | null;
+  saveCaption: (caption: string) => Promise<void>;
+  linkProducts: () => void;
+  deletePost: () => Promise<void>;
+};
+
 /** The share plane's sheet: copy a link to the post, save it for offline
  *  viewing, and -- where the phone has one -- hand it to the system share
  *  sheet.
@@ -80,6 +92,7 @@ export function PostShareSheet({
   onClose,
   post,
   ownerId,
+  manage,
 }: {
   open: boolean;
   onClose: () => void;
@@ -89,6 +102,8 @@ export function PostShareSheet({
   /** Sharing links is held back until launch (SHARING_LOCKED on storefronts):
    *  the link rows say so, Save for offline still works. */
   linksLocked?: boolean;
+  /** The post is the viewer's own: add Edit caption, Link products, Delete. */
+  manage?: PostManageActions;
 }) {
   useOverlayHistory(open, onClose);
   useBodyScrollLock(open);
@@ -99,9 +114,19 @@ export function PostShareSheet({
   const url = shareUrlFor(post.author.username);
   const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
+  // The owner's step inside the sheet: the menu, the caption editor, or the
+  // delete confirmation.
+  const [step, setStep] = useState<"menu" | "caption" | "delete">("menu");
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [manageError, setManageError] = useState<string | null>(null);
+
   // Each opening starts clean: "Link copied" from last time is stale news.
   useEffect(() => {
     if (open) return;
+    setStep("menu");
+    setManageError(null);
+    setBusy(false);
     setCopy("idle");
     if (copyTimer.current) clearTimeout(copyTimer.current);
   }, [open]);
@@ -189,7 +214,15 @@ export function PostShareSheet({
           >
             <DragHandle onDismiss={onClose} />
             <header className="relative flex items-center justify-center px-4 pb-3">
-              <h2 className="text-[16px] font-semibold">Share</h2>
+              <h2 className="text-[16px] font-semibold">
+                {!manage
+                  ? "Share"
+                  : step === "caption"
+                    ? "Edit caption"
+                    : step === "delete"
+                      ? "Delete post"
+                      : "Options"}
+              </h2>
               <button
                 type="button"
                 onClick={onClose}
@@ -200,58 +233,178 @@ export function PostShareSheet({
               </button>
             </header>
 
-            <div className="mx-4 overflow-hidden rounded-[18px] bg-chat-elevated">
-              {copyRow}
-              {copy === "manual" && url && (
-                <div className="border-t border-chat-border px-4 py-3">
-                  <p className="mb-2 text-[12px] text-chat-muted">
-                    Copying isn&apos;t allowed here. Press and hold the link to copy it.
-                  </p>
-                  <input
-                    readOnly
-                    value={url}
-                    onFocus={(e) => e.currentTarget.select()}
-                    // 16px: anything smaller makes iOS zoom the page on focus.
-                    className="h-10 w-full rounded-[10px] bg-chat-soft px-3 text-[16px] text-chat-text outline-none"
-                  />
-                </div>
-              )}
-              {post.media[0]?.type === "video" && (
-                <div className="border-t border-chat-border">
-                  <SaveVideoRow
-                    videoUrl={post.media[0].url}
-                    ownerId={ownerId}
-                    fallbackName={post.author.displayName ?? post.author.username ?? "Oakmonte"}
-                  />
-                </div>
-              )}
-              {OFFLINE_VIDEOS_ENABLED && (
-                <div className="border-t border-chat-border">
-                  <OfflineRow
-                    save={save}
-                    onSave={() => {
-                      dismissOfflineSaveError(post.postId);
-                      startOfflineSave(post);
+            {manage && step === "caption" && (
+              <div className="mx-4">
+                <textarea
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  maxLength={2200}
+                  rows={4}
+                  autoFocus
+                  placeholder="Write a caption"
+                  // 16px: anything smaller makes iOS zoom the page on focus.
+                  className="w-full resize-none rounded-[18px] bg-chat-elevated px-4 py-3 text-[16px] leading-snug text-chat-text outline-none placeholder:text-chat-muted"
+                />
+                {manageError && <p className="mt-2 text-[13px] text-red-500">{manageError}</p>}
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep("menu")}
+                    className="h-12 flex-1 rounded-full bg-chat-elevated text-[15px] font-semibold active:scale-[0.98]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setManageError(null);
+                      try {
+                        await manage.saveCaption(draft.trim());
+                        onClose();
+                      } catch (e) {
+                        setManageError((e as Error).message || "Couldn't save the caption");
+                      } finally {
+                        setBusy(false);
+                      }
                     }}
-                    onCancel={() => cancelOfflineSave(post.postId)}
-                    onView={() => {
-                      onClose();
-                      void navigate({ to: "/offline-videos" });
-                    }}
-                  />
+                    className="flex h-12 flex-1 items-center justify-center rounded-full bg-[#2151f5] text-[15px] font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+                  >
+                    {busy ? <Loader2 size={18} className="animate-spin" /> : "Save"}
+                  </button>
                 </div>
-              )}
-              {canNativeShare && url && (
+              </div>
+            )}
+
+            {manage && step === "delete" && (
+              <div className="mx-4">
+                <p className="px-1 text-[15px] leading-snug text-chat-muted">
+                  This post will be gone from your store and every feed. Products linked to it stay
+                  listed. This can&apos;t be undone.
+                </p>
+                {manageError && <p className="mt-2 text-[13px] text-red-500">{manageError}</p>}
+                <div className="mt-4 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep("menu")}
+                    className="h-12 flex-1 rounded-full bg-chat-elevated text-[15px] font-semibold active:scale-[0.98]"
+                  >
+                    Keep it
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setManageError(null);
+                      try {
+                        await manage.deletePost();
+                        onClose();
+                      } catch (e) {
+                        setManageError((e as Error).message || "Couldn't delete the post");
+                        setBusy(false);
+                      }
+                    }}
+                    className="flex h-12 flex-1 items-center justify-center rounded-full bg-red-600 text-[15px] font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+                  >
+                    {busy ? <Loader2 size={18} className="animate-spin" /> : "Delete"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(!manage || step === "menu") && (
+              <div className="mx-4 overflow-hidden rounded-[18px] bg-chat-elevated">
+                {copyRow}
+                {copy === "manual" && url && (
+                  <div className="border-t border-chat-border px-4 py-3">
+                    <p className="mb-2 text-[12px] text-chat-muted">
+                      Copying isn&apos;t allowed here. Press and hold the link to copy it.
+                    </p>
+                    <input
+                      readOnly
+                      value={url}
+                      onFocus={(e) => e.currentTarget.select()}
+                      // 16px: anything smaller makes iOS zoom the page on focus.
+                      className="h-10 w-full rounded-[10px] bg-chat-soft px-3 text-[16px] text-chat-text outline-none"
+                    />
+                  </div>
+                )}
+                {post.media[0]?.type === "video" && (
+                  <div className="border-t border-chat-border">
+                    <SaveVideoRow
+                      videoUrl={post.media[0].url}
+                      ownerId={ownerId}
+                      fallbackName={post.author.displayName ?? post.author.username ?? "Oakmonte"}
+                    />
+                  </div>
+                )}
+                {OFFLINE_VIDEOS_ENABLED && (
+                  <div className="border-t border-chat-border">
+                    <OfflineRow
+                      save={save}
+                      onSave={() => {
+                        dismissOfflineSaveError(post.postId);
+                        startOfflineSave(post);
+                      }}
+                      onCancel={() => cancelOfflineSave(post.postId)}
+                      onView={() => {
+                        onClose();
+                        void navigate({ to: "/offline-videos" });
+                      }}
+                    />
+                  </div>
+                )}
+                {canNativeShare && url && (
+                  <div className="border-t border-chat-border">
+                    <Row
+                      icon={Share}
+                      label="More options"
+                      sub="Send with another app"
+                      onPress={handleNativeShare}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {manage && step === "menu" && (
+              <div className="mx-4 mt-3 overflow-hidden rounded-[18px] bg-chat-elevated">
+                <Row
+                  icon={Pencil}
+                  label="Edit caption"
+                  sub={manage.caption ? undefined : "This post has no caption yet"}
+                  onPress={() => {
+                    setDraft(manage.caption ?? "");
+                    setManageError(null);
+                    setStep("caption");
+                  }}
+                />
                 <div className="border-t border-chat-border">
                   <Row
-                    icon={Share}
-                    label="More options"
-                    sub="Send with another app"
-                    onPress={handleNativeShare}
+                    icon={PackagePlus}
+                    label="Link products"
+                    sub="Choose the pieces shown on this post"
+                    onPress={() => {
+                      onClose();
+                      manage.linkProducts();
+                    }}
                   />
                 </div>
-              )}
-            </div>
+                <div className="border-t border-chat-border">
+                  <Row
+                    icon={Trash2}
+                    iconClassName="text-red-500"
+                    label="Delete post"
+                    onPress={() => {
+                      setManageError(null);
+                      setStep("delete");
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </motion.section>
         </motion.div>
       )}

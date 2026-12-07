@@ -439,6 +439,49 @@ export const Route = createFileRoute("/api/posts")({
 
         return Response.json({ id: post.id, status: post.status }, { status: 201 });
       },
+
+      // Edit a post's caption: { id, caption }. Posts are written only here
+      // (service role), so this is the owner's one way to change one; the
+      // caller must be the post's author.
+      PATCH: async ({ request }: { request: Request }) => {
+        const user = await getRequestUser(request);
+        if (!user) return Response.json({ error: "Not signed in" }, { status: 401 });
+        let body: { id?: unknown; caption?: unknown };
+        try {
+          body = (await request.json()) as typeof body;
+        } catch {
+          return Response.json({ error: "Bad request" }, { status: 400 });
+        }
+        const id = typeof body.id === "string" ? body.id : "";
+        if (!/^[0-9a-f-]{36}$/i.test(id)) {
+          return Response.json({ error: "Invalid id" }, { status: 400 });
+        }
+        if (body.caption != null && typeof body.caption !== "string") {
+          return Response.json({ error: "Invalid caption" }, { status: 400 });
+        }
+        const caption = (body.caption ?? "").trim();
+        if (caption.length > MAX_CAPTION_EDIT) {
+          return Response.json(
+            { error: `Captions can be at most ${MAX_CAPTION_EDIT} characters` },
+            { status: 400 },
+          );
+        }
+        const { supabaseAdmin } = await import("@/lib/integrations/my-supabase/client.server");
+        const { data, error } = await supabaseAdmin
+          .from("posts")
+          .update({ caption: caption || null })
+          .eq("id", id)
+          .eq("user_id", user.id)
+          .select("id");
+        if (error) {
+          console.error("Post caption edit failed", error);
+          return Response.json({ error: "Couldn't save the caption" }, { status: 500 });
+        }
+        if (!data?.length) return Response.json({ error: "Post not found" }, { status: 404 });
+        return Response.json({ ok: true });
+      },
     },
   },
 });
+
+const MAX_CAPTION_EDIT = 2200;

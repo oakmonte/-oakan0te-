@@ -42,6 +42,7 @@ import {
   Forward,
 } from "lucide-react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
+import { authedFetch } from "@/lib/authed-fetch";
 import type { Tables } from "@/lib/integrations/my-supabase/types";
 import { useSession } from "@/hooks/use-session";
 import { CommentSheet } from "@/components/feed/CommentSheet";
@@ -626,6 +627,11 @@ export function PostFeed({
                 asStore={asStore}
                 onActive={handleActive}
                 onSwipePastEnd={onSwipePastEnd}
+                onDeleted={() => {
+                  // Every cached feed may hold it; they refetch on next open.
+                  feedCache.clear();
+                  setPosts((current) => current?.filter((p) => p.id !== post.id) ?? current);
+                }}
               />
             ))}
           </div>
@@ -1125,7 +1131,10 @@ function FeedPostCard({
   asStore,
   onActive,
   onSwipePastEnd,
+  onDeleted,
 }: {
+  /** The owner deleted this post from its "..." options. */
+  onDeleted?: () => void;
   railOutside: boolean;
   post: FeedPost;
   /** A storefront's Home feed (the "author" scope): the social actions go. */
@@ -1178,6 +1187,8 @@ function FeedPostCard({
   // "never" until the first tap, so the lazy sheet isn't fetched for a post
   // nobody shares; after that it stays mounted and animates open/closed.
   const [share, setShare] = useState<"never" | "open" | "closed">("never");
+  // The caption as last saved from the options sheet (post.caption until then).
+  const [caption, setCaption] = useState(post.caption);
   const { toast: bagToast, showBagToast } = useBagToast();
   const { banner: lockedBanner, showLocked } = useLockedBanner();
   // Local so linking a product updates the chips under the caption straight
@@ -1776,13 +1787,13 @@ function FeedPostCard({
             </RailAction>
           )}
 
-          {/* "More" (delete, edit, and so on) replaces the share plane only in
-              your own profile's post viewer — that's the management surface.
-              In the home feed the same post of yours is just another post in
-              the stream, so it keeps the plane. No options menu exists yet;
-              this is the icon swap. */}
+          {/* "More" replaces the share plane only in your own profile's post
+              viewer -- that's the management surface. It opens the same sheet
+              with the owner's actions under the share rows: edit caption, link
+              products, delete. In the home feed the same post of yours is just
+              another post in the stream, so it keeps the plane. */}
           {isOwnerView ? (
-            <RailAction label="More">
+            <RailAction label="More" onPress={() => setShare("open")}>
               <MoreHorizontal size={28} />
             </RailAction>
           ) : (
@@ -1807,7 +1818,7 @@ function FeedPostCard({
             {post.authorDisplayName ?? "User"}
           </p>
         )}
-        {post.caption && <p className="text-[13px] text-white/80 mt-0.5">{post.caption}</p>}
+        {caption && <p className="text-[13px] text-white/80 mt-0.5">{caption}</p>}
         {post.location && (
           <p className="text-[12px] text-white/50 flex items-center gap-1 mt-1">
             <MapPin size={12} /> {post.location}
@@ -1873,7 +1884,7 @@ function FeedPostCard({
       <CommentSheet open={commentsOpen} onClose={() => setCommentsOpen(false)} />
       {/* Copy link + save for offline. Every carousel item goes to the
           offline cache, not just what's on screen. */}
-      {!isOwnerView && share !== "never" && (
+      {share !== "never" && (
         <Suspense fallback={null}>
           <PostShareSheet
             open={share === "open"}
@@ -1881,13 +1892,40 @@ function FeedPostCard({
             ownerId={post.user_id}
             post={{
               postId: post.id,
-              caption: post.caption,
+              caption,
               author: { displayName: post.authorDisplayName, username: post.authorUsername },
               media: post.media,
               posterUrl: backdropUrl,
               audioUrl: post.audio_url,
               audioLabel: post.audio_attribution ?? post.audio_name,
             }}
+            manage={
+              isOwnerView
+                ? {
+                    caption,
+                    saveCaption: async (next) => {
+                      const res = await authedFetch("/api/posts", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ id: post.id, caption: next }),
+                      });
+                      const body = (await res.json().catch(() => ({}))) as { error?: string };
+                      if (!res.ok) throw new Error(body.error ?? "Couldn't save the caption");
+                      setCaption(next || null);
+                    },
+                    linkProducts: () => setLinkOpen(true),
+                    deletePost: async () => {
+                      const { data, error } = await supabase
+                        .from("posts")
+                        .delete()
+                        .eq("id", post.id)
+                        .select("id");
+                      if (error || !data?.length) throw new Error("Couldn't delete the post");
+                      onDeleted?.();
+                    },
+                  }
+                : undefined
+            }
           />
         </Suspense>
       )}
