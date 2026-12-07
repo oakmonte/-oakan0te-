@@ -908,6 +908,9 @@ const MAX_SLIDESHOW_ASPECT = 1.91;
  *  readable placeholder, so "Add a headline" reads as something to tap. */
 const HERO_FIELD_BOX =
   "rounded-2xl border-2 border-dashed border-[#2151f5] bg-[#2151f5]/10 px-4 py-3 [&_input::placeholder]:opacity-85 [&_textarea::placeholder]:opacity-85";
+/** Over the floating cards: a dark, blurred backdrop so the box and its
+ *  placeholder read on any photo the ring turns behind it. */
+const HERO_FIELD_OVER_PHOTO = "bg-black/50 backdrop-blur-md";
 
 /** Floating cards / Slideshow: the seller's pick for the hero, in edit mode
  *  only. Floating cards are the default; the slideshow is the option. */
@@ -1047,12 +1050,9 @@ function DesktopHeroCards({
           over it. */}
       {(isEditing || (!moving && hasHeadline)) && (
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3 px-5 @3xl:mb-6 @3xl:gap-6 @3xl:px-12">
-          {/* Live, with the ring turning, the headline sits over its front
-            instead (below); here it heads the still row. While editing it's
-            always here, each line in its own blue box: laid over the ring,
-            the empty "Add a headline" was faint text the cards turned across
-            and hid (Diadem, 2026-12-06). */}
-          {(!moving || isEditing) && (hasHeadline || isEditing) && (
+          {/* With the ring turning, the headline sits over its front instead
+            (below), live and while editing; here it heads the still row. */}
+          {!moving && (hasHeadline || isEditing) && (
             <div
               className={`min-w-0 max-w-[760px] ${isEditing ? "flex w-full flex-col gap-2.5" : ""}`}
             >
@@ -1105,12 +1105,20 @@ function DesktopHeroCards({
           data-editing={isEditing || undefined}
         >
           <style>{HERO_CARD_MOTION_CSS}</style>
-          {hasHeadline && !isEditing && (
+          {(hasHeadline || isEditing) && (
             // Layered over the front of the ring like a magazine cover: white
             // with a soft shadow so it reads over any photo. Lets pointer
-            // events through to the cards except on the text itself.
-            <div className="pointer-events-none absolute inset-x-0 bottom-14 z-20 flex flex-col items-center px-6 text-center text-white [text-shadow:0_2px_18px_rgba(0,0,0,0.55)] @3xl:bottom-20">
-              <div className="pointer-events-auto w-full max-w-[900px]">
+            // events through to the cards except on the text itself. While
+            // editing, each line is in its own blue box on a dark backdrop, in
+            // front of the cards: bare, the empty "Add a headline" was faint
+            // text the turning cards hid (2026-12-06), and moved above the
+            // ring it no longer showed where it lands (Diadem, 2026-12-07).
+            <div
+              className={`pointer-events-none absolute inset-x-0 bottom-14 z-30 flex flex-col items-center px-6 text-center text-white [text-shadow:0_2px_18px_rgba(0,0,0,0.55)] @3xl:bottom-20 ${isEditing ? "gap-2.5" : ""}`}
+            >
+              <div
+                className={`pointer-events-auto w-full max-w-[900px] ${isEditing ? `${HERO_FIELD_BOX} ${HERO_FIELD_OVER_PHOTO}` : ""}`}
+              >
                 <ThemeText
                   editing={editing}
                   field="overlayLine1"
@@ -1119,7 +1127,9 @@ function DesktopHeroCards({
                   className="font-display text-[40px] uppercase leading-[0.9] @3xl:text-[96px]"
                 />
               </div>
-              <div className="pointer-events-auto mt-2 w-full max-w-[600px] @3xl:mt-3">
+              <div
+                className={`pointer-events-auto w-full max-w-[600px] ${isEditing ? `${HERO_FIELD_BOX} ${HERO_FIELD_OVER_PHOTO}` : "mt-2 @3xl:mt-3"}`}
+              >
                 <ThemeText
                   editing={editing}
                   field="overlayLine2"
