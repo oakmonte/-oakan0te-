@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { STORE_COOKIE } from "./lib/store-host";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -73,11 +74,44 @@ function withSecurityHeaders(response: Response): Response {
   });
 }
 
+// A seller's own domain (amaka.com, custom-domains.server.ts): served exactly
+// as that store's subdomain (amaka-store.oakmonte.store), which the router's
+// rewrite already turns into the store's page (store-host.ts). The browser
+// can't look the domain up synchronously, so the response carries the store's
+// handle in a cookie that store-host.ts reads for the same rewrite.
+async function forCustomDomain(
+  request: Request,
+): Promise<{ request: Request; handle: string } | null> {
+  const url = new URL(request.url);
+  const host = url.hostname.toLowerCase();
+  const { isOwnHost, storeForDomain } = await import("./lib/custom-domains.server");
+  if (isOwnHost(host) || !host.includes(".")) return null;
+  const handle = await storeForDomain(host).catch(() => null);
+  if (!handle) return null;
+  url.hostname = `${handle}.oakmonte.store`;
+  return { request: new Request(url, request), handle };
+}
+
+function withStoreCookie(response: Response, handle: string): Response {
+  const headers = new Headers(response.headers);
+  headers.append(
+    "Set-Cookie",
+    `${STORE_COOKIE}=${handle}; Path=/; Max-Age=86400; Secure; SameSite=Lax`,
+  );
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const custom = await forCustomDomain(request).catch(() => null);
+      let response = await handler.fetch(custom?.request ?? request, env, ctx);
+      if (custom) response = withStoreCookie(response, custom.handle);
       return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);

@@ -54,7 +54,21 @@ export function storeFromHost(hostname: string): string | null {
     if (sub.includes(".") || RESERVED.has(sub) || !HANDLE.test(sub)) return null;
     return sub;
   }
-  return null;
+  return customDomainStore(host);
+}
+
+/** The cookie server.ts sets on a seller's own domain (amaka.com) naming the
+ *  store it shows; the server itself sees that request as the store's
+ *  subdomain. */
+export const STORE_COOKIE = "oak-store";
+
+/** In the browser on a custom domain: the store server.ts said it shows. */
+function customDomainStore(host: string): string | null {
+  if (typeof document === "undefined" || host === ROOT_DOMAIN || !host.includes(".")) return null;
+  if (host.endsWith(".vercel.app") || /^[\d.]+$/.test(host)) return null;
+  const match = document.cookie.match(new RegExp(`(?:^|; )${STORE_COOKIE}=([^;]+)`));
+  const handle = match?.[1] ?? null;
+  return handle && HANDLE.test(handle) ? handle : null;
 }
 
 /** Router rewrite, in: a store subdomain's home is that store's page. */
@@ -78,8 +92,14 @@ export function rewriteStoreHostOut(url: URL): URL | undefined {
 /** Whether store links use subdomains yet (VITE_STORE_SUBDOMAINS=true). */
 export const STORE_SUBDOMAINS = import.meta.env.VITE_STORE_SUBDOMAINS === "true";
 
-/** The public address of a store, to show or share. */
-export function storefrontUrl(username: string, origin = `https://${ROOT_DOMAIN}`): string {
+/** The public address of a store, to show or share. A connected custom
+ *  domain (amaka.com) wins when the caller knows it. */
+export function storefrontUrl(
+  username: string,
+  origin = `https://${ROOT_DOMAIN}`,
+  customDomain?: string | null,
+): string {
+  if (customDomain) return `https://${customDomain}`;
   return STORE_SUBDOMAINS
     ? `https://${username}.${ROOT_DOMAIN}`
     : `${origin}/shop/${encodeURIComponent(username)}`;

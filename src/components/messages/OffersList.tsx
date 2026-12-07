@@ -52,9 +52,11 @@ export function OffersList({ buyer, storeId }: { buyer: boolean; storeId?: strin
     }
   }, [buyer, storeId, authClient]);
 
+  // Reloads when the buyer signs in (chat.me changes; buyer-session.ts).
+  const me = chat?.me;
   useEffect(() => {
     if (ready) void load();
-  }, [ready, load]);
+  }, [ready, load, me]);
 
   if (failed && !offers) {
     return (

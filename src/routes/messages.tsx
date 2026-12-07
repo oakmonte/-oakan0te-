@@ -2,6 +2,8 @@ import { MESSAGES_PEOPLE_RAIL_ENABLED } from "@/lib/features";
 import { BuyerOrdersList } from "@/components/messages/BuyerOrdersList";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { OffersList } from "@/components/messages/OffersList";
+import { BuyerAccountButton } from "@/components/store-themes/BuyerAccountButton";
+import { useStorefrontChat } from "@/lib/buyer-session";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Archive, ChevronLeft, MessageCircleOff, Search, X } from "lucide-react";
@@ -169,6 +171,7 @@ export function MessagesView({
   /* ---------- all chats: support pinned on top ---------- */
   // A seller looking at their own store has no conversation with themselves.
   const viewingOwnStore = !!sellerOnly && me === sellerOnly.ownerId;
+  const storefrontBuyer = useStorefrontChat();
   const allChats = useMemo(
     () =>
       sellerOnly
@@ -606,6 +609,9 @@ export function MessagesView({
                 ) : (
                   <>
                     <h1 className="flex-1 text-[28px] font-bold tracking-[-0.02em]">Messages</h1>
+                    {/* A store's shopper (its buyer, not an Oakmonte account)
+                        signs in here to keep their orders and offers. */}
+                    {sellerOnly && storefrontBuyer?.anonymous && <BuyerAccountButton />}
                   </>
                 )}
               </div>

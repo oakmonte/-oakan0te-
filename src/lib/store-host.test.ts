@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { rewriteStoreHostIn, rewriteStoreHostOut, storeFromHost } from "./store-host";
+import {
+  rewriteStoreHostIn,
+  rewriteStoreHostOut,
+  storeFromHost,
+  storefrontUrl,
+} from "./store-host";
 
 describe("storeFromHost", () => {
   test("a store subdomain names its store", () => {
@@ -36,4 +41,13 @@ describe("router rewrite", () => {
     expect(rewriteStoreHostOut(new URL("https://reazy.oakmonte.store/shop/other"))).toBeUndefined();
     expect(rewriteStoreHostOut(new URL("https://oakmonte.store/shop/reazy"))).toBeUndefined();
   });
+});
+
+test("a custom domain is no store without the server's cookie", () => {
+  expect(storeFromHost("amaka.com")).toBe(null);
+  expect(storeFromHost("oakmonte.store")).toBe(null);
+});
+
+test("a connected custom domain is the link to share", () => {
+  expect(storefrontUrl("amaka", "https://oakmonte.store", "amaka.com")).toBe("https://amaka.com");
 });

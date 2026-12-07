@@ -2,6 +2,9 @@ import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, RefreshCw, ShoppingBag } from "lucide-react";
 import { CartLine } from "@/components/cart/CartLine";
+import { BuyerSignInSheet } from "@/components/store-themes/BuyerSignInSheet";
+import { useSession } from "@/hooks/use-session";
+import { useBuyerAccount } from "@/lib/buyer-session";
 import { useFreshCart } from "@/components/cart/use-fresh-cart";
 import { useGoRoot } from "@/hooks/use-back";
 import {
@@ -45,6 +48,13 @@ function blockedReason(statuses: LineStatus[], failed: boolean): string | null {
 // phone's light/dark setting.
 function CartPage() {
   const navigate = useNavigate();
+  // Shoppers sign in as a store's buyer (BuyerSignInSheet), never through the
+  // Oakmonte (seller) sign-in. Someone already signed in to Oakmonte checks out
+  // as themselves, so they aren't asked.
+  const { user, loading: sessionLoading } = useSession();
+  const buyerEmail = useBuyerAccount();
+  const [signInOpen, setSignInOpen] = useState(false);
+  const askBuyerSignIn = !sessionLoading && (!user || user.is_anonymous) && !buyerEmail;
   const goRoot = useGoRoot();
   const ready = useCartReady();
   const items = useCart();
@@ -119,6 +129,22 @@ function CartPage() {
           </div>
         ) : (
           <>
+            {askBuyerSignIn && (
+              <div className="mx-4 mt-2 flex items-center gap-3 rounded-[18px] bg-chat-elevated px-4 py-3">
+                <p className="flex-1 text-[13.5px] leading-snug text-chat-muted">
+                  No account needed. Sign in with your email to see your orders on any phone.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSignInOpen(true)}
+                  className="flex h-10 shrink-0 items-center rounded-full bg-chat-soft px-4 text-[14px] font-semibold text-chat-text"
+                >
+                  Sign in
+                </button>
+              </div>
+            )}
+            {signInOpen && <BuyerSignInSheet onClose={() => setSignInOpen(false)} />}
+
             {failed && (
               <div className="mx-4 mt-2 flex items-center gap-3 rounded-[18px] bg-chat-elevated px-4 py-3">
                 <p className="flex-1 text-[13.5px] leading-snug text-chat-muted">

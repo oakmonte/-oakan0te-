@@ -81,6 +81,7 @@ import { Route as StoreCollectionsRouteImport } from './routes/store.collections
 import { Route as StoreContentRouteImport } from './routes/store.content'
 import { Route as StoreCustomersRouteImport } from './routes/store.customers'
 import { Route as StoreDiscountsRouteImport } from './routes/store.discounts'
+import { Route as StoreDomainRouteImport } from './routes/store.domain'
 import { Route as StoreFinanceRouteImport } from './routes/store.finance'
 import { Route as StoreGetTheWebappRouteImport } from './routes/store.get-the-webapp'
 import { Route as StoreGrowthRouteImport } from './routes/store.growth'
@@ -90,6 +91,7 @@ import { Route as StoreThemeRouteImport } from './routes/store.theme'
 import { Route as WhoCodeAdminRouteImport } from './routes/$who.$code.admin'
 import { Route as ApiAccountDeleteRouteImport } from './routes/api.account.delete'
 import { Route as ApiBumpaConnectRouteImport } from './routes/api.bumpa.connect'
+import { Route as ApiBuyerClaimRouteImport } from './routes/api.buyer.claim'
 import { Route as ApiChatInboxRouteImport } from './routes/api.chat.inbox'
 import { Route as ApiChatMessagesRouteImport } from './routes/api.chat.messages'
 import { Route as ApiCheckoutStatusRouteImport } from './routes/api.checkout.status'
@@ -123,6 +125,7 @@ import { Route as ApiStaffUsersRouteImport } from './routes/api.staff.users'
 import { Route as ApiStorePiecesUploadImageRouteImport } from './routes/api.store-pieces.upload-image'
 import { Route as ApiStoreThemeUploadImageRouteImport } from './routes/api.store-theme.upload-image'
 import { Route as ApiStoreConnectionsRouteImport } from './routes/api.store.connections'
+import { Route as ApiStoreDomainRouteImport } from './routes/api.store.domain'
 import { Route as ApiStoreOffersRouteImport } from './routes/api.store.offers'
 import { Route as ApiStoreOrdersRouteImport } from './routes/api.store.orders'
 import { Route as ApiStorePayoutRouteImport } from './routes/api.store.payout'
@@ -522,6 +525,11 @@ const StoreDiscountsRoute = StoreDiscountsRouteImport.update({
   path: '/discounts',
   getParentRoute: () => StoreRoute,
 } as any)
+const StoreDomainRoute = StoreDomainRouteImport.update({
+  id: '/domain',
+  path: '/domain',
+  getParentRoute: () => StoreRoute,
+} as any)
 const StoreFinanceRoute = StoreFinanceRouteImport.update({
   id: '/finance',
   path: '/finance',
@@ -565,6 +573,11 @@ const ApiAccountDeleteRoute = ApiAccountDeleteRouteImport.update({
 const ApiBumpaConnectRoute = ApiBumpaConnectRouteImport.update({
   id: '/api/bumpa/connect',
   path: '/api/bumpa/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBuyerClaimRoute = ApiBuyerClaimRouteImport.update({
+  id: '/api/buyer/claim',
+  path: '/api/buyer/claim',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatInboxRoute = ApiChatInboxRouteImport.update({
@@ -733,6 +746,11 @@ const ApiStoreThemeUploadImageRoute =
 const ApiStoreConnectionsRoute = ApiStoreConnectionsRouteImport.update({
   id: '/api/store/connections',
   path: '/api/store/connections',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStoreDomainRoute = ApiStoreDomainRouteImport.update({
+  id: '/api/store/domain',
+  path: '/api/store/domain',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStoreOffersRoute = ApiStoreOffersRouteImport.update({
@@ -990,6 +1008,7 @@ export interface FileRoutesByFullPath {
   '/store/content': typeof StoreContentRoute
   '/store/customers': typeof StoreCustomersRoute
   '/store/discounts': typeof StoreDiscountsRoute
+  '/store/domain': typeof StoreDomainRoute
   '/store/finance': typeof StoreFinanceRoute
   '/store/get-the-webapp': typeof StoreGetTheWebappRoute
   '/store/growth': typeof StoreGrowthRoute
@@ -1003,6 +1022,7 @@ export interface FileRoutesByFullPath {
   '/$who/$code/admin': typeof WhoCodeAdminRoute
   '/api/account/delete': typeof ApiAccountDeleteRoute
   '/api/bumpa/connect': typeof ApiBumpaConnectRoute
+  '/api/buyer/claim': typeof ApiBuyerClaimRoute
   '/api/chat/inbox': typeof ApiChatInboxRoute
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
@@ -1036,6 +1056,7 @@ export interface FileRoutesByFullPath {
   '/api/store-pieces/upload-image': typeof ApiStorePiecesUploadImageRoute
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
   '/api/store/connections': typeof ApiStoreConnectionsRoute
+  '/api/store/domain': typeof ApiStoreDomainRoute
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
   '/api/store/payout': typeof ApiStorePayoutRoute
@@ -1138,6 +1159,7 @@ export interface FileRoutesByTo {
   '/store/content': typeof StoreContentRoute
   '/store/customers': typeof StoreCustomersRoute
   '/store/discounts': typeof StoreDiscountsRoute
+  '/store/domain': typeof StoreDomainRoute
   '/store/finance': typeof StoreFinanceRoute
   '/store/get-the-webapp': typeof StoreGetTheWebappRoute
   '/store/growth': typeof StoreGrowthRoute
@@ -1151,6 +1173,7 @@ export interface FileRoutesByTo {
   '/$who/$code/admin': typeof WhoCodeAdminRoute
   '/api/account/delete': typeof ApiAccountDeleteRoute
   '/api/bumpa/connect': typeof ApiBumpaConnectRoute
+  '/api/buyer/claim': typeof ApiBuyerClaimRoute
   '/api/chat/inbox': typeof ApiChatInboxRoute
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
@@ -1184,6 +1207,7 @@ export interface FileRoutesByTo {
   '/api/store-pieces/upload-image': typeof ApiStorePiecesUploadImageRoute
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
   '/api/store/connections': typeof ApiStoreConnectionsRoute
+  '/api/store/domain': typeof ApiStoreDomainRoute
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
   '/api/store/payout': typeof ApiStorePayoutRoute
@@ -1291,6 +1315,7 @@ export interface FileRoutesById {
   '/store/content': typeof StoreContentRoute
   '/store/customers': typeof StoreCustomersRoute
   '/store/discounts': typeof StoreDiscountsRoute
+  '/store/domain': typeof StoreDomainRoute
   '/store/finance': typeof StoreFinanceRoute
   '/store/get-the-webapp': typeof StoreGetTheWebappRoute
   '/store/growth': typeof StoreGrowthRoute
@@ -1304,6 +1329,7 @@ export interface FileRoutesById {
   '/$who/$code/admin': typeof WhoCodeAdminRoute
   '/api/account/delete': typeof ApiAccountDeleteRoute
   '/api/bumpa/connect': typeof ApiBumpaConnectRoute
+  '/api/buyer/claim': typeof ApiBuyerClaimRoute
   '/api/chat/inbox': typeof ApiChatInboxRoute
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
@@ -1337,6 +1363,7 @@ export interface FileRoutesById {
   '/api/store-pieces/upload-image': typeof ApiStorePiecesUploadImageRoute
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
   '/api/store/connections': typeof ApiStoreConnectionsRoute
+  '/api/store/domain': typeof ApiStoreDomainRoute
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
   '/api/store/payout': typeof ApiStorePayoutRoute
@@ -1445,6 +1472,7 @@ export interface FileRouteTypes {
     | '/store/content'
     | '/store/customers'
     | '/store/discounts'
+    | '/store/domain'
     | '/store/finance'
     | '/store/get-the-webapp'
     | '/store/growth'
@@ -1458,6 +1486,7 @@ export interface FileRouteTypes {
     | '/$who/$code/admin'
     | '/api/account/delete'
     | '/api/bumpa/connect'
+    | '/api/buyer/claim'
     | '/api/chat/inbox'
     | '/api/chat/messages'
     | '/api/checkout/status'
@@ -1491,6 +1520,7 @@ export interface FileRouteTypes {
     | '/api/store-pieces/upload-image'
     | '/api/store-theme/upload-image'
     | '/api/store/connections'
+    | '/api/store/domain'
     | '/api/store/offers'
     | '/api/store/orders'
     | '/api/store/payout'
@@ -1593,6 +1623,7 @@ export interface FileRouteTypes {
     | '/store/content'
     | '/store/customers'
     | '/store/discounts'
+    | '/store/domain'
     | '/store/finance'
     | '/store/get-the-webapp'
     | '/store/growth'
@@ -1606,6 +1637,7 @@ export interface FileRouteTypes {
     | '/$who/$code/admin'
     | '/api/account/delete'
     | '/api/bumpa/connect'
+    | '/api/buyer/claim'
     | '/api/chat/inbox'
     | '/api/chat/messages'
     | '/api/checkout/status'
@@ -1639,6 +1671,7 @@ export interface FileRouteTypes {
     | '/api/store-pieces/upload-image'
     | '/api/store-theme/upload-image'
     | '/api/store/connections'
+    | '/api/store/domain'
     | '/api/store/offers'
     | '/api/store/orders'
     | '/api/store/payout'
@@ -1745,6 +1778,7 @@ export interface FileRouteTypes {
     | '/store/content'
     | '/store/customers'
     | '/store/discounts'
+    | '/store/domain'
     | '/store/finance'
     | '/store/get-the-webapp'
     | '/store/growth'
@@ -1758,6 +1792,7 @@ export interface FileRouteTypes {
     | '/$who/$code/admin'
     | '/api/account/delete'
     | '/api/bumpa/connect'
+    | '/api/buyer/claim'
     | '/api/chat/inbox'
     | '/api/chat/messages'
     | '/api/checkout/status'
@@ -1791,6 +1826,7 @@ export interface FileRouteTypes {
     | '/api/store-pieces/upload-image'
     | '/api/store-theme/upload-image'
     | '/api/store/connections'
+    | '/api/store/domain'
     | '/api/store/offers'
     | '/api/store/orders'
     | '/api/store/payout'
@@ -1891,6 +1927,7 @@ export interface RootRouteChildren {
   WhoCodeAdminRoute: typeof WhoCodeAdminRoute
   ApiAccountDeleteRoute: typeof ApiAccountDeleteRoute
   ApiBumpaConnectRoute: typeof ApiBumpaConnectRoute
+  ApiBuyerClaimRoute: typeof ApiBuyerClaimRoute
   ApiChatInboxRoute: typeof ApiChatInboxRoute
   ApiChatMessagesRoute: typeof ApiChatMessagesRoute
   ApiCheckoutStatusRoute: typeof ApiCheckoutStatusRoute
@@ -1921,6 +1958,7 @@ export interface RootRouteChildren {
   ApiStorePiecesUploadImageRoute: typeof ApiStorePiecesUploadImageRoute
   ApiStoreThemeUploadImageRoute: typeof ApiStoreThemeUploadImageRoute
   ApiStoreConnectionsRoute: typeof ApiStoreConnectionsRoute
+  ApiStoreDomainRoute: typeof ApiStoreDomainRoute
   ApiStoreOffersRoute: typeof ApiStoreOffersRouteWithChildren
   ApiStoreOrdersRoute: typeof ApiStoreOrdersRouteWithChildren
   ApiStorePayoutRoute: typeof ApiStorePayoutRoute
@@ -2439,6 +2477,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoreDiscountsRouteImport
       parentRoute: typeof StoreRoute
     }
+    '/store/domain': {
+      id: '/store/domain'
+      path: '/domain'
+      fullPath: '/store/domain'
+      preLoaderRoute: typeof StoreDomainRouteImport
+      parentRoute: typeof StoreRoute
+    }
     '/store/finance': {
       id: '/store/finance'
       path: '/finance'
@@ -2500,6 +2545,13 @@ declare module '@tanstack/react-router' {
       path: '/api/bumpa/connect'
       fullPath: '/api/bumpa/connect'
       preLoaderRoute: typeof ApiBumpaConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/buyer/claim': {
+      id: '/api/buyer/claim'
+      path: '/api/buyer/claim'
+      fullPath: '/api/buyer/claim'
+      preLoaderRoute: typeof ApiBuyerClaimRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat/inbox': {
@@ -2731,6 +2783,13 @@ declare module '@tanstack/react-router' {
       path: '/api/store/connections'
       fullPath: '/api/store/connections'
       preLoaderRoute: typeof ApiStoreConnectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/store/domain': {
+      id: '/api/store/domain'
+      path: '/api/store/domain'
+      fullPath: '/api/store/domain'
+      preLoaderRoute: typeof ApiStoreDomainRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/store/offers': {
@@ -3050,6 +3109,7 @@ interface StoreRouteChildren {
   StoreContentRoute: typeof StoreContentRoute
   StoreCustomersRoute: typeof StoreCustomersRoute
   StoreDiscountsRoute: typeof StoreDiscountsRoute
+  StoreDomainRoute: typeof StoreDomainRoute
   StoreFinanceRoute: typeof StoreFinanceRoute
   StoreGetTheWebappRoute: typeof StoreGetTheWebappRoute
   StoreGrowthRoute: typeof StoreGrowthRoute
@@ -3076,6 +3136,7 @@ const StoreRouteChildren: StoreRouteChildren = {
   StoreContentRoute: StoreContentRoute,
   StoreCustomersRoute: StoreCustomersRoute,
   StoreDiscountsRoute: StoreDiscountsRoute,
+  StoreDomainRoute: StoreDomainRoute,
   StoreFinanceRoute: StoreFinanceRoute,
   StoreGetTheWebappRoute: StoreGetTheWebappRoute,
   StoreGrowthRoute: StoreGrowthRoute,
@@ -3254,6 +3315,7 @@ const rootRouteChildren: RootRouteChildren = {
   WhoCodeAdminRoute: WhoCodeAdminRoute,
   ApiAccountDeleteRoute: ApiAccountDeleteRoute,
   ApiBumpaConnectRoute: ApiBumpaConnectRoute,
+  ApiBuyerClaimRoute: ApiBuyerClaimRoute,
   ApiChatInboxRoute: ApiChatInboxRoute,
   ApiChatMessagesRoute: ApiChatMessagesRoute,
   ApiCheckoutStatusRoute: ApiCheckoutStatusRoute,
@@ -3284,6 +3346,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStorePiecesUploadImageRoute: ApiStorePiecesUploadImageRoute,
   ApiStoreThemeUploadImageRoute: ApiStoreThemeUploadImageRoute,
   ApiStoreConnectionsRoute: ApiStoreConnectionsRoute,
+  ApiStoreDomainRoute: ApiStoreDomainRoute,
   ApiStoreOffersRoute: ApiStoreOffersRouteWithChildren,
   ApiStoreOrdersRoute: ApiStoreOrdersRouteWithChildren,
   ApiStorePayoutRoute: ApiStorePayoutRoute,

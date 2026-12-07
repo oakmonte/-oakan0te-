@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { storefrontUrl } from "@/lib/store-host";
+import { supabase } from "@/lib/integrations/my-supabase/client";
+import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { useActiveStore, type OwnedStoreSummary } from "@/hooks/use-own-store";
 import { LocationsListSheet } from "@/components/store/LocationsListSheet";
 import { toast } from "sonner";
@@ -59,6 +61,23 @@ function DashboardForStore({
     };
   }, [store.id]);
 
+  // A connected custom domain (Store -> Domain) is the link to share.
+  const [customDomain, setCustomDomain] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void untypedTable(supabase, "stores")
+      .select("custom_domain")
+      .eq("id", store.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled)
+          setCustomDomain((data as { custom_domain: string | null } | null)?.custom_domain ?? null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [store.id]);
+
   const onLogoChange = useCallback((url: string | null) => {
     setLogo((prev) => ({ canSaveOwnLogo: prev?.canSaveOwnLogo ?? true, url }));
   }, []);
@@ -66,7 +85,7 @@ function DashboardForStore({
   // Opens the phone's share sheet with the storefront link, or copies it where
   // there is no share sheet.
   function share() {
-    const url = storefrontUrl(store.store_username, window.location.origin);
+    const url = storefrontUrl(store.store_username, window.location.origin, customDomain);
     if (navigator.share) {
       void navigator.share({ title: store.store_username, url }).catch(() => {});
     } else {

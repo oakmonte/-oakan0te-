@@ -19,6 +19,9 @@ import { useSession } from "@/hooks/use-session";
 
 const BUYER_STORAGE_KEY = "oakmonte-buyer-auth";
 
+/** Fired on window once a buyer has signed in (and their things moved over). */
+const BUYER_CHANGED = "oakmonte:buyer-changed";
+
 let buyerClient: SupabaseClient | null = null;
 function getBuyerClient(): SupabaseClient {
   if (!buyerClient)
@@ -54,6 +57,23 @@ export function useStorefrontBuyer(ownerId: string | null): StorefrontBuyer {
 
     const client = getBuyerClient();
     setChatClient(client);
+    // A buyer signing in (or out) here switches who they are at once, so
+    // chat and offers don't keep sending as the anonymous buyer they were.
+    // Switching on BUYER_CHANGED, not auth's SIGNED_IN, so the lists reload
+    // after the anonymous buyer's orders have been carried over, not before.
+    const onChange = () => {
+      void client.auth.getSession().then(({ data }) => {
+        if (!cancelled) {
+          setBuyer({
+            me: data.session?.user.id ?? null,
+            anonymous: true,
+            ready: true,
+            error: null,
+          });
+        }
+      });
+    };
+    window.addEventListener(BUYER_CHANGED, onChange);
     void (async () => {
       const { data } = await client.auth.getSession();
       let session = data.session;
@@ -72,6 +92,7 @@ export function useStorefrontBuyer(ownerId: string | null): StorefrontBuyer {
 
     return () => {
       cancelled = true;
+      window.removeEventListener(BUYER_CHANGED, onChange);
       setChatClient(null);
     };
   }, [loading, ownerId, realBuyer, user]);
@@ -127,4 +148,69 @@ export async function checkoutAuthClient(productId: string): Promise<Pick<Supaba
   const { data } = await client.auth.getSession();
   if (!data.session) await client.auth.signInAnonymously();
   return client;
+}
+
+// ---------------------------------------------------------------------------
+// Buyer sign-in. A store's shopper can sign in with a code sent to their
+// email, on the buyer client only -- never the app's (seller) session, so a
+// shopper can't land in seller onboarding. Signing in carries what they did as
+// the anonymous buyer (orders, offers, addresses, enquiry chats) over to the
+// account (api.buyer.claim.ts), and the same email on another phone brings it
+// all back. Each store's website is its own origin, so it's per site.
+
+/** The signed-in buyer's email, or null for the anonymous buyer / nobody. */
+export function useBuyerAccount(): string | null {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    const client = getBuyerClient();
+    const read = (user: { email?: string | null; is_anonymous?: boolean } | null | undefined) =>
+      setEmail(user && !user.is_anonymous ? (user.email ?? null) : null);
+    void client.auth.getSession().then(({ data }) => read(data.session?.user));
+    const { data } = client.auth.onAuthStateChange((_event, session) => read(session?.user));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  return email;
+}
+
+/** Step 1: email the buyer a sign-in code. */
+export async function sendBuyerCode(email: string): Promise<void> {
+  const { error } = await getBuyerClient().auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: true },
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Step 2: check the code and sign in, then move the anonymous buyer's
+ *  things onto the account. The claim is best effort: the sign-in stands
+ *  even if it fails. */
+export async function verifyBuyerCode(email: string, code: string): Promise<void> {
+  const client = getBuyerClient();
+  const { data: before } = await client.auth.getSession();
+  const anonToken = before.session?.user.is_anonymous ? before.session.access_token : null;
+
+  const { data, error } = await client.auth.verifyOtp({ email, token: code, type: "email" });
+  if (error || !data.session) throw new Error(error?.message ?? "That code didn't work.");
+
+  if (anonToken) {
+    try {
+      await fetch("/api/buyer/claim", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${data.session.access_token}`,
+        },
+        body: JSON.stringify({ anonToken }),
+      });
+    } catch {
+      // Their new orders and offers are on the account either way.
+    }
+  }
+  window.dispatchEvent(new Event(BUYER_CHANGED));
+}
+
+/** Signs the buyer out; the next storefront visit starts a fresh anonymous
+ *  buyer. */
+export async function signOutBuyer(): Promise<void> {
+  await getBuyerClient().auth.signOut({ scope: "local" });
 }

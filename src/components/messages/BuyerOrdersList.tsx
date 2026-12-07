@@ -49,9 +49,11 @@ export function BuyerOrdersList({ storeId }: { storeId?: string }) {
     }
   }, [storeId, client]);
 
+  // Reloads when the buyer signs in (chat.me changes; buyer-session.ts).
+  const me = chat?.me;
   useEffect(() => {
     if (ready) void load();
-  }, [ready, load]);
+  }, [ready, load, me]);
 
   if (failed && orders === null) {
     return (
