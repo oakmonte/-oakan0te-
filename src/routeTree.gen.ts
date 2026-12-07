@@ -126,6 +126,7 @@ import { Route as ApiStoreConnectionsRouteImport } from './routes/api.store.conn
 import { Route as ApiStoreOffersRouteImport } from './routes/api.store.offers'
 import { Route as ApiStoreOrdersRouteImport } from './routes/api.store.orders'
 import { Route as ApiStorePayoutRouteImport } from './routes/api.store.payout'
+import { Route as ApiStoreSalesRouteImport } from './routes/api.store.sales'
 import { Route as ApiStorefrontHandleRouteImport } from './routes/api.storefront.$handle'
 import { Route as ApiSupportMessagesMineRouteImport } from './routes/api.support-messages.mine'
 import { Route as ApiSupportMessagesReplyRouteImport } from './routes/api.support-messages.reply'
@@ -749,6 +750,11 @@ const ApiStorePayoutRoute = ApiStorePayoutRouteImport.update({
   path: '/api/store/payout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStoreSalesRoute = ApiStoreSalesRouteImport.update({
+  id: '/api/store/sales',
+  path: '/api/store/sales',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStorefrontHandleRoute = ApiStorefrontHandleRouteImport.update({
   id: '/api/storefront/$handle',
   path: '/api/storefront/$handle',
@@ -1033,6 +1039,7 @@ export interface FileRoutesByFullPath {
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
   '/api/store/payout': typeof ApiStorePayoutRoute
+  '/api/store/sales': typeof ApiStoreSalesRoute
   '/api/storefront/$handle': typeof ApiStorefrontHandleRoute
   '/api/support-messages/mine': typeof ApiSupportMessagesMineRoute
   '/api/support-messages/reply': typeof ApiSupportMessagesReplyRoute
@@ -1180,6 +1187,7 @@ export interface FileRoutesByTo {
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
   '/api/store/payout': typeof ApiStorePayoutRoute
+  '/api/store/sales': typeof ApiStoreSalesRoute
   '/api/storefront/$handle': typeof ApiStorefrontHandleRoute
   '/api/support-messages/mine': typeof ApiSupportMessagesMineRoute
   '/api/support-messages/reply': typeof ApiSupportMessagesReplyRoute
@@ -1332,6 +1340,7 @@ export interface FileRoutesById {
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
   '/api/store/payout': typeof ApiStorePayoutRoute
+  '/api/store/sales': typeof ApiStoreSalesRoute
   '/api/storefront/$handle': typeof ApiStorefrontHandleRoute
   '/api/support-messages/mine': typeof ApiSupportMessagesMineRoute
   '/api/support-messages/reply': typeof ApiSupportMessagesReplyRoute
@@ -1485,6 +1494,7 @@ export interface FileRouteTypes {
     | '/api/store/offers'
     | '/api/store/orders'
     | '/api/store/payout'
+    | '/api/store/sales'
     | '/api/storefront/$handle'
     | '/api/support-messages/mine'
     | '/api/support-messages/reply'
@@ -1632,6 +1642,7 @@ export interface FileRouteTypes {
     | '/api/store/offers'
     | '/api/store/orders'
     | '/api/store/payout'
+    | '/api/store/sales'
     | '/api/storefront/$handle'
     | '/api/support-messages/mine'
     | '/api/support-messages/reply'
@@ -1783,6 +1794,7 @@ export interface FileRouteTypes {
     | '/api/store/offers'
     | '/api/store/orders'
     | '/api/store/payout'
+    | '/api/store/sales'
     | '/api/storefront/$handle'
     | '/api/support-messages/mine'
     | '/api/support-messages/reply'
@@ -1912,6 +1924,7 @@ export interface RootRouteChildren {
   ApiStoreOffersRoute: typeof ApiStoreOffersRouteWithChildren
   ApiStoreOrdersRoute: typeof ApiStoreOrdersRouteWithChildren
   ApiStorePayoutRoute: typeof ApiStorePayoutRoute
+  ApiStoreSalesRoute: typeof ApiStoreSalesRoute
   ApiStorefrontHandleRoute: typeof ApiStorefrontHandleRoute
   ApiSupportMessagesMineRoute: typeof ApiSupportMessagesMineRoute
   ApiSupportMessagesReplyRoute: typeof ApiSupportMessagesReplyRoute
@@ -2741,6 +2754,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStorePayoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/store/sales': {
+      id: '/api/store/sales'
+      path: '/api/store/sales'
+      fullPath: '/api/store/sales'
+      preLoaderRoute: typeof ApiStoreSalesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/storefront/$handle': {
       id: '/api/storefront/$handle'
       path: '/api/storefront/$handle'
@@ -3267,6 +3287,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStoreOffersRoute: ApiStoreOffersRouteWithChildren,
   ApiStoreOrdersRoute: ApiStoreOrdersRouteWithChildren,
   ApiStorePayoutRoute: ApiStorePayoutRoute,
+  ApiStoreSalesRoute: ApiStoreSalesRoute,
   ApiStorefrontHandleRoute: ApiStorefrontHandleRoute,
   ApiSupportMessagesMineRoute: ApiSupportMessagesMineRoute,
   ApiSupportMessagesReplyRoute: ApiSupportMessagesReplyRoute,

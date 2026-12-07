@@ -1,15 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Bell,
-  ChevronRight,
-  ListPlus,
-  Megaphone,
-  PlayCircle,
-  Plus,
-  TrendingUp,
-  Wallet,
-} from "lucide-react";
+import { Bell, ChevronRight, ListPlus, Megaphone, PlayCircle, Plus, Wallet } from "lucide-react";
 
 /** The landing page's blue-dot micro-label. Used ONCE on the page, inside the
  *  sales hero. It used to head every section, which made seven sections read as
@@ -53,7 +44,7 @@ export function SnapRow({ children, className = "" }: { children: ReactNode; cla
  *  something" -- the payout sheet, pickup locations, the image gallery -- and
  *  sellers learned that during setup. A dashed box that does nothing when
  *  tapped teaches them the wrong thing. */
-function QuietNote({ icon: Icon, children }: { icon: typeof Bell; children: ReactNode }) {
+export function QuietNote({ icon: Icon, children }: { icon: typeof Bell; children: ReactNode }) {
   return (
     <div className="mt-3 flex items-start gap-3 rounded-2xl border border-sd-line bg-sd-elevated p-4">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sd-surface">
@@ -205,9 +196,8 @@ export function NextSteps() {
  *  With no sales it is the first-run screen: one job, one full-width button. It
  *  used to frame the words "No sales yet" with the heaviest border on the page
  *  and hand over a 36px button, so the thing a new seller most needed to do was
- *  the least prominent control on screen. Still no NGN 0 and no trend pill --
- *  there is no orders table, and a zero beside a trend measuring nothing is a
- *  lie that looks like data. */
+ *  the least prominent control on screen. Still no NGN 0: SalesOverview shows
+ *  this only until the first sale, then the real total replaces it. */
 export function TotalSales({ onShare }: { onShare: () => void }) {
   return (
     <section
@@ -234,19 +224,6 @@ export function TotalSales({ onShare }: { onShare: () => void }) {
       <p className="mt-3 text-center text-[13px] text-sd-ink-muted">
         Your sales total appears here after your first order.
       </p>
-    </section>
-  );
-}
-
-export function SalesAnalytics() {
-  return (
-    <section aria-labelledby="sd-analytics">
-      {/* The period selector (7D / 30D / 90D) is hidden until there is
-          something to select a period of: a control over an empty chart is
-          three more things that do nothing. And no empty chart frame -- axes
-          and a flat line at zero read as a chart that failed to load. */}
-      <SectionTitle id="sd-analytics">Sales analytics</SectionTitle>
-      <QuietNote icon={TrendingUp}>Your sales chart starts with your first order.</QuietNote>
     </section>
   );
 }

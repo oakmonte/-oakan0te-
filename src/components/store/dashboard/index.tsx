@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { fetchStoreLogo, type StoreLogo } from "@/lib/store-logo";
 import { IdentityBlock } from "./IdentityBlock";
 import { QuickActions } from "./QuickActions";
-import { NextSteps, SalesAnalytics, StatTiles, WhatsNew } from "./sections";
+import { NextSteps, StatTiles, WhatsNew } from "./sections";
+import { SalesOverview } from "./SalesOverview";
 import { DesktopPanel } from "@/components/store/DesktopPanel";
 
 /** The seller dashboard: what /store shows once setup is finished.
@@ -84,8 +85,7 @@ function DashboardForStore({
         <WhatsNew />
         <NextSteps />
         <div className="flex flex-col gap-6">
-          {/* Re-enable <TotalSales onShare={share} /> (and its import) once sellers can take orders. */}
-          <SalesAnalytics />
+          <SalesOverview storeId={store.id} onShare={share} />
           <StatTiles
             productCount={productCount}
             payoutVerified={payoutStatus === "verified"}
