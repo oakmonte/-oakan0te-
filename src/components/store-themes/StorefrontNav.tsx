@@ -1,9 +1,11 @@
 import { useContext, useEffect, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { ChevronLeft, ExternalLink, Search, Share2, ShoppingBag } from "lucide-react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useStorefrontSeed } from "@/lib/storefront-seed";
+import { storefrontUrl } from "@/lib/store-host";
+import { isNativeApp } from "@/lib/native/platform";
 import { GLASS_RIM, glassLens, glassLight } from "@/lib/liquid-glass";
 import { useBack } from "@/hooks/use-back";
 import shopIcon from "@/assets/Store.svg";
@@ -193,14 +195,16 @@ export function StorefrontNav({
               <Share2 size={23} strokeWidth={2} />
             </button>
             {preview && storeUsername ? (
-              <Link
-                to="/shop/$storeUsername"
-                params={{ storeUsername }}
+              <a
+                href={storefrontUrl(storeUsername)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => openWebsite(e, storeUsername)}
                 aria-label="Open website"
                 className={iconBtn}
               >
                 <ExternalLink size={23} strokeWidth={2} />
-              </Link>
+              </a>
             ) : null}
           </div>
         </div>
@@ -260,19 +264,32 @@ export function StorefrontNav({
         </div>
 
         {preview && storeUsername ? (
-          <Link
-            to="/shop/$storeUsername"
-            params={{ storeUsername }}
+          <a
+            href={storefrontUrl(storeUsername)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => openWebsite(e, storeUsername)}
             aria-label="Open website"
             className={`${GLASS_RIM} ${round}`}
             style={glassLight}
           >
             <ExternalLink size={22} strokeWidth={2.3} />
-          </Link>
+          </a>
         ) : (
           <span className="w-[52px]" />
         )}
       </nav>
     </>
   );
+}
+
+/** Open website: the store's real address in the phone's own browser (Safari,
+ *  Chrome), not a page inside Oakmonte. A browser or installed web app opens
+ *  it in a new tab / Safari; inside the Android or iOS app, leaving our host
+ *  is what hands a page to the system browser (OakmonteWebViewClient), so the
+ *  link navigates there instead of opening a window the WebView can't. */
+function openWebsite(e: { preventDefault: () => void }, storeUsername: string) {
+  if (!isNativeApp()) return;
+  e.preventDefault();
+  window.location.href = storefrontUrl(storeUsername);
 }
