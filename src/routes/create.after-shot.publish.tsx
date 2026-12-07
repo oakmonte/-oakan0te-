@@ -438,9 +438,9 @@ function PublishPage() {
           <button
             type="button"
             onClick={() => setTagPickerOpen(true)}
-            className="oak-motion-control flex items-center gap-2.5 w-full rounded-xl border-[1.5px] border-gray-900 px-3.5 py-3 text-left active:scale-[0.99]"
+            className="oak-motion-control flex h-16 items-center gap-3 w-full rounded-2xl border-[1.5px] border-gray-900 px-4 text-left active:scale-[0.99]"
           >
-            <Link2 size={17} className="text-gray-400 shrink-0" />
+            <Link2 size={20} className="text-gray-400 shrink-0" />
             <span className="flex-1 text-[14px]">
               {taggedProducts.length > 0
                 ? `${taggedProducts.length} product${taggedProducts.length > 1 ? "s" : ""} linked`
