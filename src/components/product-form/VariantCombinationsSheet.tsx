@@ -392,85 +392,104 @@ export function VariantCombinationsSheet({
             </p>
           )}
 
-          {bulkOpen && (
-            // Same card shape as a variant row below (border/rounding/padding,
-            // same header-plus-image-button, same field grid) so this reads as
-            // "a variant row you fill once", not a different control -- the
-            // grey fill is the only thing marking it as the template rather
-            // than a real one.
-            <div className="border border-gray-400 rounded-xl p-3 mb-3 bg-gray-100 [&_.border-gray-400]:border-[#2151f5] [&_.border-gray-400]:border-[1.5px] [&_.text-gray-400]:text-gray-700 [&_.text-gray-500]:text-gray-800">
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <p className="text-sm font-medium text-gray-900">Apply to all</p>
-                <button
-                  type="button"
-                  onClick={() => setBulkImagePickerOpen(true)}
-                  aria-label="Set image for every selected variant"
-                  className="w-10 h-10 rounded-lg bg-white border border-gray-400 flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-150 active:scale-90"
-                >
-                  {bulkImages[0] ? (
-                    <img src={bulkImages[0]} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <ImageIcon size={16} className="text-gray-700" />
+          {/* Opens slowly: the space grows (grid rows 0fr -> 1fr), then the card
+              fades and slides in, so the variant cards below are eased down
+              rather than shoved. Always mounted; inert while closed. */}
+          <div
+            inert={!bulkOpen}
+            className={`grid ease-[var(--ease-smooth-out)] transition-[grid-template-rows] ${
+              bulkOpen
+                ? "grid-rows-[1fr] duration-[var(--duration-very-slow)]"
+                : "grid-rows-[0fr] duration-[var(--duration-medium)]"
+            }`}
+          >
+            <div className="min-h-0 overflow-hidden">
+              <div
+                className={`transition-[opacity,transform] ease-[var(--ease-smooth-out)] ${
+                  bulkOpen
+                    ? "translate-y-0 opacity-100 delay-100 duration-[var(--duration-very-slow)]"
+                    : "-translate-y-3 opacity-0 duration-[var(--duration-quick)]"
+                }`}
+              >
+                // Same card shape as a variant row below (border/rounding/padding, // same
+                header-plus-image-button, same field grid) so this reads as // "a variant row you
+                fill once", not a different control -- the // grey fill is the only thing marking it
+                as the template rather // than a real one.
+                <div className="border border-gray-400 rounded-xl p-3 mb-3 bg-gray-100 [&_.border-gray-400]:border-[#2151f5] [&_.border-gray-400]:border-[1.5px] [&_.text-gray-400]:text-gray-700 [&_.text-gray-500]:text-gray-800">
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <p className="text-sm font-medium text-gray-900">Apply to all</p>
+                    <button
+                      type="button"
+                      onClick={() => setBulkImagePickerOpen(true)}
+                      aria-label="Set image for every selected variant"
+                      className="w-10 h-10 rounded-lg bg-white border border-gray-400 flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-150 active:scale-90"
+                    >
+                      {bulkImages[0] ? (
+                        <img src={bulkImages[0]} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <ImageIcon size={16} className="text-gray-700" />
+                      )}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <PriceMiniButton
+                      label="Price"
+                      value={bulkPrice}
+                      onOpen={() => {
+                        setPriceFocus("price");
+                        setBulkPriceOpen(true);
+                      }}
+                    />
+                    <label className="flex flex-col gap-1">
+                      <span className="text-xs text-gray-400">Inventory</span>
+                      <button
+                        type="button"
+                        onClick={() => setBulkInventoryOpen(true)}
+                        className="text-base border border-gray-400 rounded-lg px-2 py-2 text-left"
+                      >
+                        {hasBulkInventoryPick ? stockTotal(bulkInventory!) : "Not set"}
+                      </button>
+                    </label>
+                    <PriceMiniButton
+                      label="Cost price"
+                      placeholder="Optional"
+                      value={bulkCostPrice}
+                      onOpen={() => {
+                        setPriceFocus("cost");
+                        setBulkPriceOpen(true);
+                      }}
+                    />
+                    {weightFromOptions ? (
+                      <LockedField label="Weight" value="From options" />
+                    ) : (
+                      <MiniField label="Weight (g)" value={bulkWeight} onChange={setBulkWeight} />
+                    )}
+                  </div>
+                  {weightFromOptions && (
+                    <p className="mt-2 text-xs text-gray-400">
+                      Weight comes from your Weight/Volume option — each variant already carries its
+                      own.
+                    </p>
                   )}
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <PriceMiniButton
-                  label="Price"
-                  value={bulkPrice}
-                  onOpen={() => {
-                    setPriceFocus("price");
-                    setBulkPriceOpen(true);
-                  }}
-                />
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs text-gray-400">Inventory</span>
                   <button
                     type="button"
-                    onClick={() => setBulkInventoryOpen(true)}
-                    className="text-base border border-gray-400 rounded-lg px-2 py-2 text-left"
+                    onClick={applyToAll}
+                    disabled={
+                      !bulkPrice.trim() &&
+                      !bulkCompareAtPrice.trim() &&
+                      !bulkCostPrice.trim() &&
+                      !(bulkWeight.trim() && !weightFromOptions) &&
+                      bulkImages.length === 0 &&
+                      !hasBulkInventoryPick
+                    }
+                    className="mt-3 w-full bg-black text-white h-12 text-[15px] font-semibold rounded-full disabled:bg-gray-200 disabled:text-gray-400"
                   >
-                    {hasBulkInventoryPick ? stockTotal(bulkInventory!) : "Not set"}
+                    Apply
                   </button>
-                </label>
-                <PriceMiniButton
-                  label="Cost price"
-                  placeholder="Optional"
-                  value={bulkCostPrice}
-                  onOpen={() => {
-                    setPriceFocus("cost");
-                    setBulkPriceOpen(true);
-                  }}
-                />
-                {weightFromOptions ? (
-                  <LockedField label="Weight" value="From options" />
-                ) : (
-                  <MiniField label="Weight (g)" value={bulkWeight} onChange={setBulkWeight} />
-                )}
+                </div>
               </div>
-              {weightFromOptions && (
-                <p className="mt-2 text-xs text-gray-400">
-                  Weight comes from your Weight/Volume option — each variant already carries its
-                  own.
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={applyToAll}
-                disabled={
-                  !bulkPrice.trim() &&
-                  !bulkCompareAtPrice.trim() &&
-                  !bulkCostPrice.trim() &&
-                  !(bulkWeight.trim() && !weightFromOptions) &&
-                  bulkImages.length === 0 &&
-                  !hasBulkInventoryPick
-                }
-                className="mt-3 w-full bg-black text-white h-12 text-[15px] font-semibold rounded-full disabled:bg-gray-200 disabled:text-gray-400"
-              >
-                Apply
-              </button>
             </div>
-          )}
+          </div>
 
           <div className="flex flex-col gap-3">
             {selected.map((row) => (
