@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 
@@ -39,6 +39,7 @@ export function PageSheet({
   children: ReactNode;
 }) {
   const [top, setTop] = useState(true);
+  const ref = useRef<HTMLDivElement>(null);
 
   useOverlayHistory(true, onClose);
 
@@ -47,6 +48,18 @@ export function PageSheet({
     layers.push(layer);
     syncLayers();
     window.scrollTo({ top: 0, behavior: "instant" });
+    // A field that autofocused on mount (Option name, ...) was focused BEFORE
+    // this ran: the app was still showing and this page sat below all of it,
+    // so the iPhone scrolled down to the field and panned its view for the
+    // keyboard there -- then the jump to the top above left the page pushed
+    // up under the keyboard. Focus it again now that it's at the top, without
+    // a scroll. Still inside the tap that opened the editor, so the keyboard
+    // still opens.
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && ref.current?.contains(field)) {
+      field.blur();
+      field.focus({ preventScroll: true });
+    }
     return () => {
       layers.splice(layers.indexOf(layer), 1);
       syncLayers();
@@ -60,6 +73,7 @@ export function PageSheet({
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
+      ref={ref}
       data-page-sheet=""
       className={`relative min-h-dvh w-full ${top ? "" : "hidden"} ${className}`}
       style={style}
