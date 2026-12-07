@@ -157,7 +157,6 @@ export function ProductPage({
   onClose,
   embedded = false,
   visible = true,
-  startWithOffer = false,
 }: {
   tile: PreviewTile;
   look: StorefrontLook;
@@ -169,9 +168,6 @@ export function ProductPage({
   /** For an embedded page: whether its pane is on screen. The sales-locked
    *  notice waits for that rather than firing while it's off to the side. */
   visible?: boolean;
-  /** Opened from a tile menu's Make offer: the offer sheet comes up over the
-   *  page as soon as the product (its size and price) has loaded. */
-  startWithOffer?: boolean;
 }) {
   const navigate = useNavigate();
   const [askAccount, setAskAccount] = useState(false);
@@ -262,15 +258,6 @@ export function ProductPage({
   const price = variant?.price ?? tile.price;
   const compareAt = variant?.compare_at_price ?? tile.compareAtPrice;
   const soldOut = variant ? !inStock(variant) : false;
-
-  // Once, after the page's own history entry (armed) so the sheet's entry
-  // stacks on top of it rather than racing it (use-overlay-history.ts).
-  const offerStarted = useRef(false);
-  useEffect(() => {
-    if (!startWithOffer || offerStarted.current || !armed || !data || !variant?.price) return;
-    offerStarted.current = true;
-    if (!soldOut) setOfferOpen(true);
-  }, [startWithOffer, armed, data, variant?.price, soldOut]);
 
   // The selected variant, exactly as it will be bought. Prices and stock here
   // are what this page loaded; the bag re-checks them when it opens and the

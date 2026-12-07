@@ -8,7 +8,12 @@ import { useLockedBanner } from "@/components/LockedBanner";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 import { addProductsToCart } from "@/lib/cart-quote";
 import { GLASS_RIM, glassDark } from "@/lib/liquid-glass";
+import { variantLabelOf } from "@/lib/order-lines";
 import type { PreviewTile } from "./storefront-catalog";
+import { OfferSheet } from "./OfferSheet";
+import { inStock, loadProduct } from "./ProductPage";
+
+type OfferProduct = Parameters<typeof OfferSheet>[0]["product"];
 
 const MENU_WIDTH = 196;
 // Three 38px rows plus padding; used only to decide whether the menu opens
@@ -30,12 +35,11 @@ const EDGE = 8;
  *    the bag asks for the real size before checkout (addProductsToCart).
  *  - See related content: the store's posts that link this product, in a
  *    full-screen viewer.
- *  - Make offer: the product page with its offer sheet already up (the page
- *    knows the size and price the offer is for). Hidden while OFFERS_ENABLED
- *    is off (lib/features.ts). */
-export function useProductTileMenu(
-  onOpenProduct: (tile: PreviewTile, opts?: { offer?: boolean }) => void,
-): {
+ *  - Make offer: the offer sheet right over the storefront, no product page,
+ *    so the buyer offers and keeps shopping. The offer is on the product's
+ *    first in-stock size (the sheet names it). Hidden while OFFERS_ENABLED is
+ *    off (lib/features.ts). */
+export function useProductTileMenu(onOpenProduct: (tile: PreviewTile) => void): {
   open: (tile: PreviewTile, anchor: DOMRect) => void;
   element: ReactNode;
 } {
@@ -43,6 +47,25 @@ export function useProductTileMenu(
   const [related, setRelated] = useState<{ id: string; anchor: DOMRect } | null>(null);
   const { toast: bagToast, showBagToast } = useBagToast();
   const { banner: lockedBanner, showLocked } = useLockedBanner();
+  const [offerFor, setOfferFor] = useState<OfferProduct | null>(null);
+
+  async function startOffer(tile: PreviewTile) {
+    const data = await loadProduct(tile.id).catch(() => null);
+    const variant = data?.variants.find((v) => inStock(v) && !!v.price);
+    if (!data || !variant?.price) {
+      showLocked(data ? "This piece is sold out" : "Couldn't open the offer. Try again.");
+      return;
+    }
+    const photo = variant.main_image_url?.trim() || tile.photos[0]?.url || null;
+    setOfferFor({
+      id: tile.id,
+      variantId: variant.id,
+      title: data.title,
+      variantLabel: variantLabelOf(variant, data.variants.length),
+      price: variant.price,
+      image: photo,
+    });
+  }
 
   async function addToCart(tile: PreviewTile) {
     try {
@@ -80,7 +103,7 @@ export function useProductTileMenu(
           onClose={() => setMenu(null)}
           onAddToCart={() => void addToCart(menu.tile)}
           onRelated={() => setRelated({ id: menu.tile.id, anchor: menu.anchor })}
-          onMakeOffer={() => onOpenProduct(menu.tile, { offer: true })}
+          onMakeOffer={() => void startOffer(menu.tile)}
         />
       )}
       {related && (
@@ -88,6 +111,16 @@ export function useProductTileMenu(
           productId={related.id}
           anchor={related.anchor}
           onClose={() => setRelated(null)}
+        />
+      )}
+      {offerFor && (
+        <OfferSheet
+          product={offerFor}
+          onClose={() => setOfferFor(null)}
+          onSent={() => {
+            setOfferFor(null);
+            showLocked("Offer sent. The answer shows in Messages → Offers.");
+          }}
         />
       )}
       {bagToast}
@@ -129,10 +162,15 @@ function TileMenu({
 
   if (typeof document === "undefined") return null;
 
-  // Opens rightward from the button (its left edge at the button's), pulled
-  // back in where that would run off the screen; above it when there's room,
-  // else below.
-  const left = Math.min(Math.max(EDGE, anchor.left), window.innerWidth - MENU_WIDTH - EDGE);
+  // Opens toward the roomier side: rightward from a button in the left half
+  // of the screen (left edges aligned), leftward from one in the right half
+  // (right edges aligned); kept on screen either way. Above the button when
+  // there's room, else below.
+  const rightward = (anchor.left + anchor.right) / 2 < window.innerWidth / 2;
+  const left = Math.min(
+    Math.max(EDGE, rightward ? anchor.left : anchor.right - MENU_WIDTH),
+    window.innerWidth - MENU_WIDTH - EDGE,
+  );
   const above = anchor.top - MENU_HEIGHT - 8 >= EDGE;
   const top = above ? anchor.top - MENU_HEIGHT - 8 : anchor.bottom + 8;
 
