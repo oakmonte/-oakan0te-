@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { shareableStoreUrl } from "@/lib/store-host";
 import {
   Camera,
   ChevronLeft,
@@ -55,7 +56,12 @@ import {
 import { useStoreCatalogReadiness } from "@/hooks/use-store-catalog-readiness";
 import { useStoreShippingPolicy } from "@/hooks/use-store-shipping-policy";
 import { ShippingPolicyDialog } from "./ShippingPolicyDialog";
-import { StorefrontSearchContext, LiveStorefrontContext as LiveCtx } from "./live-storefront";
+import {
+  StorefrontSearchContext,
+  StorefrontStoreIdContext,
+  LiveStorefrontContext as LiveCtx,
+} from "./live-storefront";
+import { useStoreHandle } from "@/hooks/use-store-handle";
 import { useLockedBanner } from "@/components/LockedBanner";
 import { useNavigate as useStorefrontNavigate } from "@tanstack/react-router";
 
@@ -659,6 +665,7 @@ export function PhoneHeader({
   // previews they're decoration.
   const live = useContext(LiveCtx) && !editing?.isEditing;
   const search = useContext(StorefrontSearchContext);
+  const storeHandle = useStoreHandle(useContext(StorefrontStoreIdContext));
   const [searchOpen, setSearchOpen] = useState(false);
   // Tapping the logo in edit mode opens LogoEditor on the current logo (or
   // empty, for a store with none): reframe it, or Change photo from inside.
@@ -837,7 +844,7 @@ export function PhoneHeader({
                   type="button"
                   aria-label="Share"
                   onClick={() => {
-                    void navigator.share?.({ url: window.location.href }).catch(() => {});
+                    void navigator.share?.({ url: shareableStoreUrl(storeHandle) }).catch(() => {});
                   }}
                   className="active:scale-90 transition-transform duration-150"
                 >

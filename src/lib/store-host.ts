@@ -109,3 +109,18 @@ export function storefrontUrl(
 export function storefrontLabel(username: string): string {
   return STORE_SUBDOMAINS ? `${username}.${ROOT_DOMAIN}` : `${ROOT_DOMAIN}/shop/${username}`;
 }
+
+/** The link a storefront's Share button sends: always the store's own
+ *  address (wahaala.oakmonte.store), never Oakmonte's (oakmonte.store/...).
+ *  On the store's own site, the page you're on; in the seller's preview or on
+ *  oakmonte.store/shop/<handle>, the store's address. Browser only. */
+export function shareableStoreUrl(handle?: string | null): string {
+  const { hostname, pathname, search, href } = window.location;
+  if (storeFromHost(hostname)) return href;
+  const shop = pathname.match(/^\/shop\/([^/]+)(\/.*)?$/);
+  const store = handle ?? (shop ? decodeURIComponent(shop[1]) : null);
+  if (!store) return href;
+  // A page deeper than the store's home (a product): same path on the store's host.
+  if (STORE_SUBDOMAINS && shop?.[2]) return `${storefrontUrl(store)}${pathname}${search}`;
+  return storefrontUrl(store);
+}

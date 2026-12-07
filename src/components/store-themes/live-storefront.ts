@@ -6,6 +6,10 @@ import { createContext, useContext, useEffect, useRef } from "react";
  *  tap) stays out of the seller's way there. */
 export const LiveStorefrontContext = createContext(false);
 
+/** The live storefront's store id, for blocks that need the store itself (the
+ *  header's Share sends the store's address). Null in theme previews. */
+export const StorefrontStoreIdContext = createContext<string | null>(null);
+
 /** The live storefront's product search: what the header's search bar holds,
  *  read by the catalogue grid to narrow its tiles. Empty = everything. */
 export const StorefrontSearchContext = createContext<{

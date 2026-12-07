@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   LiveStorefrontContext,
+  StorefrontStoreIdContext,
   StorefrontPagesContext,
   StorefrontSearchContext,
 } from "./live-storefront";
@@ -1392,14 +1393,16 @@ export function PublicStorefront({
             style={{ background }}
           >
             <LiveStorefrontContext.Provider value={true}>
-              <StorefrontPagesContext.Provider value={pagesValue}>
-                <FullPreview
-                  themeId={themeId}
-                  editing={editing}
-                  storeId={storeId}
-                  brandName={brandName}
-                />
-              </StorefrontPagesContext.Provider>
+              <StorefrontStoreIdContext.Provider value={storeId}>
+                <StorefrontPagesContext.Provider value={pagesValue}>
+                  <FullPreview
+                    themeId={themeId}
+                    editing={editing}
+                    storeId={storeId}
+                    brandName={brandName}
+                  />
+                </StorefrontPagesContext.Provider>
+              </StorefrontStoreIdContext.Provider>
             </LiveStorefrontContext.Provider>
           </div>
         )}

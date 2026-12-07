@@ -3,8 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { ChevronLeft, ExternalLink, Search, Share2, ShoppingBag } from "lucide-react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { useStorefrontSeed } from "@/lib/storefront-seed";
-import { storefrontUrl } from "@/lib/store-host";
+import { useStoreHandle } from "@/hooks/use-store-handle";
+import { shareableStoreUrl, storefrontUrl } from "@/lib/store-host";
 import { isNativeApp } from "@/lib/native/platform";
 import { isIOS } from "@/lib/platform";
 import { isStandalone } from "@/lib/standalone";
@@ -53,25 +53,7 @@ export function StorefrontNav({
   const navigate = useNavigate();
   const search = useContext(StorefrontSearchContext);
   const [searchOpen, setSearchOpen] = useState(false);
-  // A public storefront already knows its handle (StorefrontDataContext).
-  const seededUsername = useStorefrontSeed(storeId)?.store.store_username ?? null;
-  const [storeUsername, setStoreUsername] = useState<string | null>(seededUsername);
-
-  useEffect(() => {
-    if (seededUsername) return;
-    let cancelled = false;
-    void (async () => {
-      const { data: store } = await supabase
-        .from("stores")
-        .select("store_username")
-        .eq("id", storeId)
-        .maybeSingle();
-      if (store && !cancelled) setStoreUsername(store.store_username);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [storeId, seededUsername]);
+  const storeUsername = useStoreHandle(storeId);
 
   const tabs: { key: StorefrontTab; label: string; icon: string }[] = [
     { key: "shop", label: "Shop", icon: shopIcon },
@@ -190,7 +172,7 @@ export function StorefrontNav({
               type="button"
               aria-label="Share"
               onClick={() => {
-                void navigator.share?.({ url: window.location.href }).catch(() => {});
+                void navigator.share?.({ url: shareableStoreUrl(storeUsername) }).catch(() => {});
               }}
               className={iconBtn}
             >
