@@ -21,15 +21,21 @@ export const Route = createFileRoute("/api/orders/mine")({
       GET: async ({ request }: { request: Request }) => {
         const user = await getRequestUser(request);
         if (!user) return json({ error: "Not signed in" }, 401);
-        const before = parseBefore(new URL(request.url).searchParams.get("before"));
+        const url = new URL(request.url);
+        const before = parseBefore(url.searchParams.get("before"));
+        // ?storeId= narrows it to one store: a storefront's Messages -> Orders.
+        const storeId = url.searchParams.get("storeId");
+        if (storeId && !/^[0-9a-f-]{36}$/i.test(storeId))
+          return json({ error: "Bad storeId" }, 400);
 
         let query = supabaseAdmin
           .from("orders")
-          .select("id, status, total_kobo, store_id, created_at")
+          .select("id, status, total_kobo, store_id, created_at, guest_token")
           .eq("buyer_id", user.id)
           .order("created_at", { ascending: false })
           .limit(PAGE);
         if (before) query = query.lt("created_at", before);
+        if (storeId) query = query.eq("store_id", storeId);
         const { data: orders, error } = await query;
         if (error) {
           console.error("my orders list failed", error);
@@ -60,6 +66,10 @@ export const Route = createFileRoute("/api/orders/mine")({
             const own = (items ?? []).filter((i) => i.order_id === o.id);
             return {
               id: o.id,
+              // The order's own link token. It is the caller's own order;
+              // an anonymous buyer's order page needs it to open (their
+              // session isn't the app's), as a guest's does.
+              token: o.guest_token,
               status: o.status,
               totalKobo: o.total_kobo,
               createdAt: o.created_at,

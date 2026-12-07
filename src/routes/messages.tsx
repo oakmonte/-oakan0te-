@@ -1,4 +1,5 @@
 import { MESSAGES_PEOPLE_RAIL_ENABLED } from "@/lib/features";
+import { BuyerOrdersList } from "@/components/messages/BuyerOrdersList";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { OffersList } from "@/components/messages/OffersList";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -85,6 +86,8 @@ function useIsDesktop(): boolean {
  *  conversation with that store's seller (no Support, no Me). */
 export type SellerOnly = {
   ownerId: string;
+  /** The store whose website this is: its Orders tab lists only its orders. */
+  storeId?: string;
   ownerUsername: string | null;
   name: string;
   avatarUrl: string | null;
@@ -727,8 +730,10 @@ export function MessagesView({
                   {!showArchived && (folder === "offers" || folder === "orders") ? (
                     folder === "offers" ? (
                       <OffersList buyer={!!sellerOnly && !viewingOwnStore} />
+                    ) : !!sellerOnly && !viewingOwnStore ? (
+                      <BuyerOrdersList storeId={sellerOnly.storeId} />
                     ) : (
-                      <TabPreview tab={folder} buyer={!!sellerOnly && !viewingOwnStore} />
+                      <TabPreview tab={folder} buyer={false} />
                     )
                   ) : loading ? (
                     <ConversationSkeleton />

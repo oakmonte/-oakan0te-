@@ -35,6 +35,7 @@ export function StorefrontMessages({
       if (cancelled) return;
       setSeller({
         ownerId: store.owner_id,
+        storeId,
         ownerUsername: owner?.personal_username ?? null,
         name: store.brand_name,
         avatarUrl: store.logo_url,
