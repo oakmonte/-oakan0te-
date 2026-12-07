@@ -22,6 +22,7 @@ import {
 } from "@/lib/current-location";
 import { NearbyPlacesPicker } from "@/components/NearbyPlacesPicker";
 import { ListPicker } from "./ListPicker";
+import { track } from "@/lib/analytics";
 
 /** What is being bought, in the shape /api/shipping/rates and /api/orders read
  *  (see parseOrderLines): one product from Buy Now, or one store's bag lines.
@@ -139,6 +140,13 @@ export function DeliveryCheckout({
 
   // Effects compare by value, not identity: callers build `lines` inline.
   const linesKey = JSON.stringify(lines);
+
+  useEffect(() => {
+    const l = JSON.parse(linesKey) as CheckoutLines;
+    track("checkout_started", {
+      product_ids: "productId" in l ? [l.productId] : l.items.map((i) => i.productId),
+    });
+  }, [linesKey]);
 
   useEffect(() => {
     void loadAllStates();
@@ -393,6 +401,11 @@ export function DeliveryCheckout({
         return;
       }
       leaving = true;
+      // Ids and the amount only: nothing the buyer typed.
+      track("order_placed", {
+        product_ids: "productId" in lines ? [lines.productId] : lines.items.map((i) => i.productId),
+        items_total_naira: itemsTotal,
+      });
       onOrderCreated?.();
       // Paystack's hosted page takes the payment and returns to the order page;
       // with no keys configured yet the order page itself is the next stop.

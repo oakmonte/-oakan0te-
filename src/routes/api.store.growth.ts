@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { requireOwnStore, requireStoreOwner } from "@/lib/server-auth";
 import { SALE_STATUSES } from "@/lib/sales-summary";
+import { storefrontVisitors } from "@/lib/posthog-query.server";
 import {
   buildGrowth,
   periodWindows,
@@ -10,6 +11,7 @@ import {
   type GrowthOrder,
   type GrowthPost,
   type GrowthProduct,
+  type GrowthResponse,
 } from "@/lib/growth-insights";
 
 // Store -> Growth, in one request (lib/growth-insights.ts says what each part
@@ -62,6 +64,8 @@ export const Route = createFileRoute("/api/store/growth")({
         ).toISOString();
 
         try {
+          // Runs alongside the database reads; it never fails the page.
+          const visitors = storefrontVisitors(store, now);
           const [orders, history, products, posts, offers] = await Promise.all([
             pageAll(
               (from, to) =>
@@ -141,8 +145,8 @@ export const Route = createFileRoute("/api/store/growth")({
               .filter((id) => own.has(id)),
           }));
 
-          return json(
-            buildGrowth({
+          return json({
+            ...buildGrowth({
               orders: growthOrders,
               history: history.rows as BuyerHistoryRow[],
               products: growthProducts,
@@ -152,7 +156,8 @@ export const Route = createFileRoute("/api/store/growth")({
                 orders.truncated || history.truncated || products.truncated || posts.truncated,
               now,
             }),
-          );
+            visitors: await visitors,
+          } satisfies GrowthResponse);
         } catch (err) {
           console.error("store growth failed", err);
           return json({ error: "Couldn't load growth" }, 500);

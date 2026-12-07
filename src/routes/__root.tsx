@@ -32,6 +32,7 @@ import { EdgeSwipeBack } from "@/components/EdgeSwipeBack";
 import { jsonLdScript, organizationJsonLd } from "@/lib/seo";
 import { isHeldLight, surfaceForPathname } from "@/lib/surface";
 import { useDarkOverlayActive } from "@/lib/dark-overlay";
+import { identifyAnalytics, startAnalytics } from "@/lib/analytics";
 
 function NotFoundComponent() {
   return (
@@ -327,10 +328,19 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const router = useRouter();
-  const { user } = useSession();
+  const { user, loading: sessionLoading } = useSession();
   useBuildFreshness();
   // The app's code saved on the phone, and saved pages offline (public/sw.js).
   useEffect(registerOfflineApp, []);
+
+  // Product analytics (lib/analytics.ts): a no-op without its env key.
+  useEffect(startAnalytics, []);
+  // Accounts only; a storefront's anonymous buyer session stays anonymous.
+  // Waits for the session read, so "not read yet" isn't taken for a sign-out.
+  const analyticsUser = user && !user.is_anonymous ? user.id : null;
+  useEffect(() => {
+    if (!sessionLoading) identifyAnalytics(analyticsUser);
+  }, [sessionLoading, analyticsUser]);
 
   // Publishes "installed app or browser tab" onto <html data-standalone>, for
   // the CSS that has to tell them apart — see standalone.ts. Runs once here

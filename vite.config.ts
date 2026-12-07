@@ -7,6 +7,17 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  // PostHog's ingestion, served from our own domain (lib/analytics.ts). On
+  // Vercel, Nitro turns an external `proxy` rule into a CDN rewrite: no
+  // function runs per event. Both regions, so the project's region is an env
+  // var (VITE_PUBLIC_POSTHOG_REGION), not a code change. The type here only
+  // lists preset/output, but the whole object is passed on to nitro().
+  nitro: {
+    routeRules: {
+      "/relay/us/**": { proxy: "https://us.i.posthog.com/**" },
+      "/relay/eu/**": { proxy: "https://eu.i.posthog.com/**" },
+    },
+  } as { preset?: string },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

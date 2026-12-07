@@ -11,6 +11,9 @@ import {
   type StorefrontData,
 } from "@/lib/storefront-data";
 import { StorefrontDataContext } from "@/lib/storefront-seed";
+import { TrackedStoreContext } from "@/components/store-themes/live-storefront";
+import { useSession } from "@/hooks/use-session";
+import { track } from "@/lib/analytics";
 
 // A store's website: the storefront, full screen, and nothing else. Since the
 // sellers-only pivot this is what buyers land on; the store profile no longer
@@ -84,6 +87,16 @@ function ShopPage() {
     }
   }, [data, storeUsername]);
 
+  // A visit, for the seller's Growth page. The seller looking at their own
+  // store isn't one; wait for the session to know.
+  const { user, loading: sessionLoading } = useSession();
+  const storeId = data?.store.id ?? null;
+  const isOwner = !!user && user.id === data?.store.owner_id;
+  const tracked = storeId && !sessionLoading && !isOwner ? storeId : null;
+  useEffect(() => {
+    if (tracked) track("storefront_viewed", { store_id: tracked });
+  }, [tracked]);
+
   if (!data) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-black px-10 text-center text-white">
@@ -95,7 +108,9 @@ function ShopPage() {
   return (
     <StorefrontDataContext.Provider value={data}>
       <div className="min-h-dvh">
-        <PublicStorefront storeId={data.store.id} paintChrome />
+        <TrackedStoreContext.Provider value={tracked}>
+          <PublicStorefront storeId={data.store.id} paintChrome />
+        </TrackedStoreContext.Provider>
       </div>
     </StorefrontDataContext.Provider>
   );

@@ -155,6 +155,14 @@ export type GrowthData = {
   truncated: boolean;
 };
 
+/** People who opened the store's website, per period and the one before
+ *  (PostHog; lib/posthog-query.server.ts). */
+export type Visitors = Record<PeriodDays, { current: number; previous: number }>;
+
+/** What /api/store/growth answers: visitors is null when PostHog isn't set
+ *  up or didn't answer in time, and the page leaves it out. */
+export type GrowthResponse = GrowthData & { visitors: Visitors | null };
+
 // --- Helpers -----------------------------------------------------------------------
 
 const ms = (iso: string) => new Date(iso).getTime();

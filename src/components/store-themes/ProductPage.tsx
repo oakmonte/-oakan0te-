@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties } from "react";
 import { OfferSheet } from "./OfferSheet";
 import { normalizeOptionName } from "@/lib/necessities";
 import { colorSwatchStyle } from "@/lib/color-options";
 import { OFFERS_ENABLED } from "@/lib/features";
-import { useStorefrontPage } from "./live-storefront";
+import { TrackedStoreContext, useStorefrontPage } from "./live-storefront";
+import { track } from "@/lib/analytics";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 // ShieldCheck belongs to the buyer-protection note that is commented out below.
@@ -197,6 +198,13 @@ export function ProductPage({
   const [photoIdx, setPhotoIdx] = useState(0);
   const reduceMotion =
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // A shopper opening a piece on the public store (not the seller, not a
+  // preview): Growth and PostHog count it.
+  const trackedStore = useContext(TrackedStoreContext);
+  useEffect(() => {
+    if (trackedStore) track("product_viewed", { store_id: trackedStore, product_id: tile.id });
+  }, [trackedStore, tile.id]);
 
   useEffect(() => {
     let cancelled = false;

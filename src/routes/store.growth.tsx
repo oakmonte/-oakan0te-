@@ -7,6 +7,7 @@ import {
   HandCoins,
   PackageOpen,
   TrendingUp,
+  Users,
 } from "lucide-react";
 import { DesktopPanel } from "@/components/store/DesktopPanel";
 import { Eyebrow, QuietNote, SectionTitle } from "@/components/store/dashboard/sections";
@@ -18,6 +19,7 @@ import {
   percentChange,
   type CantBuyReason,
   type GrowthData,
+  type GrowthResponse,
   type List,
   type PeriodDays,
   type PeriodStats,
@@ -41,7 +43,7 @@ const plural = (n: number, one: string, many = `${one}s`) =>
  *  chart stay on the dashboard; this page is about acting on them. */
 function GrowthPage() {
   const { storeId } = useActiveStoreId();
-  const [data, setData] = useState<GrowthData | null | "error">(null);
+  const [data, setData] = useState<GrowthResponse | null | "error">(null);
   const [days, setDays] = useState<PeriodDays>(30);
 
   const load = useCallback(async () => {
@@ -50,7 +52,7 @@ function GrowthPage() {
     try {
       const res = await authedFetch(`/api/store/growth?storeId=${encodeURIComponent(storeId)}`);
       if (!res.ok) throw new Error(String(res.status));
-      setData((await res.json()) as GrowthData);
+      setData((await res.json()) as GrowthResponse);
     } catch {
       setData("error");
     }
@@ -96,7 +98,7 @@ function GrowthBody({
   days,
   onDays,
 }: {
-  data: GrowthData;
+  data: GrowthResponse;
   days: PeriodDays;
   onDays: (d: PeriodDays) => void;
 }) {
@@ -112,7 +114,7 @@ function GrowthBody({
               <SectionTitle id="g-numbers">Your numbers</SectionTitle>
               <PeriodTabs value={days} onChange={onDays} />
             </div>
-            <Numbers period={period} />
+            <Numbers period={period} visitors={data.visitors?.[days] ?? null} />
           </section>
           <BestSellers period={period} />
           <FromVideos period={period} notInVideo={data.notInVideo} />
@@ -132,6 +134,12 @@ function GrowthBody({
             >
               Add a product →
             </Link>
+          )}
+          {!!data.visitors?.[30].current && (
+            <QuietNote icon={Users}>
+              {plural(data.visitors[30].current, "person", "people")} visited your store in the last
+              30 days.
+            </QuietNote>
           )}
         </section>
       )}
@@ -202,11 +210,40 @@ function PeriodTabs({ value, onChange }: { value: PeriodDays; onChange: (d: Peri
   );
 }
 
-function Numbers({ period }: { period: PeriodStats }) {
+function Numbers({
+  period,
+  visitors,
+}: {
+  period: PeriodStats;
+  /** Null when PostHog isn't set up: the tile is left out. */
+  visitors: { current: number; previous: number } | null;
+}) {
   const { current: c, previous: p, days } = period;
   const avg = c.orders ? Math.round(c.salesKobo / c.orders) : 0;
+  // Buyers can exceed visitors (an order from a link to checkout, a visit
+  // before tracking began), so the share is capped rather than shown as 140%.
+  const bought =
+    visitors && visitors.current > 0
+      ? Math.min(100, Math.round((c.buyers / visitors.current) * 100))
+      : null;
   return (
     <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+      {visitors && (
+        <div className="col-span-2 md:col-span-4">
+          <Tile
+            label="Visitors"
+            value={visitors.current.toLocaleString()}
+            note={
+              bought !== null
+                ? `people who opened your store · ${bought}% of them bought`
+                : "people who opened your store"
+            }
+            change={percentChange(visitors.current, visitors.previous)}
+            days={days}
+            had={visitors.previous > 0}
+          />
+        </div>
+      )}
       <Tile
         label="Sales"
         value={naira(c.salesKobo)}

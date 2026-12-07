@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { MAX_LINE_QTY } from "@/lib/order-lines";
+import { track } from "@/lib/analytics";
 
 /** The bag. Local to the device rather than a table: guests can shop and check
  *  out, and a guest has no row to hang a server-side cart on. Nothing here is
@@ -406,6 +407,13 @@ export function useCartReady(): boolean {
 export function addToCart(input: CartLineInput, quantity = 1): number {
   const { items: next, added } = addLine(getCartItems(), input, quantity, Date.now());
   commit(next);
+  if (added > 0) {
+    track("added_to_bag", {
+      store_id: input.storeId,
+      product_id: input.productId,
+      quantity: added,
+    });
+  }
   return added;
 }
 

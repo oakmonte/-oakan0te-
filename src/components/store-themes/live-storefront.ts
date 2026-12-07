@@ -10,6 +10,11 @@ export const LiveStorefrontContext = createContext(false);
  *  header's Share sends the store's address). Null in theme previews. */
 export const StorefrontStoreIdContext = createContext<string | null>(null);
 
+/** The store whose shopper activity is counted in analytics (product views):
+ *  set only by the public /shop page, and only when the viewer isn't the
+ *  store's owner. Null in the seller's own preview and theme previews. */
+export const TrackedStoreContext = createContext<string | null>(null);
+
 /** The live storefront's product search: what the header's search bar holds,
  *  read by the catalogue grid to narrow its tiles. Empty = everything. */
 export const StorefrontSearchContext = createContext<{
