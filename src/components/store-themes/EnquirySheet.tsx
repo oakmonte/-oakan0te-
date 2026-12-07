@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CONTACT_BLOCKED_MESSAGE, findContactDetails } from "@/lib/chat/contact-filter";
 import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 import * as api from "@/lib/chat/api";
@@ -37,6 +38,10 @@ export function EnquirySheet({
   async function send() {
     const body = text.trim();
     if (!body || sending) return;
+    if (findContactDetails(body)) {
+      setError(CONTACT_BLOCKED_MESSAGE);
+      return;
+    }
     if (!chat?.ownerId || !chat.me) {
       setError(chat?.error ?? "Messaging isn't ready yet. Try again in a moment.");
       return;

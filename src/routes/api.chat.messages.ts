@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { CONTACT_BLOCKED_MESSAGE, findContactDetails } from "@/lib/chat/contact-filter";
 import type { Json } from "@/lib/integrations/my-supabase/types";
 import type { MessageKind } from "@/lib/chat/db";
 import {
@@ -7,6 +8,7 @@ import {
   failure,
   fetchByIds,
   fetchPage,
+  guardsContacts,
   insertMessage,
   privateJson,
   requireCaller,
@@ -100,6 +102,13 @@ export const Route = createFileRoute("/api/chat/messages")({
         const check = validateBody(input.body, kind === "text");
         if (!check.ok) return chatError(check.error, 400);
         const body = check.body;
+        if (
+          body &&
+          findContactDetails(body) &&
+          (await guardsContacts(caller.value.db, { conversationId }))
+        ) {
+          return chatError(CONTACT_BLOCKED_MESSAGE, 422, "contact_details");
+        }
 
         try {
           const message = await insertMessage(caller.value, {
@@ -140,6 +149,12 @@ export const Route = createFileRoute("/api/chat/messages")({
         if (!check.ok || !check.body)
           return chatError(check.ok ? "Message is empty" : check.error, 400);
         const body = check.body;
+        if (
+          findContactDetails(body) &&
+          (await guardsContacts(caller.value.db, { messageId: input.id }))
+        ) {
+          return chatError(CONTACT_BLOCKED_MESSAGE, 422, "contact_details");
+        }
         try {
           await editMessage(caller.value.db, input.id, body);
           return privateJson({ ok: true });

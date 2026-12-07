@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isValidPhone } from "@/lib/phone";
 import { agreedPriceFor, offersTable } from "@/lib/offers.server";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { getRequestUser } from "@/lib/server-auth";
@@ -65,6 +66,9 @@ export const Route = createFileRoute("/api/orders")({
         if (!parsed.ok) return json({ error: parsed.error }, 400);
         if (!serviceCode || !Number.isFinite(addressCode) || !name || !phone || !address) {
           return json({ error: "Missing order details." }, 400);
+        }
+        if (!isValidPhone(phone, str(body.countryCode, 2) || "NG")) {
+          return json({ error: "That phone number doesn't look right." }, 400);
         }
         if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
           return json({ error: "That email doesn't look right." }, 400);

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { isValidPhone, phoneInput } from "@/lib/phone";
 import { AddressAutocomplete, type PickedAddress } from "@/components/AddressAutocomplete";
 import { ChevronRight, LocateFixed } from "lucide-react";
 import {
@@ -243,8 +244,7 @@ export function DeliveryCheckout({
     setShowErrors(true);
     if (
       name.trim().split(/\s+/).filter(Boolean).length < 2 ||
-      phoneDigits.length < 10 ||
-      phoneDigits.length > 15 ||
+      !phoneOk ||
       !addressLineOk(addressLine) ||
       !country.trim() ||
       !stateName.trim() ||
@@ -263,6 +263,7 @@ export function DeliveryCheckout({
         body: JSON.stringify({
           name: name.trim(),
           phone: phone.trim(),
+          countryCode,
           email: email.trim(),
           address: fullAddress,
           looseAddress: [addressLine, city, stateName, country]
@@ -331,7 +332,10 @@ export function DeliveryCheckout({
     };
   }, [validated, linesKey]);
 
-  const phoneDigits = phone.replace(/\D/g, "");
+  const phoneOk = isValidPhone(phone, countryCode);
+  // Said as soon as there are enough digits to judge, not only on Continue:
+  // a 20-digit number shouldn't sit there looking accepted.
+  const phoneWrong = !phoneOk && (showErrors || phone.replace(/\D/g, "").length >= 11);
   const fullAddress = [addressLine, addressLine2, city, stateName, postalCode, country]
     .map((p) => p.trim())
     .filter(Boolean)
@@ -355,6 +359,7 @@ export function DeliveryCheckout({
           addressCode: validated.addressCode,
           name: name.trim(),
           phone: phone.trim(),
+          countryCode,
           email: email.trim(),
           address: validated.formattedAddress || fullAddress,
           lat: validated.lat,
@@ -423,17 +428,20 @@ export function DeliveryCheckout({
             />
           )}
           <input
-            className={`${field} ${bad(phoneDigits.length < 10 || phoneDigits.length > 15)}`}
+            className={`${field} ${phoneWrong ? "!border-red-400/70" : ""}`}
             placeholder="Phone number"
             type="tel"
             autoComplete="tel"
             inputMode="tel"
             value={phone}
-            onChange={(e) => setPhone(e.target.value.replace(/[^0-9+\s-]/g, ""))}
+            maxLength={20}
+            onChange={(e) => setPhone(phoneInput(e.target.value))}
           />
-          {showErrors && (phoneDigits.length < 10 || phoneDigits.length > 15) && (
+          {phoneWrong && (
             <p className="-mt-1 text-[13px] text-red-400">
-              Enter a valid phone number (digits only).
+              {countryCode === "NG" || !countryCode
+                ? "Enter a Nigerian mobile number, like 0803 123 4567 or +234 803 123 4567."
+                : "Enter a valid phone number for this country."}
             </p>
           )}
           <div className="my-7 flex items-center gap-3">

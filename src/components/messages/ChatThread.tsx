@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CONTACT_BLOCKED_MESSAGE, findContactDetails } from "@/lib/chat/contact-filter";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Copy, Forward, Loader2, Trash2, X } from "lucide-react";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
@@ -315,6 +316,12 @@ export function ChatThread({
   const send = () => {
     const text = draft.trim();
     if (!text) return;
+    // Said here, before anything leaves, and the draft is kept so it can be
+    // fixed. The server refuses it too (contact-filter.ts).
+    if (chat.kind === "direct" && findContactDetails(text)) {
+      onToast(CONTACT_BLOCKED_MESSAGE);
+      return;
+    }
     if (context?.mode === "edit" && contextTarget) {
       const target = contextTarget;
       setDraft("");

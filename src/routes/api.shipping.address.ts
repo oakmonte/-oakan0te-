@@ -1,4 +1,5 @@
 import { addressAttempts, isAddressMiss } from "@/lib/shipbubble-address";
+import { isValidPhone } from "@/lib/phone";
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser } from "@/lib/server-auth";
 import { shipbubbleName } from "@/lib/shipping.server";
@@ -51,6 +52,10 @@ export const Route = createFileRoute("/api/shipping/address")({
         const lng = typeof body.lng === "number" && Number.isFinite(body.lng) ? body.lng : null;
         if (!name || !phone || address.length < 8 || address.length > 300) {
           return json({ error: "Add your name, phone number and full address." }, 400);
+        }
+        const countryCode = typeof body.countryCode === "string" ? body.countryCode : "NG";
+        if (!isValidPhone(phone, countryCode)) {
+          return json({ error: "That phone number doesn't look right." }, 400);
         }
         const typedEmail = typeof body.email === "string" ? body.email.trim() : "";
         // Email is optional for buyers; Shipbubble insists on one, so a blank

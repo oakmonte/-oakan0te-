@@ -174,6 +174,33 @@ export async function insertMessage({ db, me }: Caller, input: NewMessage): Prom
   return data as MessageRow;
 }
 
+/** Whether text going into this conversation must be free of contact
+ *  details: true for a chat between two people, false for notes to self.
+ *  Read as the caller, so a conversation they aren't in reads as "not found"
+ *  and the insert's own RLS refuses it anyway. Pass a message id instead of a
+ *  conversation id for an edit. */
+export async function guardsContacts(
+  db: ChatDb,
+  ref: { conversationId: string } | { messageId: string },
+): Promise<boolean> {
+  let conversationId = "conversationId" in ref ? ref.conversationId : null;
+  if (!conversationId && "messageId" in ref) {
+    const { data } = await db
+      .from("messages")
+      .select("conversation_id")
+      .eq("id", ref.messageId)
+      .maybeSingle();
+    conversationId = (data as { conversation_id: string } | null)?.conversation_id ?? null;
+  }
+  if (!conversationId) return true;
+  const { data } = await db
+    .from("conversations")
+    .select("kind")
+    .eq("id", conversationId)
+    .maybeSingle();
+  return (data as { kind: string } | null)?.kind !== "self";
+}
+
 export async function editMessage(db: ChatDb, id: string, body: string): Promise<void> {
   // Updated as the caller, so RLS refuses a message they can't edit; zero rows
   // back means it wasn't theirs (or doesn't exist).
