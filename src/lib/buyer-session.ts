@@ -92,3 +92,12 @@ export const StorefrontChatContext = createContext<StorefrontChat | null>(null);
 export function useStorefrontChat(): StorefrontChat | null {
   return useContext(StorefrontChatContext);
 }
+
+/** The session a storefront request (an offer, say) must be sent with, to
+ *  match who useStorefrontBuyer says the visitor is: the anonymous buyer for a
+ *  signed-out visitor or the seller on their own store, else the app's own
+ *  session. Pass to authedFetch as its client. Sending the app session here
+ *  made a seller's own offer read as "your own piece". */
+export function storefrontAuthClient(chat: StorefrontChat | null): Pick<SupabaseClient, "auth"> {
+  return chat?.anonymous ? getBuyerClient() : supabase;
+}

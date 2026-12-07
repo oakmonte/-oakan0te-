@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 import * as api from "@/lib/chat/api";
 import { authedFetch } from "@/lib/authed-fetch";
-import { useStorefrontChat } from "@/lib/buyer-session";
+import { storefrontAuthClient, useStorefrontChat } from "@/lib/buyer-session";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 
 const naira = (n: number) => `₦${n.toLocaleString()}`;
@@ -54,15 +54,19 @@ export function OfferSheet({
     setSending(true);
     setError(null);
     try {
-      const res = await authedFetch("/api/offers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productId: product.id,
-          variantId: product.variantId,
-          amount: value,
-        }),
-      });
+      const res = await authedFetch(
+        "/api/offers",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            productId: product.id,
+            variantId: product.variantId,
+            amount: value,
+          }),
+        },
+        storefrontAuthClient(chat),
+      );
       const body = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(body.error ?? "Couldn't send your offer.");
       // A line in the chat too, so the seller hears about it where they talk
