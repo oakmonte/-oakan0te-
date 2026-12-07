@@ -57,7 +57,7 @@ export function StorefrontNav({
 
   const tabs: { key: StorefrontTab; label: string; icon: string }[] = [
     { key: "shop", label: "Shop", icon: shopIcon },
-    { key: "home", label: "Home", icon: homeIcon },
+    { key: "home", label: "Feed", icon: homeIcon },
     { key: "messages", label: "Messages", icon: messagesIcon },
   ];
 
