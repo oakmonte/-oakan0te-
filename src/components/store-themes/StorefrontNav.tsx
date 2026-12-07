@@ -6,6 +6,8 @@ import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useStorefrontSeed } from "@/lib/storefront-seed";
 import { storefrontUrl } from "@/lib/store-host";
 import { isNativeApp } from "@/lib/native/platform";
+import { isIOS } from "@/lib/platform";
+import { isStandalone } from "@/lib/standalone";
 import { GLASS_RIM, glassLens, glassLight } from "@/lib/liquid-glass";
 import { useBack } from "@/hooks/use-back";
 import shopIcon from "@/assets/Store.svg";
@@ -284,12 +286,33 @@ export function StorefrontNav({
 }
 
 /** Open website: the store's real address in the phone's own browser (Safari,
- *  Chrome), not a page inside Oakmonte. A browser or installed web app opens
- *  it in a new tab / Safari; inside the Android or iOS app, leaving our host
- *  is what hands a page to the system browser (OakmonteWebViewClient), so the
- *  link navigates there instead of opening a window the WebView can't. */
+ *  Chrome), not a page inside Oakmonte.
+ *
+ *  - Android/iOS app: leaving our host hands the page to the system browser
+ *    (OakmonteWebViewClient), so the link navigates there.
+ *  - Oakmonte installed to an iPhone's home screen: iOS shows any outside
+ *    link in a Safari panel over the web app, and a web app can't open Safari
+ *    itself -- except through the x-safari-https:// address iOS 17+ hands to
+ *    Safari. Tried first; if Safari hasn't taken over within a second (older
+ *    iOS), the link opens the usual way, in the panel.
+ *  - Any other browser: a new tab (the <a target="_blank"> itself). */
 function openWebsite(e: { preventDefault: () => void }, storeUsername: string) {
-  if (!isNativeApp()) return;
+  const url = storefrontUrl(storeUsername);
+  if (isNativeApp()) {
+    e.preventDefault();
+    window.location.href = url;
+    return;
+  }
+  if (!(isIOS() && isStandalone())) return;
   e.preventDefault();
-  window.location.href = storefrontUrl(storeUsername);
+  let left = false;
+  const onHide = () => {
+    if (document.visibilityState === "hidden") left = true;
+  };
+  document.addEventListener("visibilitychange", onHide);
+  window.location.href = `x-safari-${url}`;
+  window.setTimeout(() => {
+    document.removeEventListener("visibilitychange", onHide);
+    if (!left) window.open(url, "_blank", "noopener");
+  }, 1000);
 }
