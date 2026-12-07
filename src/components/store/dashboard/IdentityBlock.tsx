@@ -223,19 +223,12 @@ export function IdentityBlock({
         </p>
       )}
 
-      {/* Three peers, all outlined. The hero's "Share your store link" is the
-          one filled button on the page for a seller with no orders -- a black
-          Visit store up here competed with it as a second primary. 44px tall,
-          and no-wrap so a larger text size shrinks the gap before it breaks a
-          label across two lines inside a pill. */}
-      <div className="grid grid-cols-3 gap-2">
-        <Link
-          to="/shop/$storeUsername"
-          params={{ storeUsername: store.store_username }}
-          className="oak-tap grid h-11 place-items-center whitespace-nowrap rounded-full border border-sd-line bg-sd-surface px-2 text-[13px] font-semibold text-sd-ink oak-motion-control active:scale-[0.97]"
-        >
-          Visit store
-        </Link>
+      {/* Two peers, both outlined. The hero's "Share your store link" is the
+          one filled button on the page for a seller with no orders. No Visit
+          store: Diadem's call (2026-12-07) -- Edit store already shows the
+          store. 44px tall, and no-wrap so a larger text size shrinks the gap
+          before it breaks a label across two lines inside a pill. */}
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={onShare}
