@@ -2274,7 +2274,7 @@ function CreatePage() {
         <button
           onClick={() => setSection("shoot")}
           aria-pressed={section === "shoot"}
-          className="uppercase text-sm font-bold tracking-wide"
+          className="uppercase text-[17px] font-black tracking-[0.08em]"
           style={{ opacity: section === "shoot" ? 1 : 0.5 }}
         >
           SHOOT
@@ -2282,7 +2282,7 @@ function CreatePage() {
         <button
           onClick={() => setSection("create")}
           aria-pressed={section === "create"}
-          className="uppercase text-sm font-bold tracking-wide"
+          className="uppercase text-[17px] font-black tracking-[0.08em]"
           style={{ opacity: section === "create" ? 1 : 0.5 }}
         >
           EDIT
