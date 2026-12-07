@@ -465,7 +465,7 @@ export function VariantCombinationsSheet({
                   bulkImages.length === 0 &&
                   !hasBulkInventoryPick
                 }
-                className="mt-3 w-full bg-black text-white text-sm font-medium rounded-lg py-2.5 disabled:bg-gray-200 disabled:text-gray-400"
+                className="mt-3 w-full bg-black text-white h-12 text-[15px] font-semibold rounded-full disabled:bg-gray-200 disabled:text-gray-400"
               >
                 Apply
               </button>
