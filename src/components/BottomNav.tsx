@@ -23,7 +23,8 @@ type BottomNavProps = {
 };
 
 const PADDING = 5;
-const NAV_HEIGHT = 60;
+// Room for an icon with its label under it (Store, Website, ...).
+const NAV_HEIGHT = 64;
 // Gap above the safe-area inset. Two values on purpose — see the nav's style.
 const GAP_BROWSER = 12;
 const GAP_INSTALLED = 4;
@@ -256,7 +257,7 @@ export function BottomNav({ active, ownUsername }: BottomNavProps) {
       // so a hardcoded 12 looked right in a tab and sat straight on the home
       // indicator once installed, where there is no toolbar underneath to rest
       // on. It also matches the toasts, which already position against
-      // `env(safe-area-inset-bottom) + 76px` and were drifting out of step.
+      // `env(safe-area-inset-bottom) + 80px` and were drifting out of step.
       //
       // The gap is NOT the same number in both, though it used to be. An equal
       // 12px is not an equal-looking gap: in Safari it rests on a solid
@@ -313,7 +314,7 @@ export function BottomNav({ active, ownUsername }: BottomNavProps) {
               aria-label={label}
               data-tour={key}
               aria-current={isActive ? "page" : undefined}
-              className="relative flex-1 flex items-center justify-center cursor-pointer"
+              className="relative flex-1 flex flex-col items-center justify-center gap-[3px] cursor-pointer"
               style={{
                 zIndex: 1,
                 height: "100%",
@@ -330,11 +331,11 @@ export function BottomNav({ active, ownUsername }: BottomNavProps) {
                 // being left dims and the one arrived at lifts, across the
                 // page change.
                 initial={
-                  wasActive ? { scale: 1.18, opacity: 1, y: -1 } : { scale: 1, opacity: 0.55, y: 0 }
+                  wasActive ? { scale: 1.1, opacity: 1, y: -1 } : { scale: 1, opacity: 0.55, y: 0 }
                 }
                 whileTap={{ scale: 0.86 }}
                 animate={{
-                  scale: isActive ? 1.18 : 1,
+                  scale: isActive ? 1.1 : 1,
                   opacity: isActive ? 1 : 0.55,
                   y: isActive ? -1 : 0,
                 }}
@@ -345,12 +346,22 @@ export function BottomNav({ active, ownUsername }: BottomNavProps) {
                   mass: 0.6,
                 }}
                 style={{
-                  width: 26,
-                  height: 26,
+                  width: 22,
+                  height: 22,
                   filter: "brightness(0)",
                   willChange: "transform, opacity",
                 }}
               />
+              {/* The tab's name under its icon, dimmed with it. */}
+              <motion.span
+                aria-hidden
+                initial={{ opacity: wasActive ? 1 : 0.55 }}
+                animate={{ opacity: isActive ? 1 : 0.55 }}
+                transition={{ duration: 0.2 }}
+                className="text-[10.5px] font-semibold leading-none tracking-[-0.01em] text-black"
+              >
+                {label}
+              </motion.span>
             </button>
           );
         })}

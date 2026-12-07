@@ -213,7 +213,7 @@ export function StorefrontNav({
         )}
 
         <div
-          className={`${GLASS_RIM} pointer-events-auto relative flex h-[60px] items-center rounded-full p-[5px]`}
+          className={`${GLASS_RIM} pointer-events-auto relative flex h-[64px] items-center rounded-full p-[5px]`}
           style={glassLight}
         >
           {tabs.map(({ key, label, icon }) => (
@@ -224,7 +224,7 @@ export function StorefrontNav({
               aria-label={label}
               aria-current={active === key ? "page" : undefined}
               // Wider tabs on a laptop: same pill, more room per tab.
-              className="relative grid h-full w-[62px] place-items-center md:w-[104px]"
+              className="relative flex h-full w-[64px] flex-col items-center justify-center gap-[3px] md:w-[104px]"
             >
               {active === key && (
                 <motion.span
@@ -237,12 +237,21 @@ export function StorefrontNav({
               <motion.img
                 src={icon}
                 alt=""
-                animate={{ scale: active === key ? 1.12 : 1, opacity: active === key ? 1 : 0.55 }}
+                animate={{ scale: active === key ? 1.08 : 1, opacity: active === key ? 1 : 0.55 }}
                 whileTap={{ scale: 0.86 }}
                 transition={{ type: "spring", stiffness: 320, damping: 20, mass: 0.6 }}
                 className="relative"
-                style={{ width: 25, height: 25, filter: "brightness(0)" }}
+                style={{ width: 22, height: 22, filter: "brightness(0)" }}
               />
+              {/* The tab's name under its icon, dimmed with it. */}
+              <motion.span
+                aria-hidden
+                animate={{ opacity: active === key ? 1 : 0.55 }}
+                transition={{ duration: 0.2 }}
+                className="relative text-[10.5px] font-semibold leading-none tracking-[-0.01em] text-black"
+              >
+                {label}
+              </motion.span>
             </button>
           ))}
         </div>

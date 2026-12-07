@@ -34,7 +34,7 @@ export function PostUploadToast() {
     <div
       className={`oak-motion-fade fixed left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[13px] font-medium text-white max-w-[92vw] ${GLASS_RIM}`}
       style={{
-        bottom: "calc(env(safe-area-inset-bottom) + 76px)",
+        bottom: "calc(env(safe-area-inset-bottom) + 80px)",
         ...glassDark,
         // Denser than the base recipe: a toast has to be read at a glance
         // over whatever is behind it, including white screens.
@@ -113,7 +113,7 @@ function useSetupPostNudge(landedPostId: string | null) {
     <div
       className={`oak-motion-fade fixed left-1/2 -translate-x-1/2 z-[70] w-[min(92vw,360px)] rounded-3xl px-4 py-3.5 text-white ${GLASS_RIM}`}
       style={{
-        bottom: "calc(env(safe-area-inset-bottom) + 76px)",
+        bottom: "calc(env(safe-area-inset-bottom) + 80px)",
         ...glassDark,
         background: "rgba(24,26,30,0.86)",
       }}

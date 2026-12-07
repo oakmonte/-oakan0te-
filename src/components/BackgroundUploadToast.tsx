@@ -40,7 +40,7 @@ export function BackgroundUploadToast() {
   return (
     <div
       className="fixed left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-1.5 max-w-[92vw]"
-      style={{ bottom: "calc(env(safe-area-inset-bottom) + 76px)" }}
+      style={{ bottom: "calc(env(safe-area-inset-bottom) + 80px)" }}
     >
       {uploading.length > 0 && (
         <Pill>
