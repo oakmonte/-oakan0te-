@@ -7,6 +7,7 @@ import { useSession } from "@/hooks/use-session";
 import { currentStoreHost } from "@/lib/store-host";
 import { peekStorefrontPlace, type StorefrontPlace } from "@/lib/storefront-return";
 import { authedFetch } from "@/lib/authed-fetch";
+import { buyerAuthClient } from "@/lib/buyer-session";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-status";
 
@@ -45,6 +46,9 @@ type OrderView = {
   refundKobo: number;
   timeline: TimelineStep[];
   viewerIsBuyer: boolean;
+  /** The store's website (/shop/<store>), where its shoppers' Messages and
+   *  orders live. */
+  storeUsername: string | null;
 };
 
 const STATUS: Record<string, { title: string; note: string }> = {
@@ -82,6 +86,11 @@ function OrderPage() {
   const { user, loading: sessionLoading } = useSession();
   // The store whose own address this is (amaka.oakmonte.store), read after
   // mount so the server's HTML and the first client render agree.
+  // Who asks for the order: a signed-in Oakmonte account as itself; anyone
+  // else as the store's shopper -- the separate sign-in (email code) a store's
+  // website keeps, which the app's own session knows nothing about. Without
+  // this a shopper signed in on the store was treated as a stranger here.
+  const sender = user && !user.is_anonymous ? undefined : buyerAuthClient();
   const [storeHost, setStoreHost] = useState<string | null>(null);
   // Opened from a store's Messages -> Orders: Back goes back there.
   const [cameFrom, setCameFrom] = useState<StorefrontPlace | null>(null);
@@ -107,6 +116,8 @@ function OrderPage() {
       try {
         const res = await authedFetch(
           `/api/orders/${orderId}${t ? `?t=${encodeURIComponent(t)}` : ""}`,
+          {},
+          sender,
         );
         if (cancelled) return;
         if (res.status === 404) {
@@ -131,7 +142,11 @@ function OrderPage() {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [orderId, t, userId, sessionLoading, attempt]);
+  }, [orderId, t, userId, sessionLoading, attempt, sender]);
+
+  // A shopper of the store (not an Oakmonte account), or anyone on the
+  // store's own address: their messages and orders are on the store's site.
+  const shopStore = order?.storeUsername && (storeHost || !user) ? order.storeUsername : null;
 
   const baseStatus = order ? (STATUS[order.status] ?? { title: order.status, note: "" }) : null;
   const status =
@@ -151,6 +166,7 @@ function OrderPage() {
       const res = await authedFetch(
         `/api/orders/${orderId}/delivery-fee${t ? `?t=${encodeURIComponent(t)}` : ""}`,
         { method: "POST" },
+        sender,
       );
       const body = (await res.json().catch(() => null)) as {
         authorizationUrl?: string;
@@ -180,6 +196,7 @@ function OrderPage() {
       const res = await authedFetch(
         `/api/orders/${orderId}/received${t ? `?t=${encodeURIComponent(t)}` : ""}`,
         { method: "POST" },
+        sender,
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -209,9 +226,15 @@ function OrderPage() {
               to={
                 cameFrom
                   ? { to: "/shop/$storeUsername", params: { storeUsername: cameFrom.store } }
-                  : order?.viewerIsBuyer
-                    ? { to: "/orders" }
-                    : undefined
+                  : shopStore
+                    ? {
+                        to: "/shop/$storeUsername",
+                        params: { storeUsername: shopStore },
+                        search: order?.viewerIsBuyer ? { tab: "messages", folder: "orders" } : {},
+                      }
+                    : order?.viewerIsBuyer
+                      ? { to: "/orders" }
+                      : undefined
               }
               className="-ml-2.5 grid h-11 w-11 place-items-center rounded-full active:bg-chat-text/10"
             />
@@ -423,7 +446,20 @@ function OrderPage() {
                 <p className="text-[14px] leading-relaxed text-chat-muted">
                   Message {order.storeName ?? "the seller"} and mention {orderRef(order.id)}.
                 </p>
-                {user && order.sellerUsername && !storeHost ? (
+                {shopStore ? (
+                  // The store's own Messages tab, where its shoppers (signed
+                  // in or not) talk to the seller. Oakmonte's sign-in is for
+                  // sellers, not them.
+                  <Link
+                    to="/shop/$storeUsername"
+                    params={{ storeUsername: shopStore }}
+                    search={{ tab: "messages" }}
+                    className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-chat-soft text-[15px] font-semibold active:scale-[0.98]"
+                  >
+                    <MessageCircle size={17} />
+                    Message the seller
+                  </Link>
+                ) : user && order.sellerUsername ? (
                   <Link
                     to="/messages"
                     search={{ to: order.sellerUsername }}
@@ -432,25 +468,13 @@ function OrderPage() {
                     <MessageCircle size={17} />
                     Message the seller
                   </Link>
-                ) : user && !storeHost ? (
+                ) : user ? (
                   <Link
                     to="/messages"
                     className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-chat-soft text-[15px] font-semibold active:scale-[0.98]"
                   >
                     <MessageCircle size={17} />
                     Message Oakmonte
-                  </Link>
-                ) : storeHost ? (
-                  // On the store's own address: its Messages tab, which a
-                  // guest can use. Sign-in is the seller app's, not theirs.
-                  <Link
-                    to="/shop/$storeUsername"
-                    params={{ storeUsername: storeHost }}
-                    search={{ tab: "messages" }}
-                    className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-chat-soft text-[15px] font-semibold active:scale-[0.98]"
-                  >
-                    <MessageCircle size={17} />
-                    Message the seller
                   </Link>
                 ) : (
                   <Link
@@ -462,7 +486,16 @@ function OrderPage() {
                 )}
               </Card>
 
-              {order.viewerIsBuyer ? (
+              {order.viewerIsBuyer && shopStore ? (
+                <Link
+                  to="/shop/$storeUsername"
+                  params={{ storeUsername: shopStore }}
+                  search={{ tab: "messages", folder: "orders" }}
+                  className="flex h-11 items-center justify-center text-[14px] text-chat-muted underline underline-offset-2"
+                >
+                  All your orders from {order.storeName ?? "this store"}
+                </Link>
+              ) : order.viewerIsBuyer ? (
                 <Link
                   to="/orders"
                   className="flex h-11 items-center justify-center text-[14px] text-chat-muted underline underline-offset-2"

@@ -123,6 +123,13 @@ export function storefrontAuthClient(chat: StorefrontChat | null): Pick<Supabase
   return chat?.anonymous ? getBuyerClient() : supabase;
 }
 
+/** The store's shopper session, as it stands (never signs anyone in): what
+ *  a page outside the storefront (an order) sends to be recognised as the
+ *  shopper who bought it. */
+export function buyerAuthClient(): Pick<SupabaseClient, "auth"> {
+  return getBuyerClient();
+}
+
 /** The session checkout runs as, by the same rule as useStorefrontBuyer, so a
  *  buyer is one person from the storefront to payment: a real account buying
  *  from someone else's store is itself; everyone else -- signed out, or the

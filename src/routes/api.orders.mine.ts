@@ -74,7 +74,9 @@ export const Route = createFileRoute("/api/orders/mine")({
               totalKobo: o.total_kobo,
               createdAt: o.created_at,
               storeName: (stores ?? []).find((s) => s.id === o.store_id)?.brand_name ?? null,
-              itemCount: own.reduce((n, i) => n + i.quantity, 0),
+              // Different pieces, not units: two of one shirt is one line
+              // ("+ 1 more" read as a second piece).
+              itemCount: own.length,
               firstItem: own[0]
                 ? {
                     title: own[0].title,

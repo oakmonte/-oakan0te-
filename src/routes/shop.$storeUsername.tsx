@@ -48,9 +48,14 @@ function heroImage(data: StorefrontData): string {
 }
 
 export const Route = createFileRoute("/shop/$storeUsername")({
-  // ?tab=messages opens the store on its Messages tab.
-  validateSearch: (search: Record<string, unknown>): { tab?: "home" | "messages" } =>
-    search.tab === "messages" || search.tab === "home" ? { tab: search.tab } : {},
+  // ?tab=messages opens the store on its Messages tab; &folder=orders on
+  // its Orders folder.
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { tab?: "home" | "messages"; folder?: "orders" } => ({
+    ...(search.tab === "messages" || search.tab === "home" ? { tab: search.tab } : {}),
+    ...(search.folder === "orders" ? { folder: "orders" as const } : {}),
+  }),
   loader: ({ params }) => getStorefront(params.storeUsername),
   // Matches the edge cache: going back to a store within a minute reuses it.
   staleTime: 60_000,
@@ -80,7 +85,7 @@ export const LAST_STORE_KEY = "oakmonte:last-store";
 function ShopPage() {
   const data = Route.useLoaderData();
   const { storeUsername } = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { tab, folder } = Route.useSearch();
   // Back from a page opened on this store (an order, from Messages ->
   // Orders): reopen that tab and folder, once. Read at mount -- a client
   // navigation, so there's no server HTML to disagree with.
@@ -125,7 +130,7 @@ function ShopPage() {
             storeId={data.store.id}
             paintChrome
             initialTab={tab ?? place?.tab}
-            initialFolder={tab ? undefined : place?.folder}
+            initialFolder={tab ? folder : place?.folder}
           />
         </TrackedStoreContext.Provider>
       </div>

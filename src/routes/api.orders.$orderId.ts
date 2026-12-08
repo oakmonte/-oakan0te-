@@ -93,7 +93,7 @@ export const Route = createFileRoute("/api/orders/$orderId")({
             .eq("order_id", order.id),
           supabaseAdmin
             .from("stores")
-            .select("brand_name, owner_id")
+            .select("brand_name, owner_id, store_username")
             .eq("id", order.store_id)
             .maybeSingle(),
           // After the verify above, so a payment it just settled reads as paid.
@@ -130,6 +130,8 @@ export const Route = createFileRoute("/api/orders/$orderId")({
             paystackConfigured(),
           trackingUrl: order.tracking_url,
           storeName: store?.brand_name ?? null,
+          // The store's website, where a shopper's Messages (and orders) live.
+          storeUsername: store?.store_username ?? null,
           sellerUsername: owner?.personal_username ?? null,
           shipTo: { name: shipTo.name ?? "", address: shipTo.address ?? "" },
           items: items ?? [],
