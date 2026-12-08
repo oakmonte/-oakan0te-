@@ -90,7 +90,8 @@ export type PricedItem = PricedLine;
 
 export type RatesInput = {
   addressCode: number;
-  /** The buyer's state and country, for a seller's own delivery fees. */
+  /** The buyer's state and country, for a seller's own delivery fees:
+   *  only ever from a verified address token (address-place.server.ts). */
   shipTo?: Place;
 } & ({ productId: string; variantId: string | null } | { lines: OrderLine[]; legacy?: boolean });
 
@@ -170,7 +171,10 @@ export async function fetchRates(input: RatesInput): Promise<{
 
   let sellerDeliveryKobo = 0;
   if (selfProductIds.length > 0) {
-    const zone = deliveryZone(loc, input.shipTo ?? {});
+    if (!input.shipTo) {
+      throw new ShippingError("Check your address again so delivery can be priced.", 422);
+    }
+    const zone = deliveryZone(loc, input.shipTo);
     const fee = selfDeliveryFee(
       selfProductIds.map((id) => ({
         title: items.find((i) => i.productId === id)?.title ?? "This piece",

@@ -378,6 +378,28 @@ function EditProduct() {
   const [delivery, setDelivery] = useState<DeliveryForm>(
     initialDraft?.delivery ?? DEFAULT_DELIVERY,
   );
+  // Whether `delivery` is the product's real setting: from a draft that has
+  // one, or a read that worked. Until then saves leave it alone, so a failed
+  // read (or a draft from before this setting) can't wipe the seller's fees.
+  const [deliveryKnown, setDeliveryKnown] = useState(initialDraft?.delivery !== undefined);
+  // A restored draft from before this setting skips the product load below,
+  // so read the real one here; the card would otherwise show "Automatic".
+  useEffect(() => {
+    if (!initialDraft || deliveryKnown || !productId) return;
+    let cancelled = false;
+    void untypedTable(supabase, "products")
+      .select(DELIVERY_COLUMNS)
+      .eq("id", productId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled || error || !data) return;
+        setDelivery(deliveryFormFrom(data as DeliveryRow));
+        setDeliveryKnown(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialDraft, deliveryKnown, productId]);
   const [necessitiesSheetOpen, setNecessitiesSheetOpen] = useState(false);
   const [necessitiesWarningOpen, setNecessitiesWarningOpen] = useState(false);
   const hasOwnContent = useHasOwnContent();
@@ -653,12 +675,15 @@ function EditProduct() {
       // Its own read: the columns aren't in the generated types yet
       // (product-delivery.ts). Before setLoading, so the autosave baseline
       // already holds it.
-      const { data: deliveryRow } = await untypedTable(supabase, "products")
+      const { data: deliveryRow, error: deliveryErr } = await untypedTable(supabase, "products")
         .select(DELIVERY_COLUMNS)
         .eq("id", productId)
         .maybeSingle();
       if (cancelled) return;
-      setDelivery(deliveryFormFrom(deliveryRow as DeliveryRow | null));
+      if (!deliveryErr && deliveryRow) {
+        setDelivery(deliveryFormFrom(deliveryRow as DeliveryRow));
+        setDeliveryKnown(true);
+      }
 
       setLoading(false);
     })();
@@ -706,7 +731,7 @@ function EditProduct() {
       linkedPostIds,
       regularColors,
       regularLegacyStockQty,
-      delivery,
+      ...(deliveryKnown ? { delivery } : {}),
     };
   }
 
@@ -1014,7 +1039,7 @@ function EditProduct() {
       tagIds,
       linkedPostIds,
       regularColors,
-      delivery,
+      delivery: deliveryKnown ? delivery : undefined,
     });
     // Same reasoning as the new-product page's performSave: cleared here,
     // synchronously, rather than left to product-save.ts's own deferred
@@ -1188,7 +1213,10 @@ function EditProduct() {
                   passFeesToBuyer={passFeesToBuyer}
                   onChangePassFeesToBuyer={setPassFeesToBuyer}
                   delivery={delivery}
-                  onChangeDelivery={setDelivery}
+                  onChangeDelivery={(d) => {
+                    setDelivery(d);
+                    setDeliveryKnown(true);
+                  }}
                   storeId={storeId}
                   onCreateLocation={handleCreateLocation}
                   estimateWeightForRow={estimateWeightForRow}
@@ -1281,7 +1309,10 @@ function EditProduct() {
               setRegularLocationQuantities(values.locationQuantities);
               setRegularSku(values.sku);
               setRegularBarcodes(values.barcodes);
-              if (values.delivery) setDelivery(values.delivery);
+              if (values.delivery) {
+                setDelivery(values.delivery);
+                setDeliveryKnown(true);
+              }
               setInventorySheetOpen(false);
             }}
           />

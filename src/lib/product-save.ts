@@ -418,6 +418,10 @@ async function runCreate(
     if (linksErr) throw new Error(`post_product_tags: ${linksErr.message}`);
   }
 
+  // Before it goes live, so a failed write can't leave it selling with the
+  // wrong delivery.
+  await saveDelivery(product.id, payload.delivery);
+
   // Everything is written: now it becomes the product the seller asked for.
   const finalRes = await supabase
     .from("products")
@@ -427,7 +431,6 @@ async function runCreate(
     })
     .eq("id", product.id);
   if (finalRes.error) throw new Error(`products: ${finalRes.error.message}`);
-  await saveDelivery(product.id, payload.delivery);
 }
 
 /** The product's delivery setting. Its own write: the columns aren't in the
@@ -590,6 +593,9 @@ async function runUpdate(payload: Extract<ProductSavePayload, { mode: "update" }
     })),
   );
 
+  // Ahead of the rest, same reason as on create.
+  await saveDelivery(productId, payload.delivery);
+
   const { error } = await supabase.rpc("save_product_edit", {
     p_product_id: productId,
     p_product: {
@@ -610,7 +616,6 @@ async function runUpdate(payload: Extract<ProductSavePayload, { mode: "update" }
     p_post_ids: payload.linkedPostIds,
   });
   if (error) throw new Error(error.message);
-  await saveDelivery(productId, payload.delivery);
 }
 
 // Defense in depth: the product-form routes already block Save while

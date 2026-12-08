@@ -3,6 +3,7 @@ import { isValidPhone } from "@/lib/phone";
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser } from "@/lib/server-auth";
 import { shipbubbleName } from "@/lib/shipping.server";
+import { signAddressPlace } from "@/lib/address-place.server";
 
 // Validates a buyer's delivery address through Shipbubble and returns the
 // address_code the rates call needs. It spends the project's
@@ -114,7 +115,17 @@ export const Route = createFileRoute("/api/shipping/address")({
           );
         }
         const d = payload.data;
+        // Where Shipbubble placed it, falling back to what the buyer picked;
+        // signed, so a seller's own delivery fee is priced from this and not
+        // from whatever a later request claims (address-place.server.ts).
+        const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
+        const place = {
+          state: text(d.state) || text(body.state),
+          country: text(d.country) || text(body.country),
+        };
+        const placeToken = await signAddressPlace(Number(d.address_code), place);
         return json({
+          placeToken,
           addressCode: d.address_code,
           formattedAddress: d.formatted_address ?? address,
           lat: d.latitude ?? lat,

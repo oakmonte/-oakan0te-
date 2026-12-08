@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { verifyShipbubbleSignature } from "@/lib/paystack.server";
 import { markDelivered } from "@/lib/delivery-release.server";
+import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 
 // Shipbubble tells us when a shipment moves. Trusted only after its HMAC-SHA512
 // signature (keyed with our API key) checks out. A completed shipment marks the
@@ -36,7 +37,22 @@ export const Route = createFileRoute("/api/shipbubble/webhook")({
               .select("id")
               .eq("shipbubble_order_id", shipbubbleOrderId)
               .eq("status", "shipped");
-            for (const o of shipped ?? []) await markDelivered(o.id, "Delivered by the courier");
+            for (const o of shipped ?? []) {
+              // A mixed order (product-delivery.ts): the courier only carried
+              // part of it. Its "completed" says nothing about the pieces the
+              // seller takes by hand, so it doesn't release the money; the
+              // buyer's "I've received it" or the auto-release does.
+              const { data: handDelivered } = await untypedTable(supabaseAdmin, "order_items")
+                .select("id")
+                .eq("order_id", o.id)
+                .eq("self_delivered", true)
+                .limit(1);
+              if (handDelivered?.length) {
+                console.log("courier part delivered; waiting on the seller's pieces", o.id);
+                continue;
+              }
+              await markDelivered(o.id, "Delivered by the courier");
+            }
           }
           console.log("shipbubble status", shipbubbleOrderId, status);
         }

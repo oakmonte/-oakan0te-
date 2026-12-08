@@ -8,6 +8,7 @@ import {
   verifyBuyerCode,
 } from "@/lib/buyer-session";
 import { isNativeApp } from "@/lib/native/platform";
+import { buyerOAuthAvailable } from "@/lib/oauth-shared";
 import { AppleIcon, GoogleIcon } from "@/components/auth-icons";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 
@@ -76,8 +77,9 @@ export function BuyerSignInSheet({
     }
   };
   // Google refuses to sign in inside an app's web view (the seller trying
-  // their store in the Oakmonte app); email works everywhere.
-  const providers = !isNativeApp();
+  // their store in the Oakmonte app), and a seller's own domain can't safely
+  // receive the sign-in back (oauth-shared.ts); email works everywhere.
+  const providers = !isNativeApp() && buyerOAuthAvailable();
 
   const verify = () =>
     run(async () => {

@@ -29,17 +29,16 @@ function buyerBounce(here: URL): URL | null {
   return apple;
 }
 
-/** Only ever bounces to a store's address: Oakmonte's own, or a seller's own
- *  domain the server vouches for. Anything else is dropped. */
-async function safeBuyerReturn(target: URL): Promise<boolean> {
-  if (isKnownReturnHost(target.hostname, window.location.hostname)) return true;
-  if (target.protocol !== "https:") return false;
-  try {
-    const res = await fetch(`/api/buyer/return-host?host=${encodeURIComponent(target.hostname)}`);
-    return res.ok && ((await res.json()) as { ok?: boolean }).ok === true;
-  } catch {
-    return false;
-  }
+/** Only ever bounces to an address Oakmonte itself serves (oakmonte.store, a
+ *  store subdomain, this same host). Never a seller's own domain: whoever
+ *  controls a domain's DNS controls what answers there, so a "store" domain
+ *  could be anyone's server, and the sign-in this carries would be theirs to
+ *  use. Shoppers on a custom domain sign in with the email code instead
+ *  (buyerOAuthAvailable). */
+function safeBuyerReturn(target: URL): boolean {
+  const local = target.hostname === "localhost" || target.hostname.endsWith(".localhost");
+  if (target.protocol !== "https:" && !local) return false;
+  return isKnownReturnHost(target.hostname, window.location.hostname);
 }
 
 export const Route = createFileRoute("/auth/callback")({
@@ -64,10 +63,8 @@ function AuthCallback() {
     const buyer = buyerBounce(here);
     if (buyer) {
       window.history.replaceState(null, "", here.pathname);
-      void safeBuyerReturn(buyer).then((ok) => {
-        if (ok) window.location.replace(buyer.toString());
-        else setError("That sign-in link isn't valid. Go back to the store and try again.");
-      });
+      if (safeBuyerReturn(buyer)) window.location.replace(buyer.toString());
+      else setError("That sign-in link isn't valid. Go back to the store and try again.");
       return;
     }
 

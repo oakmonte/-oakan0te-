@@ -52,6 +52,8 @@ type Validated = {
   formattedAddress: string;
   lat: number | null;
   lng: number | null;
+  /** Signed state/country of the address, for the seller's own delivery fee. */
+  placeToken?: string | null;
 };
 
 // "12" or "Lekki" alone isn't an address a rider can use: it needs at least two
@@ -303,6 +305,8 @@ export function DeliveryCheckout({
           countryCode,
           email: email.trim(),
           address: fullAddress,
+          state: stateName,
+          country,
           looseAddress: [addressLine, city, stateName, country]
             .map((x) => x.trim())
             .filter(Boolean)
@@ -344,8 +348,7 @@ export function DeliveryCheckout({
             ...(JSON.parse(linesKey) as CheckoutLines),
             addressCode: validated.addressCode,
             // For the seller's own delivery fee: within their state or not.
-            state: stateName,
-            country,
+            placeToken: validated.placeToken,
           }),
         });
         const body = (await res.json().catch(() => null)) as {
@@ -378,7 +381,7 @@ export function DeliveryCheckout({
     return () => {
       cancelled = true;
     };
-  }, [validated, linesKey, stateName, country]);
+  }, [validated, linesKey]);
 
   const phoneOk = isValidPhone(phone, phoneCountry);
   // A number typed with its own +code shows that country in the picker.
@@ -420,8 +423,7 @@ export function DeliveryCheckout({
             countryCode,
             email: email.trim(),
             address: validated.formattedAddress || fullAddress,
-            state: stateName,
-            country,
+            placeToken: validated.placeToken,
             lat: validated.lat,
             lng: validated.lng,
           }),

@@ -92,7 +92,6 @@ import { Route as WhoCodeAdminRouteImport } from './routes/$who.$code.admin'
 import { Route as ApiAccountDeleteRouteImport } from './routes/api.account.delete'
 import { Route as ApiBumpaConnectRouteImport } from './routes/api.bumpa.connect'
 import { Route as ApiBuyerClaimRouteImport } from './routes/api.buyer.claim'
-import { Route as ApiBuyerReturnHostRouteImport } from './routes/api.buyer.return-host'
 import { Route as ApiChatInboxRouteImport } from './routes/api.chat.inbox'
 import { Route as ApiChatMessagesRouteImport } from './routes/api.chat.messages'
 import { Route as ApiCheckoutStatusRouteImport } from './routes/api.checkout.status'
@@ -582,11 +581,6 @@ const ApiBuyerClaimRoute = ApiBuyerClaimRouteImport.update({
   path: '/api/buyer/claim',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiBuyerReturnHostRoute = ApiBuyerReturnHostRouteImport.update({
-  id: '/api/buyer/return-host',
-  path: '/api/buyer/return-host',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiChatInboxRoute = ApiChatInboxRouteImport.update({
   id: '/api/chat/inbox',
   path: '/api/chat/inbox',
@@ -1035,7 +1029,6 @@ export interface FileRoutesByFullPath {
   '/api/account/delete': typeof ApiAccountDeleteRoute
   '/api/bumpa/connect': typeof ApiBumpaConnectRoute
   '/api/buyer/claim': typeof ApiBuyerClaimRoute
-  '/api/buyer/return-host': typeof ApiBuyerReturnHostRoute
   '/api/chat/inbox': typeof ApiChatInboxRoute
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
@@ -1188,7 +1181,6 @@ export interface FileRoutesByTo {
   '/api/account/delete': typeof ApiAccountDeleteRoute
   '/api/bumpa/connect': typeof ApiBumpaConnectRoute
   '/api/buyer/claim': typeof ApiBuyerClaimRoute
-  '/api/buyer/return-host': typeof ApiBuyerReturnHostRoute
   '/api/chat/inbox': typeof ApiChatInboxRoute
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
@@ -1346,7 +1338,6 @@ export interface FileRoutesById {
   '/api/account/delete': typeof ApiAccountDeleteRoute
   '/api/bumpa/connect': typeof ApiBumpaConnectRoute
   '/api/buyer/claim': typeof ApiBuyerClaimRoute
-  '/api/buyer/return-host': typeof ApiBuyerReturnHostRoute
   '/api/chat/inbox': typeof ApiChatInboxRoute
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
@@ -1505,7 +1496,6 @@ export interface FileRouteTypes {
     | '/api/account/delete'
     | '/api/bumpa/connect'
     | '/api/buyer/claim'
-    | '/api/buyer/return-host'
     | '/api/chat/inbox'
     | '/api/chat/messages'
     | '/api/checkout/status'
@@ -1658,7 +1648,6 @@ export interface FileRouteTypes {
     | '/api/account/delete'
     | '/api/bumpa/connect'
     | '/api/buyer/claim'
-    | '/api/buyer/return-host'
     | '/api/chat/inbox'
     | '/api/chat/messages'
     | '/api/checkout/status'
@@ -1815,7 +1804,6 @@ export interface FileRouteTypes {
     | '/api/account/delete'
     | '/api/bumpa/connect'
     | '/api/buyer/claim'
-    | '/api/buyer/return-host'
     | '/api/chat/inbox'
     | '/api/chat/messages'
     | '/api/checkout/status'
@@ -1952,7 +1940,6 @@ export interface RootRouteChildren {
   ApiAccountDeleteRoute: typeof ApiAccountDeleteRoute
   ApiBumpaConnectRoute: typeof ApiBumpaConnectRoute
   ApiBuyerClaimRoute: typeof ApiBuyerClaimRoute
-  ApiBuyerReturnHostRoute: typeof ApiBuyerReturnHostRoute
   ApiChatInboxRoute: typeof ApiChatInboxRoute
   ApiChatMessagesRoute: typeof ApiChatMessagesRoute
   ApiCheckoutStatusRoute: typeof ApiCheckoutStatusRoute
@@ -2578,13 +2565,6 @@ declare module '@tanstack/react-router' {
       path: '/api/buyer/claim'
       fullPath: '/api/buyer/claim'
       preLoaderRoute: typeof ApiBuyerClaimRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/buyer/return-host': {
-      id: '/api/buyer/return-host'
-      path: '/api/buyer/return-host'
-      fullPath: '/api/buyer/return-host'
-      preLoaderRoute: typeof ApiBuyerReturnHostRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat/inbox': {
@@ -3356,7 +3336,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAccountDeleteRoute: ApiAccountDeleteRoute,
   ApiBumpaConnectRoute: ApiBumpaConnectRoute,
   ApiBuyerClaimRoute: ApiBuyerClaimRoute,
-  ApiBuyerReturnHostRoute: ApiBuyerReturnHostRoute,
   ApiChatInboxRoute: ApiChatInboxRoute,
   ApiChatMessagesRoute: ApiChatMessagesRoute,
   ApiCheckoutStatusRoute: ApiCheckoutStatusRoute,

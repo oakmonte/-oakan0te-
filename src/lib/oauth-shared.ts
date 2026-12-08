@@ -76,6 +76,15 @@ export function buyerReturnFromState(state: string | null): URL | null {
   return decodeBuyerReturn(body.slice(0, body.lastIndexOf(".")));
 }
 
+/** Whether Google/Apple can sign a shopper in here: everywhere except a
+ *  seller's own domain, where the sign-in couldn't safely come back. */
+export function buyerOAuthAvailable(): boolean {
+  const host = window.location.hostname;
+  if (host === ROOT_DOMAIN || host.endsWith(`.${ROOT_DOMAIN}`)) return true;
+  if (host === "localhost" || host.endsWith(".localhost")) return true;
+  return !storeFromHost(host);
+}
+
 /** Where a shopper's sign-in returns before bouncing back: oakmonte.store for
  *  a store subdomain or a seller's own domain; this same address anywhere
  *  else (oakmonte.store/shop/x, a preview deploy, localhost). */
@@ -89,9 +98,9 @@ export function buyerRelayOrigin(): string {
   return origin;
 }
 
-/** Whether the callback may bounce to this host without asking the server:
- *  Oakmonte's own store addresses, or the callback's own. A seller's own
- *  domain is checked with the server (api.buyer.return-host.ts). */
+/** Whether the callback may bounce a shopper's sign-in to this host: only
+ *  addresses Oakmonte serves itself, or the callback's own. Never a seller's
+ *  own domain (see auth.callback.tsx safeBuyerReturn). */
 export function isKnownReturnHost(hostname: string, here: string): boolean {
   const host = hostname.toLowerCase();
   return (

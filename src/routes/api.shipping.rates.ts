@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { fetchRates, ShippingError } from "@/lib/shipping.server";
+import { verifyAddressPlace } from "@/lib/address-place.server";
 import { itemsTotalKobo, parseOrderLines } from "@/lib/order-lines";
 
 // Live courier prices for one product, or one store's lines from the bag, to a
@@ -16,13 +17,6 @@ function limited(ip: string) {
   recent.push(now);
   hits.set(ip, recent);
   return recent.length > 12;
-}
-
-/** The buyer's state and country from a checkout request, for the seller's
- *  own delivery fees (product-delivery.ts). */
-function shipToPlace(body: Record<string, unknown> | null): { state: string; country: string } {
-  const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
-  return { state: text(body?.state), country: text(body?.country) };
 }
 
 function json(body: unknown, status = 200) {
@@ -48,7 +42,9 @@ export const Route = createFileRoute("/api/shipping/rates")({
               lines: parsed.lines,
               legacy: parsed.legacy,
               addressCode,
-              shipTo: shipToPlace(body),
+              // Where the validated address is, as signed by
+              // /api/shipping/address -- never the request's say-so.
+              shipTo: (await verifyAddressPlace(body?.placeToken, addressCode)) ?? undefined,
             });
           // The items figure the order will be charged, so the checkout page
           // can show the server's number rather than its own sum.

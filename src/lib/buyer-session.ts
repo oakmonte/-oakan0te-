@@ -251,7 +251,11 @@ type PendingOAuth = {
 
 async function anonTokenNow(client: SupabaseClient): Promise<string | null> {
   const { data } = await client.auth.getSession();
-  return data.session?.user.is_anonymous ? data.session.access_token : null;
+  if (!data.session?.user.is_anonymous) return null;
+  // Fresh, so it outlives a slow trip through Google or Apple and the claim
+  // after it can still prove who the anonymous buyer was.
+  const { data: fresh } = await client.auth.refreshSession();
+  return fresh.session?.user.is_anonymous ? fresh.session.access_token : data.session.access_token;
 }
 
 /** The page to come back to, without anything a sign-in return adds. */

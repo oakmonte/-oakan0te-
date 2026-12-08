@@ -84,12 +84,18 @@ export function feeKoboFromText(text: string): number | null {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
 }
 
+/** The most a seller can charge for delivering one order, in naira. */
+export const MAX_FEE_NAIRA = 10_000_000;
+
 /** Why the form can't be saved as it is, or null. */
 export function deliveryFormProblem(form: DeliveryForm): string | null {
   if (form.mode !== "self") return null;
   const kobo = DELIVERY_ZONES.map((z) => feeKoboFromText(form[z.key]));
   if (kobo.some((k) => Number.isNaN(k))) return "Enter each delivery fee as an amount in naira.";
   if (kobo.every((k) => k === null)) return "Set at least one delivery fee.";
+  if (kobo.some((k) => k !== null && k > MAX_FEE_NAIRA * 100)) {
+    return `A delivery fee can't be more than ₦${MAX_FEE_NAIRA.toLocaleString()}.`;
+  }
   return null;
 }
 
@@ -132,12 +138,12 @@ function stateKey(state: string | null | undefined): string {
 
 /** Which of the seller's fees a delivery from `from` to `to` falls under.
  *  An unknown state counts as another state, never as "within": the seller
- *  is never charged their cheapest fee for a trip they can't place. A
- *  missing country is taken to be the seller's own. */
+ *  is never charged their cheapest fee for a trip they can't place. Nor an
+ *  unknown country: that's priced as another country. */
 export function deliveryZone(from: Place, to: Place): DeliveryZone {
   const fromCountry = countryKey(from.country);
-  const toCountry = countryKey(to.country) || fromCountry;
-  if (fromCountry && toCountry && fromCountry !== toCountry) return "country_to_country";
+  const toCountry = countryKey(to.country);
+  if (!toCountry || (fromCountry && fromCountry !== toCountry)) return "country_to_country";
   const fromState = stateKey(from.state);
   const toState = stateKey(to.state);
   if (!fromState || !toState || fromState !== toState) return "state_to_state";

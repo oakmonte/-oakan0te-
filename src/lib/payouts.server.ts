@@ -29,11 +29,26 @@ export async function payOutOrder(orderId: string): Promise<void> {
       .eq("id", orderId)
       .maybeSingle();
     if (!order || order.status !== "delivered") return;
-    // Untyped: not in the generated types yet (product-delivery.ts).
-    const { data: sellerPart } = await untypedTable(supabaseAdmin, "orders")
-      .select("seller_delivery_kobo")
-      .eq("id", orderId)
-      .maybeSingle();
+    // The seller's own-delivery part of a mixed order (product-delivery.ts).
+    // Untyped: not in the generated types yet. The ledger row is written once,
+    // so a read that fails is retried; if it still fails, the row is held
+    // with a note for someone to settle by hand rather than paid short.
+    let sellerPart: { seller_delivery_kobo?: number } | null = null;
+    let feeUnread = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data, error } = await untypedTable(supabaseAdmin, "orders")
+        .select("seller_delivery_kobo")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (!error) {
+        sellerPart = data as { seller_delivery_kobo?: number } | null;
+        break;
+      }
+      if (attempt === 2) {
+        console.error("payout: couldn't read seller_delivery_kobo", orderId, error);
+        feeUnread = true;
+      }
+    }
 
     const { data: existing } = await supabaseAdmin
       .from("payout_ledger")
@@ -55,8 +70,7 @@ export async function payOutOrder(orderId: string): Promise<void> {
           itemsKobo: order.items_total_kobo,
           deliveryKobo: order.delivery_fee_kobo,
           deliveryMethod: order.delivery_method,
-          sellerDeliveryKobo: (sellerPart as { seller_delivery_kobo?: number } | null)
-            ?.seller_delivery_kobo,
+          sellerDeliveryKobo: sellerPart?.seller_delivery_kobo,
         }),
         status: "owed",
       })
@@ -71,6 +85,9 @@ export async function payOutOrder(orderId: string): Promise<void> {
       await supabaseAdmin.from("payout_ledger").update({ note: text }).eq("id", row.id);
     };
 
+    if (feeUnread) {
+      return await note("Couldn't read the seller's own delivery fee; check the order and settle");
+    }
     if (row.amount_kobo === 0) return await note("Nothing to pay");
     if (!paystackConfigured()) return await note("Paystack not configured");
 

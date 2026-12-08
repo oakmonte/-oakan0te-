@@ -31,8 +31,8 @@ describe("deliveryZone", () => {
       "country_to_country",
     );
   });
-  test("a missing country is the seller's own", () => {
-    expect(deliveryZone(lagos, { state: "Lagos" })).toBe("within_state");
+  test("an unknown country is priced as another country", () => {
+    expect(deliveryZone(lagos, { state: "Lagos" })).toBe("country_to_country");
   });
 });
 

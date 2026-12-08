@@ -4,6 +4,7 @@ import { agreedPriceFor, offersTable } from "@/lib/offers.server";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { getRequestUser } from "@/lib/server-auth";
 import { fetchRates, ShippingError } from "@/lib/shipping.server";
+import { verifyAddressPlace } from "@/lib/address-place.server";
 import { initializeTransaction, paystackConfigured } from "@/lib/paystack.server";
 import { itemsTotalKobo, parseOrderLines, stockProblem, unitKobo } from "@/lib/order-lines";
 import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
@@ -25,13 +26,6 @@ function limited(key: string) {
   recent.push(now);
   hits.set(key, recent);
   return recent.length > 6;
-}
-
-/** The buyer's state and country from a checkout request, for the seller's
- *  own delivery fees (product-delivery.ts). */
-function shipToPlace(body: Record<string, unknown> | null): { state: string; country: string } {
-  const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
-  return { state: text(body?.state), country: text(body?.country) };
 }
 
 function json(body: unknown, status = 200) {
@@ -84,7 +78,8 @@ export const Route = createFileRoute("/api/orders")({
         }
 
         try {
-          const place = shipToPlace(body);
+          // Signed by /api/shipping/address (address-place.server.ts).
+          const place = await verifyAddressPlace(body.placeToken, addressCode);
           const {
             items,
             storeId,
@@ -97,7 +92,7 @@ export const Route = createFileRoute("/api/orders")({
             lines: parsed.lines,
             legacy: parsed.legacy,
             addressCode,
-            shipTo: place,
+            shipTo: place ?? undefined,
           });
           const courier = couriers.find((c) => c.serviceCode === serviceCode);
           if (!courier) return json({ error: "That delivery option is no longer available." }, 409);
@@ -153,8 +148,8 @@ export const Route = createFileRoute("/api/orders")({
                 name,
                 phone,
                 address,
-                state: place.state || null,
-                country: place.country || null,
+                state: place?.state || null,
+                country: place?.country || null,
                 addressCode,
                 lat: typeof body.lat === "number" ? body.lat : null,
                 lng: typeof body.lng === "number" ? body.lng : null,
