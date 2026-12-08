@@ -473,7 +473,9 @@ function OrderPage() {
 
 function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="rounded-[20px] bg-chat-surface p-4">
+    // Outlined and a step lighter than the page, so each box reads as one
+    // on a black phone screen (bg-chat-surface alone all but vanished).
+    <section className="rounded-[20px] border border-chat-border bg-chat-elevated p-4">
       {title && <h2 className="mb-3 text-[13px] font-semibold text-chat-muted">{title}</h2>}
       {children}
     </section>
@@ -486,7 +488,7 @@ function PageSkeleton() {
       {[132, 176, 150].map((h, i) => (
         <div
           key={i}
-          className="animate-pulse rounded-[20px] bg-chat-surface"
+          className="animate-pulse rounded-[20px] border border-chat-border bg-chat-elevated"
           style={{ height: h }}
         />
       ))}
