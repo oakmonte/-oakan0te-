@@ -144,7 +144,12 @@ export const Route = createFileRoute("/api/orders/$orderId")({
           storeName: store?.brand_name ?? null,
           // The store's website, where a shopper's Messages (and orders) live.
           storeUsername: store?.store_username ?? null,
-          sellerUsername: owner?.personal_username ?? null,
+          // Not on the seller's own test order: it would open a chat with
+          // themselves.
+          sellerUsername:
+            order.buyer_id && order.buyer_id === store?.owner_id
+              ? null
+              : (owner?.personal_username ?? null),
           shipTo: { name: shipTo.name ?? "", address: shipTo.address ?? "" },
           items: items ?? [],
           createdAt: order.created_at,

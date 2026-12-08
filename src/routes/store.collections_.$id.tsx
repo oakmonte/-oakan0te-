@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ListSkeleton } from "@/components/store/ListSkeleton";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ImageIcon, MoreHorizontal, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ImageIcon, MoreHorizontal, Plus } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useActiveStoreId } from "@/hooks/use-own-store";
@@ -17,6 +17,7 @@ import { ProductsSheet } from "@/components/product-form/ProductsSheet";
 import { CollectionActionsSheet } from "@/components/product-form/CollectionActionsSheet";
 import { StatusPicker } from "@/components/product-form/StatusPicker";
 import { MediaSection } from "@/components/product-form/MediaSection";
+import { DiscardChangesDialog } from "@/components/product-form/DiscardChangesDialog";
 import { DesktopPanel } from "@/components/store/DesktopPanel";
 
 export const Route = createFileRoute("/store/collections_/$id")({
@@ -37,13 +38,57 @@ type ProductRow = {
   main_image_url: string | null;
 };
 
+/** What the seller is changing. Nothing reaches the database until Save:
+ *  Back with changes asks before dropping them (the same as the product form),
+ *  and Save writes the lot, then goes back. */
+type Draft = {
+  title: string;
+  image_url: string | null;
+  additional_image_urls: string[];
+  status: "draft" | "active";
+};
+
+const statusOf = (c: { status: string }): "draft" | "active" =>
+  c.status === "draft" ? "draft" : "active";
+
+/** The cover first, then the storefront tile's slideshow. */
+const photosOf = (c: { image_url: string | null; additional_image_urls: string[] | null }) =>
+  [c.image_url, ...(c.additional_image_urls ?? [])].filter((u): u is string => !!u);
+
+const sameSet = (a: string[], b: string[]) => {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((x) => set.has(x));
+};
+
+async function loadProductRows(ids: string[]): Promise<ProductRow[]> {
+  if (ids.length === 0) return [];
+  const { data } = await supabase
+    .from("products")
+    .select("id, title, product_variants(main_image_url)")
+    .in("id", ids);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    main_image_url: r.product_variants?.[0]?.main_image_url ?? null,
+  }));
+}
+
 function CollectionDetail() {
   const navigate = useNavigate();
   const { id } = Route.useParams();
   const { storeId } = useActiveStoreId();
   const { setRightAction } = useStoreHeader();
 
-  const [collection, setCollection] = useState<CollectionInfo | null | undefined>(undefined); // undefined = loading, null = not found
+  // What's saved: undefined = loading, null = not found.
+  const [collection, setCollection] = useState<CollectionInfo | null | undefined>(undefined);
+  const [savedIds, setSavedIds] = useState<string[] | null>(null);
+  // What's on screen.
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [productIds, setProductIds] = useState<string[] | null>(null);
+  // Every product row seen so far, to show the draft's list.
+  const [rows, setRows] = useState<Record<string, ProductRow>>({});
+
   // Opened from a product form's Collections sheet (a stashed draft is
   // waiting): back returns there with the draft intact, not to the list.
   const editingProductId = peekPendingProductDraftId();
@@ -52,142 +97,53 @@ function CollectionDetail() {
       ? `/store/products/${editingProductId}`
       : "/store/products/new"
     : "/store/collections";
-  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleError, setTitleError] = useState("");
-  const [products, setProducts] = useState<ProductRow[] | null>(null);
+  const [photosError, setPhotosError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [productsSheetOpen, setProductsSheetOpen] = useState(false);
   // Deleting a collection is destructive (and can also delete its products) —
   // same "..." -> actions sheet -> explicit confirm pattern as the product
   // edit page, rather than a bare trash icon in this page's own header.
   const [actionsSheetOpen, setActionsSheetOpen] = useState(false);
-  const [statusError, setStatusError] = useState("");
-  const [photosError, setPhotosError] = useState("");
-
-  // Photos are edited right here, saved as they change -- this page has no
-  // Save button. The first is the cover; the rest are the storefront tile's
-  // slideshow. Collections used to get their photos only at creation, so an
-  // existing one could never gain a second image.
-  const photos = collection
-    ? [collection.image_url, ...(collection.additional_image_urls ?? [])].filter(
-        (u): u is string => !!u,
-      )
-    : [];
-  const photosKey = photos.join("|");
-  const savedPhotosKey = useRef<string | null>(null);
-  useEffect(() => {
-    if (!collection || !storeId) return;
-    // The first load is what's saved already.
-    if (savedPhotosKey.current === null) {
-      savedPhotosKey.current = photosKey;
-      return;
-    }
-    if (photosKey === savedPhotosKey.current) return;
-    // A photo still uploading is a blob: preview; wait for its real URL
-    // (MediaSection swaps it in), never save the preview.
-    if (photos.some((u) => u.startsWith("blob:"))) return;
-    const t = setTimeout(async () => {
-      const [cover, ...rest] = photos;
-      const { error } = await supabase
-        .from("collections")
-        .update({ image_url: cover ?? null, additional_image_urls: rest.length > 0 ? rest : null })
-        .eq("id", id)
-        .eq("store_id", storeId);
-      if (error) {
-        setPhotosError("Couldn't save the photos — try again.");
-        return;
-      }
-      savedPhotosKey.current = photosKey;
-      setPhotosError("");
-    }, 400);
-    return () => clearTimeout(t);
-    // photos is derived from photosKey; the key is the real dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photosKey, collection?.id, storeId, id]);
-
-  // Save: everything here already saves as it changes, but a page without a
-  // Save button left sellers unsure anything had stuck. This stores what's
-  // still pending (a name being typed, photos inside their 400ms wait) and
-  // goes back.
-  const [saving, setSaving] = useState(false);
-  async function handleSave() {
-    if (!collection || !storeId || saving) return;
-    if (photos.some((u) => u.startsWith("blob:"))) {
-      setPhotosError("A photo is still uploading — give it a moment, then save.");
-      return;
-    }
-    setSaving(true);
-    await saveTitle();
-    if (photosKey !== savedPhotosKey.current) {
-      const [cover, ...rest] = photos;
-      const { error } = await supabase
-        .from("collections")
-        .update({ image_url: cover ?? null, additional_image_urls: rest.length > 0 ? rest : null })
-        .eq("id", id)
-        .eq("store_id", storeId);
-      if (error) {
-        setSaving(false);
-        setPhotosError("Couldn't save the photos — try again.");
-        return;
-      }
-      savedPhotosKey.current = photosKey;
-    }
-    navigate({ to: returnTo });
-  }
-
-  // Saved on tap, like Add products below.
-  // Optimistic, rolled back if the write fails.
-  async function handleStatusChange(next: "draft" | "active") {
-    if (!collection || !storeId || collection.status === next) return;
-    const prev = collection.status;
-    setCollection({ ...collection, status: next });
-    setStatusError("");
-    const { error } = await supabase
-      .from("collections")
-      .update({ status: next })
-      .eq("id", id)
-      .eq("store_id", storeId);
-    if (error) {
-      setCollection((c) => (c ? { ...c, status: prev } : c));
-      setStatusError("Couldn't change the status — try again.");
-    }
-  }
-
-  const fetchCollection = useCallback(async () => {
-    const { data } = await supabase
-      .from("collections")
-      .select("id, title, image_url, additional_image_urls, status")
-      .eq("id", id)
-      .maybeSingle();
-    setCollection(data ?? null);
-  }, [id]);
-
-  const fetchProducts = useCallback(async () => {
-    const { data: links } = await supabase
-      .from("product_collections")
-      .select("product_id")
-      .eq("collection_id", id);
-    const productIds = (links ?? []).map((l) => l.product_id);
-    if (productIds.length === 0) {
-      setProducts([]);
-      return;
-    }
-    const { data: rows } = await supabase
-      .from("products")
-      .select("id, title, product_variants(main_image_url)")
-      .in("id", productIds);
-    setProducts(
-      (rows ?? []).map((r) => ({
-        id: r.id,
-        title: r.title,
-        main_image_url: r.product_variants?.[0]?.main_image_url ?? null,
-      })),
-    );
-  }, [id]);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const pendingBack = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    fetchCollection();
-    fetchProducts();
-  }, [fetchCollection, fetchProducts]);
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from("collections")
+        .select("id, title, image_url, additional_image_urls, status")
+        .eq("id", id)
+        .maybeSingle();
+      if (cancelled) return;
+      setCollection(data ?? null);
+      if (data) {
+        setDraft({
+          title: data.title,
+          image_url: data.image_url,
+          additional_image_urls: data.additional_image_urls ?? [],
+          status: statusOf(data),
+        });
+      }
+    })();
+    void (async () => {
+      const { data: links } = await supabase
+        .from("product_collections")
+        .select("product_id")
+        .eq("collection_id", id);
+      const ids = (links ?? []).map((l) => l.product_id);
+      const found = await loadProductRows(ids);
+      if (cancelled) return;
+      setRows(Object.fromEntries(found.map((r) => [r.id, r])));
+      setSavedIds(ids);
+      setProductIds(ids);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   useEffect(() => {
     setRightAction(
@@ -203,28 +159,128 @@ function CollectionDetail() {
     return () => setRightAction(null);
   }, [setRightAction]);
 
+  const photos = draft ? photosOf(draft) : [];
+  const dirty =
+    !!collection &&
+    !!draft &&
+    (draft.title.trim() !== collection.title ||
+      photos.join("|") !== photosOf(collection).join("|") ||
+      draft.status !== statusOf(collection) ||
+      (productIds !== null && savedIds !== null && !sameSet(productIds, savedIds)));
+
+  /** Writes what changed. False, with the reason on screen, if it couldn't. */
+  async function persist(): Promise<boolean> {
+    if (!collection || !draft || !storeId) return false;
+    const title = draft.title.trim();
+    if (!title) {
+      setTitleError("Give the collection a name.");
+      return false;
+    }
+    // A photo still uploading is a blob: preview; MediaSection swaps in the
+    // real URL when it lands. Never save the preview.
+    if (photos.some((u) => u.startsWith("blob:"))) {
+      setPhotosError("A photo is still uploading. Give it a moment, then save.");
+      return false;
+    }
+    setTitleError("");
+    setPhotosError("");
+    setSaveError("");
+
+    const [cover, ...rest] = photos;
+    const next = {
+      title,
+      image_url: cover ?? null,
+      additional_image_urls: rest.length > 0 ? rest : null,
+      status: draft.status,
+    };
+    const fieldsChanged =
+      next.title !== collection.title ||
+      photos.join("|") !== photosOf(collection).join("|") ||
+      next.status !== statusOf(collection);
+    if (fieldsChanged) {
+      const { error } = await supabase
+        .from("collections")
+        .update(next)
+        .eq("id", id)
+        .eq("store_id", storeId);
+      if (error) {
+        setSaveError("Couldn't save your changes. Check your connection and try again.");
+        return false;
+      }
+      setCollection({ ...collection, ...next });
+    }
+
+    if (productIds && savedIds) {
+      const saved = new Set(savedIds);
+      const wanted = new Set(productIds);
+      const toAdd = productIds.filter((pid) => !saved.has(pid));
+      const toRemove = savedIds.filter((pid) => !wanted.has(pid));
+      if (toAdd.length > 0) {
+        const { error } = await supabase
+          .from("product_collections")
+          .insert(toAdd.map((product_id) => ({ product_id, collection_id: id })));
+        if (error) {
+          setSaveError("Couldn't add the products. Check your connection and try again.");
+          return false;
+        }
+        setSavedIds((ids) => [...(ids ?? []), ...toAdd]);
+      }
+      if (toRemove.length > 0) {
+        const { error } = await supabase
+          .from("product_collections")
+          .delete()
+          .eq("collection_id", id)
+          .in("product_id", toRemove);
+        if (error) {
+          setSaveError("Couldn't remove the products. Check your connection and try again.");
+          return false;
+        }
+      }
+      setSavedIds(productIds);
+    }
+    return true;
+  }
+
+  async function handleSave() {
+    if (saving) return;
+    setSaving(true);
+    const ok = await persist();
+    if (!ok) {
+      setSaving(false);
+      return;
+    }
+    navigate({ to: returnTo });
+  }
+
+  // Back (button or edge swipe) with changes asks first.
+  function leave(back: () => void) {
+    if (!dirty) {
+      back();
+      return;
+    }
+    pendingBack.current = back;
+    setDiscardOpen(true);
+  }
+
   async function handleApplyProducts(nextIds: string[]) {
-    const currentIds = new Set((products ?? []).map((p) => p.id));
-    const nextSet = new Set(nextIds);
-
-    const toAdd = nextIds.filter((pid) => !currentIds.has(pid));
-    const toRemove = [...currentIds].filter((pid) => !nextSet.has(pid));
-
-    if (toAdd.length > 0) {
-      await supabase
-        .from("product_collections")
-        .insert(toAdd.map((product_id) => ({ product_id, collection_id: id })));
-    }
-    if (toRemove.length > 0) {
-      await supabase
-        .from("product_collections")
-        .delete()
-        .eq("collection_id", id)
-        .in("product_id", toRemove);
-    }
-
     setProductsSheetOpen(false);
-    fetchProducts();
+    setProductIds(nextIds);
+    const unknown = nextIds.filter((pid) => !rows[pid]);
+    if (unknown.length === 0) return;
+    const found = await loadProductRows(unknown);
+    setRows((r) => ({ ...r, ...Object.fromEntries(found.map((p) => [p.id, p])) }));
+  }
+
+  // Making a new product for this collection leaves the page, and the new
+  // product joins the collection when it's saved. What was changed here is
+  // kept as Save would keep it, rather than lost on the way.
+  async function handleCreateProduct() {
+    if (dirty && !(await persist())) {
+      setProductsSheetOpen(false);
+      return;
+    }
+    setPendingNewCollectionId(id);
+    navigate({ to: "/store/products/new" });
   }
 
   async function handleDelete(withProducts: boolean) {
@@ -233,29 +289,11 @@ function CollectionDetail() {
     navigate({ to: returnTo });
   }
 
-  // Saved when the field loses focus, like the rest of this page.
-  async function saveTitle() {
-    if (titleDraft === null || !collection || !storeId) return;
-    const next = titleDraft.trim();
-    setTitleDraft(null);
-    if (!next || next === collection.title) return;
-    const prev = collection.title;
-    setCollection({ ...collection, title: next });
-    setTitleError("");
-    const { error } = await supabase
-      .from("collections")
-      .update({ title: next })
-      .eq("id", id)
-      .eq("store_id", storeId);
-    if (error) {
-      setCollection((c) => (c ? { ...c, title: prev } : c));
-      setTitleError("Couldn't rename it, try again.");
-    }
-  }
-
   if (collection === undefined) return <ListSkeleton />;
-  if (collection === null)
+  if (collection === null || !draft)
     return <div className="px-4 py-8 text-sm text-sd-ink-faint">Collection not found.</div>;
+
+  const shown = productIds?.map((pid) => rows[pid]).filter((r): r is ProductRow => !!r) ?? null;
 
   return (
     <div className="min-h-dvh bg-sd-surface pb-10">
@@ -266,8 +304,21 @@ function CollectionDetail() {
           label={returnTo === "/store/collections" ? "Collections" : "Back"}
           to={pathTarget(returnTo)}
           className="text-sm text-sd-ink-muted flex items-center gap-0.5 -ml-1"
+          onIntercept={leave}
         />
-        <span className="font-semibold text-[15px] truncate max-w-[45%]">{collection.title}</span>
+        <DiscardChangesDialog
+          open={discardOpen}
+          description="Your changes to this collection won't be saved."
+          onKeepEditing={() => setDiscardOpen(false)}
+          onDiscard={() => {
+            setDiscardOpen(false);
+            pendingBack.current?.();
+            pendingBack.current = null;
+          }}
+        />
+        <span className="font-semibold text-[15px] truncate max-w-[45%]">
+          {draft.title.trim() || collection.title}
+        </span>
         <span className="w-6" />
       </div>
       {/* Desktop: the form in the outlined panel, under the sticky bar. */}
@@ -276,32 +327,34 @@ function CollectionDetail() {
           full-width strip, the same as the product form. */}
         <div
           className={`mx-4 mt-4 overflow-hidden rounded-2xl border border-sd-ink/25 bg-sd-surface ${
-            collection.image_url ? "" : "md:h-[260px] md:flex md:flex-col md:justify-center"
+            draft.image_url ? "" : "md:h-[260px] md:flex md:flex-col md:justify-center"
           }`}
         >
           <MediaSection
-            mainImageUrl={collection.image_url ?? ""}
-            onChange={(url) => setCollection((c) => (c ? { ...c, image_url: url || null } : c))}
-            additionalImageUrls={collection.additional_image_urls ?? []}
+            mainImageUrl={draft.image_url ?? ""}
+            onChange={(url) => setDraft((d) => (d ? { ...d, image_url: url || null } : d))}
+            additionalImageUrls={draft.additional_image_urls}
             onAdditionalChange={(urls) =>
-              setCollection((c) => (c ? { ...c, additional_image_urls: urls } : c))
+              setDraft((d) => (d ? { ...d, additional_image_urls: urls } : d))
             }
             noDivider
           />
         </div>
         {photosError && <p className="mx-4 mt-2 text-sm text-sd-danger-ink">{photosError}</p>}
 
-        {/* The name, in its own card like the new-collection form. Saved when
-          the field loses focus (and by Save below). */}
+        {/* The name, in its own card like the new-collection form. */}
         <div className="mx-4 mt-4 rounded-2xl border border-sd-ink/25 bg-sd-surface px-4 py-4">
           <label htmlFor="collection-name" className="text-xs font-medium text-sd-ink-muted">
             Collection name
           </label>
           <input
             id="collection-name"
-            value={titleDraft ?? collection.title}
-            onChange={(e) => setTitleDraft(e.target.value)}
-            onBlur={() => void saveTitle()}
+            value={draft.title}
+            onChange={(e) => {
+              const title = e.target.value;
+              setDraft((d) => (d ? { ...d, title } : d));
+              if (titleError && title.trim()) setTitleError("");
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
             }}
@@ -314,11 +367,10 @@ function CollectionDetail() {
         <div className="px-4 pt-4">
           <StatusPicker
             label="Collection Status"
-            value={collection.status === "draft" ? "draft" : "active"}
-            onChange={handleStatusChange}
+            value={draft.status}
+            onChange={(status) => setDraft((d) => (d ? { ...d, status } : d))}
           />
-          {statusError && <p className="mt-2 text-sm text-sd-danger-ink">{statusError}</p>}
-          {collection.status === "draft" && (
+          {draft.status === "draft" && (
             <p className="mt-2 text-[13px] text-sd-ink-faint">
               Inactive collections don't show on your storefront.
             </p>
@@ -331,28 +383,31 @@ function CollectionDetail() {
           <div className="flex items-center justify-between px-4 py-3.5">
             <p className="text-[15px] font-semibold text-sd-ink">
               Products
-              {products && products.length > 0 && (
-                <span className="ml-1.5 font-normal text-sd-ink-muted">{products.length}</span>
+              {shown && shown.length > 0 && (
+                <span className="ml-1.5 font-normal text-sd-ink-muted">{shown.length}</span>
               )}
             </p>
+            {/* Not until the saved list is in: a picker opened on an empty
+              list would drop every product already in the collection. */}
             <button
               type="button"
               onClick={() => setProductsSheetOpen(true)}
-              className="flex items-center gap-1.5 rounded-full border border-sd-ink/25 px-3.5 py-2 text-[13px] font-medium text-sd-ink oak-motion-control active:scale-[0.97]"
+              disabled={productIds === null}
+              className="flex items-center gap-1.5 rounded-full border border-sd-ink/25 px-3.5 py-2 text-[13px] font-medium text-sd-ink oak-motion-control active:scale-[0.97] disabled:opacity-40"
             >
               <Plus size={15} />
               Add products
             </button>
           </div>
-          {products === null ? (
+          {shown === null ? (
             <ListSkeleton rows={3} />
-          ) : products.length === 0 ? (
+          ) : shown.length === 0 ? (
             <div className="border-t border-sd-line py-10 text-center text-sm text-sd-ink-faint animate-in fade-in duration-300">
               No products in this collection yet.
             </div>
           ) : (
             <div className="divide-y divide-sd-line border-t border-sd-line animate-in fade-in duration-300">
-              {products.map((p) => (
+              {shown.map((p) => (
                 <button
                   key={p.id}
                   type="button"
@@ -374,6 +429,16 @@ function CollectionDetail() {
         </div>
 
         <div className="px-4 pt-6">
+          {saveError && (
+            <p role="alert" className="mb-3 text-center text-sm text-sd-danger-ink">
+              {saveError}
+            </p>
+          )}
+          {dirty && !saveError && (
+            <p className="mb-3 text-center text-[13px] text-sd-ink-muted">
+              Changes are saved when you tap Save.
+            </p>
+          )}
           <button
             type="button"
             onClick={() => void handleSave()}
@@ -387,19 +452,16 @@ function CollectionDetail() {
         {productsSheetOpen && storeId && (
           <ProductsSheet
             storeId={storeId}
-            selectedIds={(products ?? []).map((p) => p.id)}
-            onDone={handleApplyProducts}
+            selectedIds={productIds ?? []}
+            onDone={(ids) => void handleApplyProducts(ids)}
             onClose={() => setProductsSheetOpen(false)}
-            onCreateNew={() => {
-              setPendingNewCollectionId(id);
-              navigate({ to: "/store/products/new" });
-            }}
+            onCreateNew={() => void handleCreateProduct()}
           />
         )}
 
         {actionsSheetOpen && (
           <CollectionActionsSheet
-            productCount={products?.length ?? 0}
+            productCount={savedIds?.length ?? 0}
             onClose={() => setActionsSheetOpen(false)}
             onDeleteOnly={() => handleDelete(false)}
             onDeleteWithProducts={() => handleDelete(true)}
