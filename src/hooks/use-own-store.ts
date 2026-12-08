@@ -7,6 +7,14 @@ export type OwnedStoreSummary = { id: string; brand_name: string; store_username
 
 const ACTIVE_STORE_KEY = "oak_active_store_id";
 
+/** Fired after a store's own details change (EditIdentitySheet renames it),
+ *  so every screen holding the stores list reads it again. */
+const STORES_CHANGED = "oak:stores-changed";
+
+export function announceStoresChanged() {
+  window.dispatchEvent(new Event(STORES_CHANGED));
+}
+
 function readStoredActiveId(): string | null {
   try {
     return sessionStorage.getItem(ACTIVE_STORE_KEY);
@@ -30,6 +38,13 @@ export function useOwnStores(enabled = true) {
   const { user, loading: sessionLoading } = useSession();
   const [stores, setStores] = useState<OwnedStoreSummary[]>([]);
   const [loading, setLoading] = useState(enabled);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const reread = () => setVersion((v) => v + 1);
+    window.addEventListener(STORES_CHANGED, reread);
+    return () => window.removeEventListener(STORES_CHANGED, reread);
+  }, []);
 
   useEffect(() => {
     if (sessionLoading) return;
@@ -74,7 +89,7 @@ export function useOwnStores(enabled = true) {
     return () => {
       cancelled = true;
     };
-  }, [user, sessionLoading, enabled]);
+  }, [user, sessionLoading, enabled, version]);
 
   return { stores, loading };
 }

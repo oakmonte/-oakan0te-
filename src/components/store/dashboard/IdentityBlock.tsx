@@ -1,11 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Camera, ChevronDown, Plus, Store as StoreIcon } from "lucide-react";
+import { ChevronDown, Pencil, Store as StoreIcon } from "lucide-react";
 import { useActiveStore, type OwnedStoreSummary } from "@/hooks/use-own-store";
-import { useFilePicker } from "@/hooks/use-file-picker";
 import { startBackgroundUpload, onBackgroundUploadDone } from "@/lib/background-upload";
 import { saveStoreLogoUrl, type StoreLogo } from "@/lib/store-logo";
-import { LogoEditor } from "@/components/store/LogoEditor";
+import { EditIdentitySheet } from "./EditIdentitySheet";
 
 /** The top of the dashboard: who this store is, and the three things a seller
  *  most often wants to do with it.
@@ -32,9 +31,8 @@ export function IdentityBlock({
   const { stores, setActiveId } = useActiveStore();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [logoNote, setLogoNote] = useState<string | null>(null);
-  // Picked, waiting in LogoEditor (crop + frame) before upload.
-  const [editFile, setEditFile] = useState<File | null>(null);
-  const { node: fileInput, pick } = useFilePicker("image/*");
+  // The pencil on the picture: edit the picture and the name together.
+  const [editing, setEditing] = useState(false);
   const switcherRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
@@ -62,18 +60,6 @@ export function IdentityBlock({
       document.removeEventListener("keydown", onKey);
     };
   }, [switcherOpen]);
-
-  async function handlePickLogo() {
-    // Until the stores.logo_url migration is applied there is nowhere to keep a
-    // store's own picture. Say so up front rather than uploading a file that
-    // would show for this session and be gone on the next visit.
-    if (logo && !logo.canSaveOwnLogo) {
-      setLogoNote("Store pictures aren’t switched on yet.");
-      return;
-    }
-    const file = await pick();
-    if (file) setEditFile(file);
-  }
 
   function uploadLogo(file: File) {
     setLogoNote(null);
@@ -107,26 +93,28 @@ export function IdentityBlock({
 
   return (
     <header className="flex flex-col gap-4">
-      {fileInput}
-      {editFile && (
-        <LogoEditor
-          file={editFile}
-          onCancel={() => setEditFile(null)}
-          onDone={(framed) => {
-            setEditFile(null);
-            uploadLogo(framed);
-          }}
+      {editing && (
+        <EditIdentitySheet
+          store={store}
+          logoUrl={logoUrl}
+          // Until the stores.logo_url migration is applied there is nowhere to
+          // keep a store's own picture; the sheet says so instead of uploading
+          // a file that would be gone on the next visit.
+          canSaveLogo={!logo || logo.canSaveOwnLogo}
+          onLogoFramed={uploadLogo}
+          onClose={() => setEditing(false)}
         />
       )}
 
       <div className="flex items-center gap-3.5">
         {/* The whole 72px avatar is the button. The badge is decoration: a 28px
             target on the edge of a 72px circle was the smallest control on the
-            screen for one of its most personal actions. */}
+            screen for one of its most personal actions. It opens the edit
+            sheet: the store's picture and its name, together. */}
         <button
           type="button"
-          onClick={handlePickLogo}
-          aria-label={logoUrl ? "Change your store picture" : "Add a store picture"}
+          onClick={() => setEditing(true)}
+          aria-label="Edit your store’s picture and name"
           className="relative shrink-0 rounded-full oak-motion-control active:scale-[0.96]"
         >
           {logoUrl ? (
@@ -145,12 +133,7 @@ export function IdentityBlock({
               aria-hidden
               className="pointer-events-none absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full bg-sd-accent text-sd-on-accent ring-[3px] ring-sd-bg"
             >
-              {/* The glyph matches the action: + to add, a camera to change. */}
-              {logoUrl ? (
-                <Camera size={13} strokeWidth={2.25} />
-              ) : (
-                <Plus size={14} strokeWidth={2.5} />
-              )}
+              <Pencil size={13} strokeWidth={2.25} />
             </span>
           )}
         </button>
