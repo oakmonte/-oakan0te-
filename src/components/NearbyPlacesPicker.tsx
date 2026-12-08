@@ -75,7 +75,7 @@ export function NearbyPlacesPicker({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`w-full flex items-center gap-3 px-3.5 py-3 text-left ${row}`}
+        className={`w-full min-h-[58px] flex items-center gap-3 px-4 py-4 text-left ${row}`}
       >
         <MapPin size={16} className={`shrink-0 ${muted}`} />
         <span className="flex-1 min-w-0 text-sm">Not quite right? Pick where you are</span>

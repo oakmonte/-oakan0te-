@@ -553,16 +553,21 @@ export function DeliveryCheckout({
             </span>
             <div className="h-px flex-1 bg-white/30" />
           </div>
-          <button
-            type="button"
-            onClick={() => void locateMe()}
-            disabled={locating}
-            className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/40 text-[15px] disabled:opacity-60 active:scale-[0.98]"
-          >
-            <LocateFixed size={18} className="text-[#8ea6ff]" />
-            {locating ? "Finding you…" : "Use my current location"}
-          </button>
-          {nearby.length > 0 && <NearbyPlacesPicker places={nearby} onPick={pickNearby} />}
+          {/* Diadem, 2026-12-08: these two are taller than the fields (the
+              location button narrower and tallest), and set apart from the
+              address fields below, so they read as shortcuts, not as fields. */}
+          <div className="mb-5 flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => void locateMe()}
+              disabled={locating}
+              className="flex h-16 items-center justify-center gap-2 self-center rounded-2xl border border-white/40 px-8 text-[15px] disabled:opacity-60 active:scale-[0.98]"
+            >
+              <LocateFixed size={18} className="text-[#8ea6ff]" />
+              {locating ? "Finding you…" : "Use my current location"}
+            </button>
+            {nearby.length > 0 && <NearbyPlacesPicker places={nearby} onPick={pickNearby} />}
+          </div>
           <AddressAutocomplete
             className={`${field} w-full ${bad(!addressLineOk(addressLine))}`}
             placeholder="Address line 1"
