@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { requireOwnStore, requireStoreOwner } from "@/lib/server-auth";
 import { SALE_STATUSES } from "@/lib/sales-summary";
 import { sellerDeliveryByOrder } from "@/lib/seller-delivery.server";
-import { storefrontVisitors } from "@/lib/posthog-query.server";
+import { checkoutCounts, storefrontVisitors } from "@/lib/posthog-query.server";
 import { phoneE164 } from "@/lib/phone";
 import {
   buildGrowth,
@@ -70,6 +70,7 @@ export const Route = createFileRoute("/api/store/growth")({
         try {
           // Runs alongside the database reads; it never fails the page.
           const visitors = storefrontVisitors(store, now);
+          const checkout = checkoutCounts(store, ownerId, now);
           const [orders, history, products, posts, offers, sellerDelivery, unpaid] =
             await Promise.all([
               pageAll(
@@ -201,6 +202,7 @@ export const Route = createFileRoute("/api/store/growth")({
               now,
             }),
             visitors: await visitors,
+            checkout: await checkout,
           } satisfies GrowthResponse);
         } catch (err) {
           console.error("store growth failed", err);

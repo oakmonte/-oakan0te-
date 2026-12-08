@@ -159,7 +159,11 @@ function GrowthBody({
         </section>
       )}
 
-      <LeftAtCheckoutSection left={period.leftAtCheckout} days={days} />
+      <LeftAtCheckoutSection
+        left={period.leftAtCheckout}
+        counts={data.checkout?.[days] ?? null}
+        days={days}
+      />
 
       {data.pendingOffers > 0 && (
         <Link
@@ -435,17 +439,44 @@ function NotInVideoList({ list, bare = false }: { list: List<ProductRef>; bare?:
 
 // --- Left at checkout -----------------------------------------------------------------------
 
-function LeftAtCheckoutSection({ left, days }: { left: LeftAtCheckout; days: PeriodDays }) {
-  if (left.people === 0 && left.cameBack === 0) return null;
+function LeftAtCheckoutSection({
+  left,
+  counts,
+  days,
+}: {
+  left: LeftAtCheckout;
+  /** Opened checkout / left before Pay (PostHog); null when not set up. */
+  counts: { opened: number; leftBeforePay: number } | null;
+  days: PeriodDays;
+}) {
+  const before = counts && counts.opened > 0 ? counts : null;
+  if (left.people === 0 && left.cameBack === 0 && !before) return null;
   return (
     <section aria-labelledby="g-left">
       <SectionTitle id="g-left">Left at checkout</SectionTitle>
       <p className="mt-1 text-[13px] text-sd-ink-muted">
-        Filled in their details and tapped Pay, then didn&apos;t pay. Last {days} days.
+        Started buying and didn&apos;t finish. Last {days} days.
       </p>
+      {before && (
+        <div className="mt-3 rounded-2xl border border-sd-line bg-sd-elevated p-4">
+          <p className="text-[14px] font-semibold text-sd-ink">Left before Pay</p>
+          <p className="sd-editorial mt-2 text-[26px] leading-none tabular-nums text-sd-ink">
+            {before.leftBeforePay.toLocaleString()}
+            <span className="text-[17px] text-sd-ink-muted">
+              {" "}
+              of {before.opened.toLocaleString()}
+            </span>
+          </p>
+          <p className="mt-2 text-[14px] leading-relaxed text-sd-ink-muted">
+            {before.opened === 1 ? "person who opened" : "people who opened"} checkout left before
+            tapping Pay. They didn&apos;t leave a name or number, so only the count shows.
+          </p>
+        </div>
+      )}
       {left.people > 0 && (
         <div className="mt-3 rounded-2xl border border-sd-line bg-sd-elevated p-4">
-          <p className="sd-editorial text-[26px] leading-none tabular-nums text-sd-ink">
+          <p className="text-[14px] font-semibold text-sd-ink">Tapped Pay, didn&apos;t pay</p>
+          <p className="sd-editorial mt-2 text-[26px] leading-none tabular-nums text-sd-ink">
             {naira(left.kobo)}
           </p>
           <p className="mt-2 text-[14px] leading-relaxed text-sd-ink-muted">
@@ -459,10 +490,10 @@ function LeftAtCheckoutSection({ left, days }: { left: LeftAtCheckout; days: Per
           )}
         </div>
       )}
-      {left.people === 0 && (
+      {left.people === 0 && left.cameBack > 0 && (
         <QuietNote icon={ShoppingBag}>
-          {plural(left.cameBack, "person", "people")} left at checkout and came back later to pay.
-          Nobody&apos;s waiting on you.
+          {plural(left.cameBack, "person", "people")} who tapped Pay without paying came back later
+          and paid. Nobody&apos;s waiting on you.
         </QuietNote>
       )}
 

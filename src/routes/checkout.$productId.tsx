@@ -18,6 +18,7 @@ export const Route = createFileRoute("/checkout/$productId")({
 });
 
 type Summary = {
+  storeId: string;
   title: string;
   variantLabel: string | null;
   price: number | null;
@@ -27,7 +28,7 @@ type Summary = {
 async function loadSummary(productId: string, variantId?: string): Promise<Summary | null> {
   const { data } = await supabase
     .from("products")
-    .select("title, product_variants(id, price, option1_value, main_image_url)")
+    .select("store_id, title, product_variants(id, price, option1_value, main_image_url)")
     .eq("id", productId)
     .eq("status", "active")
     .maybeSingle();
@@ -35,6 +36,7 @@ async function loadSummary(productId: string, variantId?: string): Promise<Summa
   const variants = data.product_variants ?? [];
   const v = variants.find((x) => x.id === variantId) ?? variants[0];
   return {
+    storeId: data.store_id,
     title: data.title ?? "Untitled",
     variantLabel: variants.length > 1 ? (v?.option1_value ?? null) : null,
     price: v?.price ?? null,
@@ -108,6 +110,7 @@ function CheckoutPage() {
 
       <DeliveryCheckout
         lines={{ productId, variantId: variant }}
+        storeId={summary?.storeId ?? null}
         offerId={offer}
         subtotal={summary?.price ?? null}
         subtotalLabel="Item"
