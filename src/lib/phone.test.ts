@@ -8,6 +8,10 @@ test("Nigerian numbers", () => {
     "+2348031234567",
     "+234 901 234 5678",
     "07012345678",
+    // Without the 0: the +234 box is already beside the field.
+    "8169919706",
+    "816 991 9706",
+    "2348169919706",
   ]) {
     expect(isValidPhone(ok, "NG")).toBe(true);
   }
@@ -17,6 +21,8 @@ test("Nigerian numbers", () => {
     "080312345678",
     "12345678901",
     "0000000000",
+    "816991970",
+    "81699197061",
     "",
   ]) {
     expect(isValidPhone(bad, "NG")).toBe(false);
@@ -50,6 +56,9 @@ test("checkout sends the number in international form, judged by its own country
   expect(phoneE164("024 412 3456", "GH")).toBe("+233244123456");
   // Its own +code wins over the picked country.
   expect(phoneE164("+44 7911 123456", "NG")).toBe("+447911123456");
+  // With or without the 0, the same number.
+  expect(phoneE164("8169919706")).toBe("+2348169919706");
+  expect(phoneE164("08169919706")).toBe("+2348169919706");
   // A digit too many is still wrong.
   expect(phoneE164("081699197068")).toBeNull();
 });

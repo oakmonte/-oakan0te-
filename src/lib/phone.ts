@@ -13,9 +13,11 @@ export function phoneInput(raw: string): string {
 }
 
 /** A Nigerian mobile number once spaces, dashes and brackets are gone:
- *  0 + 70/80/81/90/91 + 8 digits, or the same after +234 / 234 (with or
- *  without the 0). Mobile only -- the courier calls or texts it. */
-const NG_MOBILE = /^(?:\+?234|0|\+?2340)[789][01]\d{8}$/;
+ *  70/80/81/90/91 + 8 digits, after a 0, after +234 / 234 (with or without
+ *  the 0), or bare -- the +234 box already sits beside the field, so
+ *  8169919706 means the same as 08169919706. Mobile only -- the courier
+ *  calls or texts it. */
+const NG_MOBILE = /^(?:\+?2340?|0)?[789][01]\d{8}$/;
 
 /** A real mobile number for the given country (ISO code, "NG" by default):
  *  the courier calls or texts it. Nigeria: NG_MOBILE. Every other country:
