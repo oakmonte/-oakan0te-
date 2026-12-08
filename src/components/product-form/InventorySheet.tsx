@@ -76,6 +76,7 @@ export function InventorySheet({
   storeId,
   initial,
   onSave,
+  onCancel,
   onCreateLocation,
   initialLocationsPickerOpen,
   hideIdentifiers,
@@ -84,6 +85,9 @@ export function InventorySheet({
   storeId: string;
   initial: InventoryValues;
   onSave: (values: InventoryValues) => void;
+  /** X and the back gesture: close without applying anything changed here.
+   *  Only Save applies. */
+  onCancel: () => void;
   // Side-trips to /store/locations/new -- see store.locations_.new.tsx.
   // Takes the sheet's CURRENT in-progress values (not yet committed via
   // Save) so the caller can fold them into what it stashes before
@@ -119,6 +123,9 @@ export function InventorySheet({
   const [locationsPickerOpen, setLocationsPickerOpen] = useState(
     () => !!initialLocationsPickerOpen,
   );
+  // The pick "Edit locations" opened on: its back arrow puts this back, its
+  // Save keeps the new pick.
+  const pickerSnapshot = useRef<Record<string, number>>(initial.locationQuantities);
   // Gates the actual save behind a confirm when the seller's about to save
   // something that can't actually fulfil an order yet -- null means neither
   // condition tripped, save runs immediately.
@@ -177,6 +184,16 @@ export function InventorySheet({
     setLocationQuantities((prev) => ({ ...prev, [locationId]: Math.max(0, qty) }));
   }
 
+  function openLocationsPicker() {
+    pickerSnapshot.current = locationQuantities;
+    setLocationsPickerOpen(true);
+  }
+
+  function cancelLocationsPicker() {
+    setLocationQuantities(pickerSnapshot.current);
+    setLocationsPickerOpen(false);
+  }
+
   function toggleLocation(locationId: string) {
     setLocationQuantities((prev) => {
       if (locationId in prev) {
@@ -230,19 +247,17 @@ export function InventorySheet({
 
   return (
     <PageSheet
-      onClose={handleSave}
+      onClose={onCancel}
       className="sheet-column bg-white flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
     >
       <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-400 px-4 pt-4 pb-3 flex flex-col items-center shrink-0 relative">
         <button
-          // Commits, doesn't discard: BarcodesSheet and "Edit locations" both
-          // now apply on their own X/Save (the seller sees "3 barcodes" the
-          // instant they close that sub-sheet), so this X discarding those
-          // same edits would silently undo something the seller just saw
-          // confirmed. Nothing here writes to the DB either way -- Save/X
-          // both only update this form's in-memory draft, same as every
-          // other field, so there's no cost to always committing on close.
-          onClick={handleSave}
+          // Discards (Diadem, 2026-12-08: X is not Save). Everything changed
+          // in this sheet, its Barcodes and Edit locations included, applies
+          // only on Save. Nothing here writes to the DB either way: Save only
+          // updates the form's in-memory draft, like every other field.
+          onClick={onCancel}
+          aria-label="Close without saving"
           type="button"
           className="absolute left-4 top-4 p-1.5 rounded-full bg-gray-100 transition-transform duration-150 active:scale-90"
         >
@@ -338,7 +353,7 @@ export function InventorySheet({
             <span className="text-[15px] font-semibold text-gray-900">Quantity</span>
             <button
               type="button"
-              onClick={() => setLocationsPickerOpen(true)}
+              onClick={openLocationsPicker}
               className="text-xs font-medium text-gray-700 border border-gray-400 rounded-full px-3.5 py-2 transition-transform duration-150 active:scale-95"
             >
               Edit locations
@@ -410,6 +425,7 @@ export function InventorySheet({
           selectedIds={new Set(Object.keys(locationQuantities))}
           onToggle={toggleLocation}
           onClose={() => setLocationsPickerOpen(false)}
+          onCancel={cancelLocationsPicker}
           onCreateLocation={() =>
             onCreateLocation({ continueSellingOutOfStock, locationQuantities, sku, barcodes })
           }
@@ -420,10 +436,11 @@ export function InventorySheet({
         <BarcodesSheet
           productLabel={productLabel}
           initial={barcodes}
-          onClose={(next) => {
+          onSave={(next) => {
             setBarcodes(next);
             setBarcodesSheetOpen(false);
           }}
+          onCancel={() => setBarcodesSheetOpen(false)}
         />
       )}
 
@@ -474,22 +491,27 @@ function InventoryLocationsPicker({
   selectedIds,
   onToggle,
   onClose,
+  onCancel,
   onCreateLocation,
 }: {
   locations: StoreLocationOption[];
   selectedIds: Set<string>;
   onToggle: (id: string) => void;
+  /** Save: keeps the pick. */
   onClose: () => void;
+  /** Back arrow, back gesture: puts the pick back as it was. */
+  onCancel: () => void;
   onCreateLocation: () => void;
 }) {
   return (
     <PageSheet
-      onClose={onClose}
+      onClose={onCancel}
       className="sheet-column bg-white flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
     >
       <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-400 px-4 h-14 flex items-center justify-between shrink-0">
         <button
-          onClick={onClose}
+          onClick={onCancel}
+          aria-label="Back without saving"
           className="p-1 -ml-1 transition-transform duration-150 active:scale-90"
           type="button"
         >

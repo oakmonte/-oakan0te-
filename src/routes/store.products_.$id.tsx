@@ -1315,6 +1315,7 @@ function EditProduct() {
               }
               setInventorySheetOpen(false);
             }}
+            onCancel={() => setInventorySheetOpen(false)}
           />
         )}
 

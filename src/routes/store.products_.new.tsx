@@ -741,6 +741,7 @@ function NewProduct() {
               if (values.delivery) setDelivery(values.delivery);
               setInventorySheetOpen(false);
             }}
+            onCancel={() => setInventorySheetOpen(false)}
           />
         )}
 

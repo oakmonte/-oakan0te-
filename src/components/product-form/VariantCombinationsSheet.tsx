@@ -664,6 +664,7 @@ export function VariantCombinationsSheet({
             setBulkInventory(values);
             setBulkInventoryOpen(false);
           }}
+          onCancel={() => setBulkInventoryOpen(false)}
         />
       )}
 
@@ -699,6 +700,7 @@ export function VariantCombinationsSheet({
                 });
                 setInventoryKey(null);
               }}
+              onCancel={() => setInventoryKey(null)}
             />
           );
         })()}

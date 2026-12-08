@@ -47,6 +47,17 @@ export function PricingSheet({
   appliesToAllVariants?: boolean;
 }) {
   const [breakdownOpen, setBreakdownOpen] = useState(false);
+  // The fields edit the form live, so X has to put back what was there when
+  // the sheet opened: X is not Save (Diadem, 2026-12-08).
+  const [opened] = useState(() => ({ price, compareAtPrice, costPrice, passFeesToBuyer }));
+
+  function cancel() {
+    onChangePrice(opened.price);
+    onChangeCompareAtPrice(opened.compareAtPrice);
+    onChangeCostPrice(opened.costPrice);
+    onChangePassFeesToBuyer(opened.passFeesToBuyer);
+    onClose();
+  }
 
   const numPrice = parseFloat(price);
   const numCompareAt = parseFloat(compareAtPrice);
@@ -71,11 +82,16 @@ export function PricingSheet({
 
   return (
     <PageSheet
-      onClose={onClose}
+      onClose={cancel}
       className="sheet-column bg-white flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
     >
       <div className="sticky top-0 z-20 shrink-0 bg-white/95 backdrop-blur border-b border-gray-300 px-4 h-14 flex items-center justify-between">
-        <button onClick={onClose} type="button" className="p-1 -ml-1">
+        <button
+          onClick={cancel}
+          type="button"
+          aria-label="Close without saving"
+          className="p-1 -ml-1"
+        >
           <X size={20} className="text-gray-500" />
         </button>
         <span className="font-semibold text-[15px] absolute left-1/2 -translate-x-1/2">Price</span>

@@ -19,11 +19,14 @@ import { BarcodeScanSheet } from "./BarcodeScanSheet";
 export function BarcodesSheet({
   productLabel,
   initial,
-  onClose,
+  onSave,
+  onCancel,
 }: {
   productLabel?: string;
   initial: BarcodeEntry[];
-  onClose: (barcodes: BarcodeEntry[]) => void;
+  onSave: (barcodes: BarcodeEntry[]) => void;
+  /** X and the back gesture: close without applying these edits. */
+  onCancel: () => void;
 }) {
   const [rows, setRows] = useState<BarcodeEntry[]>(
     initial.length > 0 ? initial : [{ type: "custom", value: "" }],
@@ -51,25 +54,26 @@ export function BarcodesSheet({
     setRows([{ type: "custom", value: "" }]);
   }
 
-  function handleClose() {
-    onClose(rows.filter((r) => r.value.trim().length > 0));
+  function handleSave() {
+    onSave(rows.filter((r) => r.value.trim().length > 0));
   }
 
   return (
     <PageSheet
-      onClose={handleClose}
+      onClose={onCancel}
       className="sheet-column bg-white flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
     >
       <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-300 px-4 pt-4 pb-3 flex flex-col items-center shrink-0 relative">
         <button
-          onClick={handleClose}
+          onClick={onCancel}
           type="button"
+          aria-label="Close without saving"
           className="absolute left-4 top-4 p-1.5 rounded-full bg-gray-100 transition-transform duration-150 active:scale-90"
         >
           <X size={16} className="text-gray-600" />
         </button>
         <button
-          onClick={handleClose}
+          onClick={handleSave}
           type="button"
           className="absolute right-4 top-3 rounded-full bg-black px-4 py-2 text-[14px] font-semibold text-white transition-transform duration-150 active:scale-95"
         >

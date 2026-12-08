@@ -54,14 +54,22 @@ Price and Cost price on the last variant page (and in the bulk "Apply to all" bo
 `VariantCombinationsSheet.tsx` splits the bulk Inventory pick into two separate booleans:
 `hasBulkLocationPick` (at least one location was actually chosen) and `hasBulkInventoryPick`
 (`hasBulkLocationPick`, OR `continueSellingOutOfStock` is explicitly `true`). This split exists because
-`InventorySheet`'s X button commits the same as Save — opening the bulk sheet and immediately backing
-out produces a real, non-null `InventoryValues` with nothing actually chosen, indistinguishable at the
-data level from a deliberate "no locations, but keep selling out of stock" save. Applying
+a Save with nothing chosen produces a real, non-null `InventoryValues`, indistinguishable at the data
+level from a deliberate "no locations, but keep selling out of stock" save. (`InventorySheet`'s X used
+to commit like Save, which made that case common; X now discards, see below.) Applying
 `locationQuantities` on Apply is gated on `hasBulkLocationPick` alone (an empty object would wipe every
 selected row's real stock); applying `continueSellingOutOfStock` is gated on the wider
 `hasBulkInventoryPick`, since `false` can't be told apart from "untouched" the same way `true` can. Keep
 these two checks separate if you touch this again — collapsing them back into one reintroduces either
 the wipe bug or drops the deliberate no-location case.
+
+## X is not Save
+
+Diadem, 2026-12-08: an X (and the back gesture) closes a sheet **without applying** anything changed
+in it; only its Save applies. `InventorySheet`, its `BarcodesSheet` and "Edit locations" picker take
+`onCancel` for that. A sheet whose fields edit the form live (`PricingSheet`) remembers what it opened
+with and puts it back on X. Pickers with no Save step at all (Tags, Necessities) apply as you tap, and
+their X just means done. Don't wire a new sheet's X or `PageSheet onClose` to its save.
 
 ## Variant "create a location mid-flow" return navigation
 
