@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronDown,
   ChevronRight,
+  Clapperboard,
   Tag,
   Hash,
   ListChecks,
@@ -31,6 +32,7 @@ import { MediaSection } from "@/components/product-form/MediaSection";
 import { DetailsSection } from "@/components/product-form/DetailsSection";
 import { DescriptionSheet } from "@/components/product-form/DescriptionSheet";
 import { CollectionsSheet } from "@/components/product-form/CollectionsSheet";
+import { LinkContentSheet } from "@/components/product-form/LinkContentSheet";
 import { TagsSheet } from "@/components/product-form/TagsSheet";
 import { NecessitiesSheet } from "@/components/product-form/NecessitiesSheet";
 import { NecessitiesWarningDialog } from "@/components/product-form/NecessitiesWarningDialog";
@@ -361,6 +363,7 @@ function EditProduct() {
   const [actionsSheetOpen, setActionsSheetOpen] = useState(false);
   const [descriptionSheetOpen, setDescriptionSheetOpen] = useState(false);
   const [collectionsSheetOpen, setCollectionsSheetOpen] = useState(false);
+  const [linkContentOpen, setLinkContentOpen] = useState(false);
   const [collectionIds, setCollectionIds] = useState<string[]>(() => {
     const base = initialDraft?.collectionIds ?? [];
     if (initialNewCollectionId && !base.includes(initialNewCollectionId)) {
@@ -1283,6 +1286,30 @@ function EditProduct() {
               <ChevronRight size={16} className="text-sd-ink-faint" />
             </span>
           </button>
+          {/* Link content: the posts and drafts this product shows on (the
+              feed's linked products). Not while the setup checklist walks a
+              new seller through their first product -- there's no content to
+              link yet, and posting comes as a later step. */}
+          {!checklist && (
+            <button
+              type="button"
+              onClick={() => setLinkContentOpen(true)}
+              className="w-full flex items-center justify-between px-4 py-4 text-left"
+            >
+              <span className="flex items-center gap-3 text-[15px] text-sd-ink">
+                <Clapperboard size={18} className="text-sd-ink-faint" />
+                <span>
+                  Link content <span className="text-sd-ink-faint">(optional)</span>
+                </span>
+              </span>
+              <span className="flex items-center gap-2">
+                {linkedPostIds.length > 0 && (
+                  <span className="text-xs text-sd-ink-faint">{linkedPostIds.length} linked</span>
+                )}
+                <ChevronRight size={16} className="text-sd-ink-faint" />
+              </span>
+            </button>
+          )}
           {/* Off for now -- see product-form-flags.ts. */}
           {TAGS_ENABLED && (
             <StubRow
@@ -1390,6 +1417,14 @@ function EditProduct() {
             onClose={() => setCollectionsSheetOpen(false)}
             onCreateNew={handleCreateCollection}
             currentProductId={productId}
+          />
+        )}
+
+        {linkContentOpen && (
+          <LinkContentSheet
+            linkedIds={linkedPostIds}
+            onChange={setLinkedPostIds}
+            onClose={() => setLinkContentOpen(false)}
           />
         )}
 

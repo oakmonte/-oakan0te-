@@ -77,14 +77,15 @@ export function LinkContentSheet({
     if (posts && drafts && posts.length === 0 && drafts.length === 0) markEmptyContentSeen();
   }, [posts, drafts]);
 
+  // The parent's onChange runs here, not inside a state updater: React runs
+  // updaters while rendering this sheet, and setting the form's state from
+  // there is an update during another component's render.
   function toggle(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      onChange([...next]);
-      return next;
-    });
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelected(next);
+    onChange([...next]);
   }
 
   const loading = sessionLoading || posts === null || drafts === null;
