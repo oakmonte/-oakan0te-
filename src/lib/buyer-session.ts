@@ -2,7 +2,17 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createMySupabaseClient, supabase } from "@/lib/integrations/my-supabase/client";
 import { setChatClient } from "@/lib/chat/db";
+import { toast } from "sonner";
 import { useSession } from "@/hooks/use-session";
+import {
+  BUYER_RETURN_PARAM,
+  BUYER_STATE_PREFIX,
+  GOOGLE_CLIENT_ID,
+  buyerRelayOrigin,
+  encodeBuyerReturn,
+  randomToken,
+  sha256Hex,
+} from "@/lib/oauth-shared";
 
 /** Who a visitor is on a store's website, for chatting with the seller.
  *
@@ -24,8 +34,11 @@ const BUYER_CHANGED = "oakmonte:buyer-changed";
 
 let buyerClient: SupabaseClient | null = null;
 function getBuyerClient(): SupabaseClient {
-  if (!buyerClient)
+  if (!buyerClient) {
     buyerClient = createMySupabaseClient(BUYER_STORAGE_KEY) as unknown as SupabaseClient;
+    // Back from Google or Apple? Finish signing in (signInBuyerWith*).
+    if (typeof window !== "undefined") void finishBuyerOAuth(buyerClient);
+  }
   return buyerClient;
 }
 
@@ -158,8 +171,8 @@ export async function checkoutAuthClient(productId: string): Promise<Pick<Supaba
 }
 
 // ---------------------------------------------------------------------------
-// Buyer sign-in. A store's shopper can sign in with a code sent to their
-// email, on the buyer client only -- never the app's (seller) session, so a
+// Buyer sign-in. A store's shopper can sign in with Google, Apple, or a code
+// sent to their email, on the buyer client only -- never the app's (seller) session, so a
 // shopper can't land in seller onboarding. Signing in carries what they did as
 // the anonymous buyer (orders, offers, addresses, enquiry chats) over to the
 // account (api.buyer.claim.ts), and the same email on another phone brings it
@@ -199,20 +212,162 @@ export async function verifyBuyerCode(email: string, code: string): Promise<void
   const { data, error } = await client.auth.verifyOtp({ email, token: code, type: "email" });
   if (error || !data.session) throw new Error(error?.message ?? "That code didn't work.");
 
-  if (anonToken) {
-    try {
-      await fetch("/api/buyer/claim", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${data.session.access_token}`,
-        },
-        body: JSON.stringify({ anonToken }),
-      });
-    } catch {
-      // Their new orders and offers are on the account either way.
-    }
+  await claimAnonBuyer(anonToken, data.session.access_token);
+  window.dispatchEvent(new Event(BUYER_CHANGED));
+}
+
+/** Moves the anonymous buyer's things onto the account just signed in to.
+ *  Best effort: the sign-in stands even if it fails. */
+async function claimAnonBuyer(anonToken: string | null, accessToken: string): Promise<void> {
+  if (!anonToken) return;
+  try {
+    await fetch("/api/buyer/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ anonToken }),
+    });
+  } catch {
+    // Their new orders and offers are on the account either way.
   }
+}
+
+// ---------------------------------------------------------------------------
+// Google and Apple. Both leave the page and come back to it through
+// oakmonte.store/auth/callback (see oauth-shared.ts for why), so what the
+// return needs -- the anonymous buyer's token for the claim, Google's nonce --
+// waits in this store's own storage until the page loads again.
+
+const BUYER_OAUTH_KEY = "oakmonte-buyer-oauth";
+/** A pending sign-in older than this is abandoned (they backed out of it). */
+const OAUTH_PENDING_MS = 15 * 60_000;
+
+type PendingOAuth = {
+  provider: "google" | "apple";
+  anonToken: string | null;
+  nonce?: string;
+  state?: string;
+  at: number;
+};
+
+async function anonTokenNow(client: SupabaseClient): Promise<string | null> {
+  const { data } = await client.auth.getSession();
+  return data.session?.user.is_anonymous ? data.session.access_token : null;
+}
+
+/** The page to come back to, without anything a sign-in return adds. */
+function returnHere(): string {
+  const url = new URL(window.location.href);
+  url.hash = "";
+  for (const key of ["code", "error", "error_code", "error_description"]) {
+    url.searchParams.delete(key);
+  }
+  return url.toString();
+}
+
+export async function signInBuyerWithGoogle(): Promise<void> {
+  const client = getBuyerClient();
+  const nonce = randomToken();
+  const state = `${BUYER_STATE_PREFIX}${encodeBuyerReturn(returnHere())}.${randomToken().slice(0, 16)}`;
+  const pending: PendingOAuth = {
+    provider: "google",
+    anonToken: await anonTokenNow(client),
+    nonce,
+    state,
+    at: Date.now(),
+  };
+  localStorage.setItem(BUYER_OAUTH_KEY, JSON.stringify(pending));
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: `${buyerRelayOrigin()}/auth/callback`,
+    response_type: "id_token",
+    scope: "openid email profile",
+    // Google gets the hash; Supabase gets the raw nonce and checks the two.
+    nonce: await sha256Hex(nonce),
+    state,
+    prompt: "select_account",
+  });
+  window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+}
+
+export async function signInBuyerWithApple(): Promise<void> {
+  const client = getBuyerClient();
+  const pending: PendingOAuth = {
+    provider: "apple",
+    anonToken: await anonTokenNow(client),
+    at: Date.now(),
+  };
+  localStorage.setItem(BUYER_OAUTH_KEY, JSON.stringify(pending));
+  const back = encodeURIComponent(encodeBuyerReturn(returnHere()));
+  const { error } = await client.auth.signInWithOAuth({
+    provider: "apple",
+    options: { redirectTo: `${buyerRelayOrigin()}/auth/callback?${BUYER_RETURN_PARAM}=${back}` },
+  });
+  if (error) {
+    localStorage.removeItem(BUYER_OAUTH_KEY);
+    throw new Error("Couldn't start Apple sign-in. Try again.");
+  }
+}
+
+function readPending(): PendingOAuth | null {
+  try {
+    const raw = localStorage.getItem(BUYER_OAUTH_KEY);
+    return raw ? (JSON.parse(raw) as PendingOAuth) : null;
+  } catch {
+    return null;
+  }
+}
+
+function failOAuth(message: string) {
+  toast.error(`${message} Try again, or use your email.`);
+}
+
+/** The store page's half of signInBuyerWith*: on the load that comes back
+ *  from Google or Apple, sign the buyer in and carry their things over. */
+async function finishBuyerOAuth(client: SupabaseClient): Promise<void> {
+  const pending = readPending();
+  if (!pending) return;
+  const url = new URL(window.location.href);
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+  const returned =
+    pending.provider === "google"
+      ? hash.has("id_token") || hash.has("error")
+      : url.searchParams.has("code") || url.searchParams.has("error");
+  if (!returned) {
+    if (Date.now() - pending.at > OAUTH_PENDING_MS) localStorage.removeItem(BUYER_OAUTH_KEY);
+    return;
+  }
+  localStorage.removeItem(BUYER_OAUTH_KEY);
+
+  let session: { access_token: string; user: { is_anonymous?: boolean } } | null = null;
+  if (pending.provider === "google") {
+    // Off the URL before anything else, so the token never sits in history.
+    window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    const token = hash.get("id_token");
+    if (!token || hash.get("state") !== pending.state || !pending.nonce) {
+      if (hash.get("error") !== "access_denied") failOAuth("Google sign-in didn't complete.");
+      return;
+    }
+    const { data, error } = await client.auth.signInWithIdToken({
+      provider: "google",
+      token,
+      nonce: pending.nonce,
+    });
+    if (error || !data.session) return failOAuth("Google sign-in didn't complete.");
+    session = data.session;
+  } else {
+    // supabase-js swaps Apple's ?code for a session as the client starts
+    // (PKCE, detectSessionInUrl); getSession waits for that.
+    const denied = url.searchParams.get("error") === "access_denied";
+    const { data } = await client.auth.getSession();
+    const clean = new URL(returnHere());
+    window.history.replaceState(window.history.state, "", clean.pathname + clean.search);
+    if (!data.session || data.session.user.is_anonymous) {
+      if (!denied) failOAuth("Apple sign-in didn't complete.");
+      return;
+    }
+    session = data.session;
+  }
+  await claimAnonBuyer(pending.anonToken, session.access_token);
   window.dispatchEvent(new Event(BUYER_CHANGED));
 }
 

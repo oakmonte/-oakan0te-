@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { GOOGLE_CLIENT_ID, randomToken, sha256Hex } from "@/lib/oauth-shared";
 import { forgetRemembered } from "@/lib/remembered";
 import { clearSavedPages } from "@/lib/offline-app";
 import { supabase } from "@/lib/integrations/my-supabase/client";
@@ -340,20 +341,9 @@ export function needsPassword(user: User | null): boolean {
  *  The token comes back in the URL fragment. It is bound to a nonce only this
  *  browser holds, so it is no use to anyone reading it off history, and the
  *  callback strips it from the URL before doing anything else. */
-// Public: it is in every Google sign-in URL. Same client Supabase's Google
-// provider is configured with, which is what lets Supabase accept its tokens.
-const GOOGLE_CLIENT_ID = "636975265244-5up1etkvuba1bum6a8k9a3ih2h0iereb.apps.googleusercontent.com";
+// GOOGLE_CLIENT_ID, randomToken and sha256Hex live in oauth-shared.ts, shared
+// with a store shopper's sign-in (buyer-session.ts).
 const GOOGLE_PENDING_KEY = "oak-google-pending";
-
-function randomToken() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function sha256Hex(value: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /*
  *  The Android/iOS app is a WebView, and Google refuses sign-in inside one

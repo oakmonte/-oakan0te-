@@ -4,6 +4,43 @@ import { supabase } from "@/lib/integrations/my-supabase/client";
 import { clearOAuthAttempts, finishGoogleSignIn, resolvePostAuthRedirect } from "@/lib/auth";
 import { isNativeApp } from "@/lib/native/platform";
 import { appBounceUrl, isAppReturn } from "@/lib/native/oauth";
+import {
+  BUYER_RETURN_PARAM,
+  buyerReturnFromState,
+  decodeBuyerReturn,
+  isKnownReturnHost,
+} from "@/lib/oauth-shared";
+
+/** A store shopper's Google/Apple return (buyer-session.ts): the store page to
+ *  hand it back to, with what the provider sent, or null if this isn't one. */
+function buyerBounce(here: URL): URL | null {
+  const hash = new URLSearchParams(here.hash.replace(/^#/, ""));
+  const google = buyerReturnFromState(hash.get("state"));
+  if (google) {
+    google.hash = here.hash;
+    return google;
+  }
+  const apple = decodeBuyerReturn(here.searchParams.get(BUYER_RETURN_PARAM));
+  if (!apple) return null;
+  for (const key of ["code", "error", "error_code", "error_description"]) {
+    const value = here.searchParams.get(key);
+    if (value !== null) apple.searchParams.set(key, value);
+  }
+  return apple;
+}
+
+/** Only ever bounces to a store's address: Oakmonte's own, or a seller's own
+ *  domain the server vouches for. Anything else is dropped. */
+async function safeBuyerReturn(target: URL): Promise<boolean> {
+  if (isKnownReturnHost(target.hostname, window.location.hostname)) return true;
+  if (target.protocol !== "https:") return false;
+  try {
+    const res = await fetch(`/api/buyer/return-host?host=${encodeURIComponent(target.hostname)}`);
+    return res.ok && ((await res.json()) as { ok?: boolean }).ok === true;
+  } catch {
+    return false;
+  }
+}
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({ meta: [{ title: "Signing you in — Oakmonte" }] }),
@@ -21,6 +58,19 @@ function AuthCallback() {
     // the nonce nor the PKCE verifier, so it can't finish -- hand everything
     // on to the app, which can. See src/lib/native/oauth.ts.
     const here = new URL(window.location.href);
+
+    // A store shopper signing in (Google or Apple): straight back to the store
+    // page they started from, which finishes it. Nothing is signed in here.
+    const buyer = buyerBounce(here);
+    if (buyer) {
+      window.history.replaceState(null, "", here.pathname);
+      void safeBuyerReturn(buyer).then((ok) => {
+        if (ok) window.location.replace(buyer.toString());
+        else setError("That sign-in link isn't valid. Go back to the store and try again.");
+      });
+      return;
+    }
+
     if (isAppReturn(here) && !isNativeApp()) {
       const target = appBounceUrl(here, /Android/i.test(navigator.userAgent));
       setAppBounce(target);

@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
-import { sendBuyerCode, verifyBuyerCode } from "@/lib/buyer-session";
+import {
+  sendBuyerCode,
+  signInBuyerWithApple,
+  signInBuyerWithGoogle,
+  verifyBuyerCode,
+} from "@/lib/buyer-session";
+import { isNativeApp } from "@/lib/native/platform";
+import { AppleIcon, GoogleIcon } from "@/components/auth-icons";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/** A store's shopper signing in: their email, then the code we send it. It
+/** A store's shopper signing in: Google, Apple, or their email and then the
+ *  code we send it. It
  *  signs in the store's buyer (buyer-session.ts), never an Oakmonte seller
  *  account, and keeps their bag, orders and offers. Same sheet shape as
  *  OfferSheet. */
@@ -53,6 +61,24 @@ export function BuyerSignInSheet({
       setStep("code");
     });
 
+  // Google and Apple leave the page; the store page finishes the sign-in when
+  // it loads again (buyer-session.ts). Busy stays on until the page goes.
+  const [leaving, setLeaving] = useState<"google" | "apple" | null>(null);
+  const viaProvider = async (provider: "google" | "apple") => {
+    if (busy || leaving) return;
+    setLeaving(provider);
+    setError(null);
+    try {
+      await (provider === "google" ? signInBuyerWithGoogle() : signInBuyerWithApple());
+    } catch (reason) {
+      setLeaving(null);
+      setError((reason as Error).message || "Something went wrong. Try again.");
+    }
+  };
+  // Google refuses to sign in inside an app's web view (the seller trying
+  // their store in the Oakmonte app); email works everywhere.
+  const providers = !isNativeApp();
+
   const verify = () =>
     run(async () => {
       await verifyBuyerCode(cleanEmail, code);
@@ -90,9 +116,47 @@ export function BuyerSignInSheet({
 
         <p className="mt-1 text-[14px] leading-snug text-black/55">
           {step === "email"
-            ? "Keep your orders and offers, and see them on any phone. We'll email you a code, no password."
+            ? "Keep your orders and offers, and see them on any phone. No password."
             : `We sent a code to ${cleanEmail}.`}
         </p>
+
+        {step === "email" && providers && (
+          <>
+            <div className="mt-4 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => void viaProvider("google")}
+                disabled={busy || !!leaving}
+                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-black/25 bg-white text-[15.5px] font-semibold text-[#111] active:scale-[0.98] disabled:opacity-60"
+              >
+                {leaving === "google" ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  <GoogleIcon />
+                )}
+                Continue with Google
+              </button>
+              <button
+                type="button"
+                onClick={() => void viaProvider("apple")}
+                disabled={busy || !!leaving}
+                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full bg-black text-[15.5px] font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+              >
+                {leaving === "apple" ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  <AppleIcon />
+                )}
+                Continue with Apple
+              </button>
+            </div>
+            <div className="mt-4 flex items-center gap-3 text-[13px] text-black/45">
+              <span className="h-px flex-1 bg-black/15" />
+              or use your email
+              <span className="h-px flex-1 bg-black/15" />
+            </div>
+          </>
+        )}
 
         {step === "email" ? (
           <form
@@ -102,7 +166,7 @@ export function BuyerSignInSheet({
             }}
           >
             <input
-              autoFocus
+              autoFocus={!providers}
               type="email"
               inputMode="email"
               autoComplete="email"
