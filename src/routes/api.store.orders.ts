@@ -2,12 +2,20 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { requireOwnStore } from "@/lib/server-auth";
 import { loadPaymentStatuses } from "@/lib/order-events.server";
-import { parseBefore, parseSellerTab, refundStateFor, statusesForTab } from "@/lib/order-status";
+import {
+  parseBefore,
+  parseSellerTab,
+  refundStateFor,
+  SELLER_TABS,
+  statusesForTab,
+} from "@/lib/order-status";
 
 // The caller's own store's orders, one status tab at a time (?tab=, newest
-// first, ?before= for the next page). The store comes from the session, never
-// from the request, so there is no id to swap. Unpaid orders are left out: a
-// seller should only see something to act on once the money is in.
+// first, ?before= for the next page), or every status at once (?tab=all, for
+// Messages -> Orders). The store comes from the session, never from the
+// request, so there is no id to swap. Unpaid checkouts are listed too, under
+// Not paid (Diadem, 2026-12-08): no work in them yet, but a seller wants to
+// see who's buying.
 const PRIVATE = { "Cache-Control": "no-store, private", Vary: "Authorization" } as const;
 const PAGE = 30;
 
@@ -27,6 +35,7 @@ export const Route = createFileRoute("/api/store/orders")({
         }
         const { storeId } = auth.value;
         const url = new URL(request.url);
+        const all = url.searchParams.get("tab") === "all";
         const tab = parseSellerTab(url.searchParams.get("tab"));
         const before = parseBefore(url.searchParams.get("before"));
 
@@ -36,7 +45,7 @@ export const Route = createFileRoute("/api/store/orders")({
             "id, status, items_total_kobo, delivery_fee_kobo, total_kobo, delivery_method, ship_to, courier_name, tracking_url, shipbubble_order_id, created_at",
           )
           .eq("store_id", storeId)
-          .in("status", statusesForTab(tab))
+          .in("status", all ? SELLER_TABS.flatMap((t) => t.statuses) : statusesForTab(tab))
           .order("created_at", { ascending: false })
           .limit(PAGE);
         if (before) query = query.lt("created_at", before);

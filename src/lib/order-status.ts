@@ -16,10 +16,14 @@ export type OrderStatus =
 
 /* ---------- seller tabs ---------- */
 
-export type SellerTab = "to_ship" | "shipped" | "delivered" | "closed";
+export type SellerTab = "to_ship" | "unpaid" | "shipped" | "delivered" | "closed";
 
 export const SELLER_TABS: { key: SellerTab; label: string; statuses: OrderStatus[] }[] = [
   { key: "to_ship", label: "To ship", statuses: ["paid"] },
+  // Checkouts the buyer started but hasn't paid for. Nothing to do yet, but a
+  // seller wants to see them (Diadem, 2026-12-08): who's about to buy, and
+  // whom to nudge.
+  { key: "unpaid", label: "Not paid", statuses: ["awaiting_payment", "awaiting_acceptance"] },
   { key: "shipped", label: "Shipped", statuses: ["shipped"] },
   { key: "delivered", label: "Delivered", statuses: ["delivered"] },
   // A seller's decline is the only way an order closes today; "cancelled" is in

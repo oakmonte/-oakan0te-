@@ -71,6 +71,15 @@ type Detail = {
 };
 
 const HEADLINE: Record<string, { title: string; note: (o: Detail) => string }> = {
+  awaiting_payment: {
+    title: "Not paid yet",
+    note: () =>
+      "The buyer checked out but hasn't paid. Nothing to send yet: it moves to To ship once they pay. You can message them if they need a hand.",
+  },
+  awaiting_acceptance: {
+    title: "Not paid yet",
+    note: () => "The buyer hasn't paid yet. It moves to To ship once they pay.",
+  },
   paid: {
     title: "Ready to ship",
     note: (o) => {

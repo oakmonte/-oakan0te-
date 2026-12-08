@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Ban, ChevronRight, PackageCheck, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
+import {
+  Ban,
+  ChevronRight,
+  Clock,
+  PackageCheck,
+  ShoppingBag,
+  Truck,
+  type LucideIcon,
+} from "lucide-react";
 import { ComingSoonState } from "@/components/store/ComingSoonState";
 import { RefundChip, StatusChip } from "@/components/orders/order-ui";
 import { authedFetch } from "@/lib/authed-fetch";
@@ -51,6 +59,12 @@ const EMPTY: Record<SellerTab, { icon: LucideIcon; title: string; description: s
     icon: ShoppingBag,
     title: "Nothing to ship",
     description: "Paid orders land here, ready for you to book a courier or deliver yourself.",
+  },
+  unpaid: {
+    icon: Clock,
+    title: "No unpaid checkouts",
+    description:
+      "When a buyer checks out but hasn't paid yet, it shows here. It moves to To ship once they pay.",
   },
   shipped: {
     icon: Truck,

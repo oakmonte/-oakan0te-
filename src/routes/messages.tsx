@@ -1,5 +1,6 @@
 import { MESSAGES_PEOPLE_RAIL_ENABLED } from "@/lib/features";
 import { BuyerOrdersList } from "@/components/messages/BuyerOrdersList";
+import { SellerOrdersList } from "@/components/messages/SellerOrdersList";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { OffersList } from "@/components/messages/OffersList";
 import { BuyerAccountButton } from "@/components/store-themes/BuyerAccountButton";
@@ -14,7 +15,6 @@ import { readIndex } from "@/lib/nav-stack";
 import { BottomNav } from "@/components/BottomNav";
 import { ConversationRow } from "@/components/messages/ConversationRow";
 import { ConversationSkeleton } from "@/components/messages/Skeletons";
-import { TabPreview } from "@/components/messages/TabPreview";
 import { ChatThread } from "@/components/messages/ChatThread";
 import { ChatActionsSheet, NewChatSheet } from "@/components/messages/ChatSheets";
 import { ConfirmDialog } from "@/components/messages/Sheet";
@@ -746,7 +746,7 @@ export function MessagesView({
                     ) : sellerOnly ? (
                       <BuyerOrdersList storeId={sellerOnly.storeId} />
                     ) : (
-                      <TabPreview tab={folder} buyer={false} />
+                      <SellerOrdersList />
                     )
                   ) : loading ? (
                     <ConversationSkeleton />

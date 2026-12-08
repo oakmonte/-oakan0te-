@@ -31,28 +31,45 @@ const CHIP_TONE: Record<OrderSide, Record<StatusTone, string>> = {
   },
 };
 
-function Chip({ side, tone, label }: { side: OrderSide; tone: StatusTone; label: string }) {
+// `colors` overrides which token set paints the chip, for a seller's chip on
+// a chat-token page (the app's Messages -> Orders, fixed dark).
+type ChipColors = { colors?: OrderSide };
+
+function Chip({
+  side,
+  tone,
+  label,
+  colors,
+}: { side: OrderSide; tone: StatusTone; label: string } & ChipColors) {
   return (
     <span
-      className={`inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold ${CHIP_TONE[side][tone]}`}
+      className={`inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold ${CHIP_TONE[colors ?? side][tone]}`}
     >
       {label}
     </span>
   );
 }
 
-export function StatusChip({ status, side }: { status: string; side: OrderSide }) {
+export function StatusChip({
+  status,
+  side,
+  colors,
+}: { status: string; side: OrderSide } & ChipColors) {
   const { label, tone } = statusChip(status, side);
-  return <Chip side={side} tone={tone} label={label} />;
+  return <Chip side={side} tone={tone} label={label} colors={colors} />;
 }
 
 /** Only rendered for a closed order whose money moved (or should have). */
-export function RefundChip({ refund, side }: { refund: RefundState; side: OrderSide }) {
+export function RefundChip({
+  refund,
+  side,
+  colors,
+}: { refund: RefundState; side: OrderSide } & ChipColors) {
   if (refund === "none") return null;
   return refund === "refunded" ? (
-    <Chip side={side} tone="neutral" label="Refunded" />
+    <Chip side={side} tone="neutral" label="Refunded" colors={colors} />
   ) : (
-    <Chip side={side} tone="attention" label="Refund pending" />
+    <Chip side={side} tone="attention" label="Refund pending" colors={colors} />
   );
 }
 
