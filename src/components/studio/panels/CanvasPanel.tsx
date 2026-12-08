@@ -1,6 +1,10 @@
 import { Grid2x2 } from "lucide-react";
-import { Pill, StudioSheet } from "../controls";
+import { SectionLabel, StudioSheet } from "../controls";
 import { ASPECT_PRESETS, type FitMode, type StudioProject } from "@/lib/studio/types";
+
+// The video's shape, and what happens to footage that isn't that shape. The
+// guides used to come with a paragraph explaining them; turning them on shows
+// what they mean faster than reading did.
 
 export function CanvasPanel({
   project,
@@ -18,52 +22,88 @@ export function CanvasPanel({
   onDone: () => void;
 }) {
   return (
-    <StudioSheet title="Canvas" onDone={onDone}>
+    <StudioSheet
+      title="Canvas"
+      onDone={onDone}
+      // Up in the header rather than a row of its own: every row this panel
+      // adds is taken off the preview, which is what the guides are drawn on.
+      headerAction={
+        <button
+          type="button"
+          aria-pressed={showGuides}
+          onClick={onToggleGuides}
+          className="oak-motion-control mr-1 flex h-11 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold active:scale-95"
+          style={{
+            background: showGuides ? "#fff" : "rgba(255,255,255,0.10)",
+            color: showGuides ? "#000" : "#fff",
+          }}
+        >
+          <Grid2x2 size={17} /> Guides
+        </button>
+      }
+    >
       {/* Ratios named by where they actually land in Oakmonte, not by number —
           nobody picks "4:5", they pick "the product card". */}
-      <div className="flex gap-2 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden">
-        {ASPECT_PRESETS.map((preset) => (
-          <button
-            key={preset.id}
-            onClick={() => onAspect(preset.id)}
-            className="flex shrink-0 flex-col items-center gap-1 rounded-xl px-3 py-2 transition-transform active:scale-95"
-            style={{
-              background: project.aspectId === preset.id ? "#fff" : "rgba(255,255,255,0.08)",
-              color: project.aspectId === preset.id ? "#000" : "#fff",
-            }}
-          >
-            <span
-              className="block"
+      <div className="grid grid-cols-4 gap-2 pb-3">
+        {ASPECT_PRESETS.map((preset) => {
+          const active = project.aspectId === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onAspect(preset.id)}
+              className="oak-motion-control flex h-[80px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl active:scale-95"
               style={{
-                width: preset.ratio >= 1 ? 26 : 26 * preset.ratio,
-                height: preset.ratio >= 1 ? 26 / preset.ratio : 26,
-                border: `1.5px solid ${project.aspectId === preset.id ? "#000" : "#fff"}`,
-                borderRadius: 3,
+                background: active ? "#fff" : "rgba(255,255,255,0.08)",
+                color: active ? "#000" : "#fff",
               }}
-            />
-            <span className="text-[11px] font-semibold leading-none">{preset.label}</span>
-            <span className="text-[10px] leading-none opacity-70">{preset.sublabel}</span>
-          </button>
-        ))}
+            >
+              <span
+                className="block"
+                style={{
+                  width: preset.ratio >= 1 ? 30 : 30 * preset.ratio,
+                  height: preset.ratio >= 1 ? 30 / preset.ratio : 30,
+                  border: "2px solid currentColor",
+                  borderRadius: 4,
+                }}
+              />
+              <span className="text-[14px] font-semibold leading-none">{preset.sublabel}</span>
+              <span className="text-[13px] font-medium leading-none opacity-75">
+                {preset.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden">
-        <Pill active={project.fitMode === "fill"} onClick={() => onFitMode("fill")}>
-          Fill
-        </Pill>
-        <Pill active={project.fitMode === "fit"} onClick={() => onFitMode("fit")}>
-          Fit
-        </Pill>
-        <Pill active={showGuides} onClick={onToggleGuides}>
-          <span className="flex items-center gap-1.5">
-            <Grid2x2 size={13} /> Safe areas
-          </span>
-        </Pill>
+      <SectionLabel>Footage that&rsquo;s a different shape</SectionLabel>
+      <div className="mb-2 flex rounded-full bg-white/[0.08] p-1" role="radiogroup">
+        {(
+          [
+            ["fill", "Fill the frame"],
+            ["fit", "Show all of it"],
+          ] as const
+        ).map(([mode, label]) => {
+          const active = project.fitMode === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onFitMode(mode)}
+              className="oak-motion-control h-10 flex-1 rounded-full text-[15px] font-semibold"
+              style={{
+                background: active ? "#fff" : "transparent",
+                color: active ? "#000" : "rgba(255,255,255,0.85)",
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
-      <p className="pb-2 text-[12px] leading-snug text-white/60">
-        Safe areas show where the grid and product-card crops cut into a 9:16 master, and where
-        Oakmonte&rsquo;s own controls sit over the video.
-      </p>
     </StudioSheet>
   );
 }

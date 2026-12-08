@@ -31,6 +31,7 @@ import {
   TAP_SLOP,
   TILE_W,
   TIMELINE_HEIGHT,
+  TIMELINE_SHORT_HEIGHT,
   TRACK_GAP,
   TRACK_TOP_PAD,
   VIDEO_TRACK_CENTER,
@@ -108,6 +109,11 @@ type Props = {
   ) => void;
   onTrimAudio: (audioId: string, edge: "in" | "out", sourceTime: number) => void;
   onAddClips: () => void;
+  /** The empty sound row's button: opens the Sound panel. */
+  onAddSound: () => void;
+  /** A panel is open: show only the ruler and the video row (the lanes
+   *  underneath are still there, just out of the way). */
+  short?: boolean;
   onToggleMasterMute: () => void;
   onOpenTransition: (clipId: string) => void;
   beginHistoryGroup: () => void;
@@ -133,6 +139,8 @@ function StudioTimeline({
   onRetimeOverlay,
   onTrimAudio,
   onAddClips,
+  onAddSound,
+  short = false,
   onToggleMasterMute,
   onOpenTransition,
   beginHistoryGroup,
@@ -790,7 +798,9 @@ function StudioTimeline({
     <div
       className="relative w-full select-none"
       style={{
-        height: `max(${TIMELINE_HEIGHT}px, min(${layout.height}px, 38svh))`,
+        height: short
+          ? TIMELINE_SHORT_HEIGHT
+          : `max(${TIMELINE_HEIGHT}px, min(${layout.height}px, 38svh))`,
       }}
     >
       <div
@@ -857,8 +867,8 @@ function StudioTimeline({
                     >
                       <span style={{ width: 1, height: 5, background: "rgba(255,255,255,0.28)" }} />
                       <span
-                        className="text-[8px] leading-none"
-                        style={{ color: "rgba(255,255,255,0.4)" }}
+                        className="text-[10px] font-medium leading-none"
+                        style={{ color: "rgba(255,255,255,0.6)" }}
                       >
                         {formatTimecode(t, tickStep < 1)}
                       </span>
@@ -1269,18 +1279,28 @@ function StudioTimeline({
         <Plus size={19} />
       </button>
 
-      {project.audio.length === 0 && (
-        <div
-          className="absolute left-0 right-0 flex items-center justify-center whitespace-nowrap text-[11px] pointer-events-none"
+      {/* The empty sound row offers what goes in it. It used to carry a
+          sentence ("Detach a clip's audio, or add a track…") centred across
+          the screen, which put the playhead line through the middle of it;
+          this starts just right of the playhead, where a sound added now
+          would land. Not while a panel has the timeline cut down to its clips:
+          it sits outside the scroller, so it would hang over the panel. */}
+      {project.audio.length === 0 && !short && (
+        <button
+          type="button"
+          onClick={onAddSound}
+          className="oak-hit oak-motion-control absolute flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold active:scale-95"
           style={{
-            top: TRACK_TOP_PAD + RULER_H + VIDEO_TRACK_H + TRACK_GAP,
-            height: AUDIO_TRACK_H,
-            color: "rgba(255,255,255,0.5)",
+            left: "calc(50% + 10px)",
+            top: TRACK_TOP_PAD + RULER_H + VIDEO_TRACK_H + TRACK_GAP + (AUDIO_TRACK_H - 30) / 2,
+            height: 30,
+            background: "rgba(255,255,255,0.12)",
+            color: "#fff",
             zIndex: 7,
           }}
         >
-          Detach a clip&rsquo;s audio, or add a track, to edit sound on its own
-        </div>
+          <Plus size={15} /> Add sound
+        </button>
       )}
     </div>
   );

@@ -91,12 +91,15 @@ export type Transition = {
 
 export const NO_TRANSITION: Transition = { kind: "none", duration: 0 };
 
+// Labels are what a seller would call the effect, not the editing-suite name
+// ("Dissolve", "Whip", "Punch" meant nothing to people, and "Dissolve" didn't
+// fit a tile on a narrow phone).
 export const TRANSITION_PRESETS: { kind: TransitionKind; label: string; duration: number }[] = [
   { kind: "none", label: "None", duration: 0 },
-  { kind: "dissolve", label: "Dissolve", duration: 0.4 },
+  { kind: "dissolve", label: "Fade", duration: 0.4 },
   { kind: "flash", label: "Flash", duration: 0.3 },
-  { kind: "slide", label: "Whip", duration: 0.35 },
-  { kind: "zoom", label: "Punch", duration: 0.35 },
+  { kind: "slide", label: "Slide", duration: 0.35 },
+  { kind: "zoom", label: "Zoom", duration: 0.35 },
 ];
 
 // ---------------------------------------------------------------------------

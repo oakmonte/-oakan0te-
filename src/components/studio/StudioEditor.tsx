@@ -57,7 +57,7 @@ import {
 import { cachedBeats, clearAudioCache, decodeSourceAudio, estimateBpm } from "@/lib/studio/audio";
 import { clearFilmstripCache } from "@/lib/studio/filmstrip";
 import { STUDIO_ACCEPT, fileLabel, loadSource } from "@/lib/studio/sources";
-import { TIMELINE_HEIGHT } from "@/lib/studio/layout";
+import { TIMELINE_HEIGHT, TIMELINE_SHORT_HEIGHT } from "@/lib/studio/layout";
 import ConfirmDiscard from "@/components/editor/ConfirmDiscard";
 import { HintBubble } from "@/components/editor/OneTimeHint";
 import { useOneTimeHint } from "@/hooks/use-one-time-hint";
@@ -438,6 +438,7 @@ export default function StudioEditor({
   );
 
   const handleAddClips = useCallback(() => clipInputRef.current?.click(), []);
+  const handleOpenSound = useCallback(() => setPanel("sound"), []);
   // Music and effects come from the library, never the phone: a sound on a
   // post is Oakmonte distributing it, and only catalogue sounds come with a
   // licence that allows that — see POSTPONED 0.2 and SoundLibrarySheet. The
@@ -524,6 +525,35 @@ export default function StudioEditor({
   const handleToggleMasterMute = useCallback(
     () => dispatch({ type: "toggleMasterMute" }),
     [dispatch],
+  );
+
+  // "Play it" on the transition panel: a second either side of the cut, then
+  // stop, so the seller sees the transition instead of imagining it.
+  const previewTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (previewTimer.current) window.clearTimeout(previewTimer.current);
+    },
+    [],
+  );
+  const previewCut = useCallback(
+    (clipId: string) => {
+      const index = project.clips.findIndex((c) => c.id === clipId);
+      if (index <= 0) return;
+      const cut = starts[index];
+      const from = Math.max(0, cut - 1);
+      if (previewTimer.current) window.clearTimeout(previewTimer.current);
+      playback.seek(from);
+      playback.play();
+      previewTimer.current = window.setTimeout(
+        () => {
+          previewTimer.current = null;
+          playback.pause();
+        },
+        (cut - from + 1) * 1000,
+      );
+    },
+    [playback, project.clips, starts],
   );
 
   const handleOpenTransition = useCallback((clipId: string) => {
@@ -1012,6 +1042,7 @@ export default function StudioEditor({
       return (
         <AudioClipPanel
           audio={selectedAudio}
+          currentTime={playback.time}
           group={group}
           onPatch={(patch) => dispatch({ type: "updateAudio", id: selectedAudio.id, patch })}
           onDelete={() => {
@@ -1032,6 +1063,7 @@ export default function StudioEditor({
       return (
         <FilterPanel
           clip={targetClip}
+          canApplyAll={project.clips.length > 1}
           onPick={(filterId) =>
             targetClip && dispatch({ type: "setFilter", id: targetClip.id, filterId })
           }
@@ -1045,6 +1077,7 @@ export default function StudioEditor({
       return (
         <AdjustPanel
           clip={targetClip}
+          canApplyAll={project.clips.length > 1}
           group={group}
           onChange={(adjustments: Adjustments) =>
             targetClip && dispatch({ type: "setAdjustments", id: targetClip.id, adjustments })
@@ -1069,6 +1102,7 @@ export default function StudioEditor({
               transition: { kind: kind as TransitionKind, duration: transitionDuration },
             })
           }
+          onPreview={() => selectedClip && previewCut(selectedClip.id)}
           onDone={() => setPanel(null)}
         />
       );
@@ -1133,9 +1167,7 @@ export default function StudioEditor({
       return (
         <TextPanel
           layer={selectedLayer}
-          duration={duration}
           currentTime={playback.time}
-          group={group}
           onAdd={(content) => {
             const start = playback.timeRef.current;
             const layer: TimedLayer = {
@@ -1166,9 +1198,7 @@ export default function StudioEditor({
       return (
         <PinPanel
           pin={selectedPin}
-          duration={duration}
           currentTime={playback.time}
-          group={group}
           onAdd={(title, price) => {
             const start = playback.timeRef.current;
             const pin: ProductPin = {
@@ -1310,9 +1340,9 @@ export default function StudioEditor({
           fullscreen ? { paddingBottom: "calc(env(safe-area-inset-bottom) + 20px)" } : undefined
         }
       >
-        <span className="w-[132px] text-[12px] tabular-nums text-white/65">
+        <span className="w-[132px] pl-1 text-[14px] font-medium tabular-nums">
           <span className="text-white">{formatTimecode(playback.time)}</span>
-          <span className="text-white/60">/{formatTimecode(duration)}</span>
+          <span className="text-white/65"> / {formatTimecode(duration)}</span>
         </span>
 
         <div className="flex flex-1 justify-center">
@@ -1355,7 +1385,10 @@ export default function StudioEditor({
       </div>
 
       {!fullscreen && (
-        <div className="shrink-0" style={{ minHeight: TIMELINE_HEIGHT }}>
+        <div
+          className="shrink-0"
+          style={{ minHeight: panel ? TIMELINE_SHORT_HEIGHT : TIMELINE_HEIGHT }}
+        >
           <StudioTimeline
             project={project}
             sources={sources}
@@ -1375,6 +1408,8 @@ export default function StudioEditor({
             onRetimeOverlay={handleRetimeOverlay}
             onTrimAudio={handleTrimAudio}
             onAddClips={handleAddClips}
+            onAddSound={handleOpenSound}
+            short={panel !== null}
             onToggleMasterMute={handleToggleMasterMute}
             onOpenTransition={handleOpenTransition}
             beginHistoryGroup={beginHistoryGroup}
@@ -1395,9 +1430,9 @@ export default function StudioEditor({
       {error && (
         <div
           role="status"
-          className="pointer-events-none absolute inset-x-6 bottom-28 rounded-xl bg-black/85 px-4 py-3"
+          className="pointer-events-none absolute inset-x-6 bottom-28 z-40 rounded-2xl bg-black/90 px-4 py-3"
         >
-          <p className="text-center text-[13px] text-red-300">{error}</p>
+          <p className="text-center text-[15px] leading-snug text-red-300">{error}</p>
         </div>
       )}
 
@@ -1418,7 +1453,7 @@ export default function StudioEditor({
           className="absolute inset-x-4 bottom-28 z-40 flex items-center gap-3 rounded-xl bg-black/90 py-2 pl-4 pr-2"
         >
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] text-red-300">{exportError}</p>
+            <p className="text-[15px] font-semibold text-red-300">{exportError}</p>
             {exportDetail && (
               <p className="mt-0.5 select-text break-words text-[11px] leading-snug text-white/45">
                 {exportDetail}
@@ -1427,14 +1462,14 @@ export default function StudioEditor({
           </div>
           <button
             onClick={() => void handleExport()}
-            className="h-9 shrink-0 rounded-full bg-white px-4 text-[13px] font-semibold text-black active:scale-95"
+            className="h-11 shrink-0 rounded-full bg-white px-4 text-[15px] font-semibold text-black active:scale-95"
           >
             Try again
           </button>
           <button
             onClick={() => setExportError(null)}
             aria-label="Dismiss"
-            className="oak-hit flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/70 active:scale-90"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/80 active:scale-90"
           >
             <X size={16} />
           </button>
@@ -1451,10 +1486,10 @@ export default function StudioEditor({
 
       {exporting && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/80">
-          <span className="text-[12px] uppercase tracking-widest">
+          <span className="text-[17px] font-semibold">
             Making your video… {Math.round(progress * 100)}%
           </span>
-          <div className="h-1 w-44 overflow-hidden rounded-full bg-white/20">
+          <div className="h-1.5 w-52 overflow-hidden rounded-full bg-white/20">
             <div
               className="h-full bg-white transition-[width] duration-150"
               style={{ width: `${Math.round(progress * 100)}%` }}
@@ -1462,7 +1497,7 @@ export default function StudioEditor({
           </div>
           {/* Both numbers are measured from the footage rather than fixed, and a
               seller who shot at 60 has no other way to know they kept it. */}
-          <span className="text-[12px] tabular-nums text-white/60">
+          <span className="text-[14px] tabular-nums text-white/70">
             {outputSpec.width}×{outputSpec.height} · {outputSpec.fps}fps
           </span>
         </div>

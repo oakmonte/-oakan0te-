@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from "react";
+import { useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { animateLayer } from "@/lib/studio/layer-anim";
 import { useFittedSize } from "@/hooks/use-fitted-size";
 import LayerOverlay from "@/components/camera/LayerOverlay";
@@ -265,40 +265,41 @@ export default function StudioPreview({
 
 /** Where Oakmonte's own chrome lands on a published video, plus the 4:5 and 1:1
  *  crops the grid and product card take out of a 9:16 master. Shooting blind to
- *  these is how a price tag ends up sitting on the model's face. */
+ *  these is how a price tag ends up sitting on the model's face. Labelled by
+ *  what each line is, on a dark chip so the words hold over a bright frame. */
+// Labels size themselves to the preview, which is small while a panel is open:
+// short names when it's narrow, none at all when even those would pile up on
+// each other -- the lines still show, and the Canvas panel names them.
 function FramingGuides() {
   return (
-    <div className="absolute inset-0 pointer-events-none">
+    <div className="@container absolute inset-0 pointer-events-none">
       <div
-        className="absolute left-0 right-0 border-y border-dashed"
-        style={{ top: "10%", bottom: "10%", borderColor: "rgba(255,255,255,0.35)" }}
+        className="absolute left-0 right-0 border-y-2 border-dashed"
+        style={{ top: "10%", bottom: "10%", borderColor: "rgba(255,255,255,0.6)" }}
       />
       <div
-        className="absolute left-0 right-0 border-y border-dashed"
-        style={{ top: "21.875%", bottom: "21.875%", borderColor: "rgba(255,255,255,0.18)" }}
+        className="absolute left-0 right-0 border-y-2 border-dashed"
+        style={{ top: "21.875%", bottom: "21.875%", borderColor: "rgba(255,255,255,0.35)" }}
       />
-      <span
-        className="absolute text-[10px] uppercase tracking-widest"
-        style={{ top: "10%", left: 6, marginTop: 3, color: "rgba(255,255,255,0.45)" }}
-      >
-        4:5 crop
-      </span>
-      <span
-        className="absolute text-[10px] uppercase tracking-widest"
-        style={{ top: "21.875%", left: 6, marginTop: 3, color: "rgba(255,255,255,0.45)" }}
-      >
-        1:1 crop
-      </span>
+      <GuideLabel style={{ top: "10%", marginTop: 4 }} short="Card" long="Product card" />
+      <GuideLabel style={{ top: "21.875%", marginTop: 4 }} short="Square" long="Grid square" />
       <div
         className="absolute left-0 right-0 bottom-0"
-        style={{ height: "13%", background: "rgba(255,0,80,0.10)" }}
+        style={{ height: "13%", background: "rgba(255,0,80,0.18)" }}
       />
-      <span
-        className="absolute left-1.5 text-[10px] uppercase tracking-widest"
-        style={{ bottom: 6, color: "rgba(255,255,255,0.5)" }}
-      >
-        UI overlay
-      </span>
+      <GuideLabel style={{ bottom: 6 }} short="Buttons here" long="Buttons cover this" />
     </div>
+  );
+}
+
+function GuideLabel({ short, long, style }: { short: string; long: string; style: CSSProperties }) {
+  return (
+    <span
+      className="absolute left-1.5 hidden whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-semibold leading-tight text-white @[6.5rem]:block"
+      style={{ background: "rgba(0,0,0,0.6)", ...style }}
+    >
+      <span className="@[9.5rem]:hidden">{short}</span>
+      <span className="hidden @[9.5rem]:inline">{long}</span>
+    </span>
   );
 }

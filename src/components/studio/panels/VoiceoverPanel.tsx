@@ -103,24 +103,40 @@ export function VoiceoverPanel({
 
   return (
     <StudioSheet title="Voiceover" onDone={onDone}>
-      <div className="flex flex-col items-center gap-3 pb-3 pt-1">
+      <div className="flex items-center gap-4 pb-3 pt-1">
         <button
           type="button"
           onClick={() => (recording ? stop() : void start())}
           aria-label={recording ? "Stop recording" : "Start recording"}
-          className={`flex h-16 w-16 items-center justify-center rounded-full active:scale-95 ${
-            recording ? "bg-white text-red-500" : "bg-red-500 text-white"
+          className={`oak-motion-control flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full active:scale-95 ${
+            recording ? "bg-white text-[#E5484D]" : "bg-[#E5484D] text-white"
           }`}
+          style={{ boxShadow: recording ? "0 0 0 6px rgba(229,72,77,0.35)" : undefined }}
         >
-          {recording ? <Square size={22} fill="currentColor" /> : <Mic size={26} />}
+          {recording ? <Square size={24} fill="currentColor" /> : <Mic size={28} />}
         </button>
-        <p className="text-center text-[12px] leading-snug text-white/65">
-          {recording
-            ? `Recording from ${formatTimecode(startedAt.current, false)} — tap to stop`
-            : "Records from the playhead while the video plays. Headphones keep the room quiet."}
-        </p>
-        {error && <p className="text-center text-[12px] text-red-300">{error}</p>}
+        <div className="min-w-0 flex-1">
+          {recording ? (
+            <>
+              <p className="flex items-center gap-2 text-[17px] font-semibold">
+                <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#E5484D]" />
+                Recording {formatTimecode(Math.max(0, currentTime - startedAt.current), false)}
+              </p>
+              <p className="pt-1 text-[15px] text-white/80">Tap the square to stop.</p>
+            </>
+          ) : (
+            <>
+              <p className="text-[17px] font-semibold">
+                Record from {formatTimecode(currentTime, false)}
+              </p>
+              {/* The video plays silently while you talk, so you can time the
+                  words to it; headphones keep its sound out of the mic. */}
+              <p className="pt-1 text-[15px] text-white/80">The video plays while you talk.</p>
+            </>
+          )}
+        </div>
       </div>
+      {error && <p className="pb-3 text-[15px] leading-snug text-red-300">{error}</p>}
     </StudioSheet>
   );
 }

@@ -1,13 +1,15 @@
-import { Copy, Scissors, Trash2 } from "lucide-react";
-import { Pill, StudioSheet } from "../controls";
+import { useState } from "react";
+import { EmptyHint, PanelTabs, StudioSheet } from "../controls";
 import { AnimRow } from "./AnimRow";
+import { TimingRow } from "./TimingRow";
 import type { TimedLayer } from "@/lib/studio/types";
 
 // A sticker or drawing on the timeline. There is nothing to type, so this is
-// only the timing shortcuts and Delete: where it sits on the frame is a drag
-// on the preview, and when it shows is a drag on its timeline chip. Captions
-// have TextPanel, which this would otherwise fall into — showing an empty
-// "Add a caption…" box for a picture.
+// only when it shows and how it arrives: where it sits on the frame is a drag
+// on the preview. Captions have TextPanel, which this would otherwise fall
+// into — showing an empty "Add a caption…" box for a picture.
+
+type Tab = "timing" | "motion";
 
 export function OverlayPanel({
   layer,
@@ -31,52 +33,54 @@ export function OverlayPanel({
   onDuplicate: () => void;
   onDone: () => void;
 }) {
+  const [tab, setTab] = useState<Tab>("timing");
   const title = layer?.kind === "draw" ? "Drawing" : "Sticker";
+  if (!layer) {
+    return (
+      <StudioSheet title={title} onDone={onDone}>
+        <EmptyHint>Tap a sticker on the preview or the timeline.</EmptyHint>
+      </StudioSheet>
+    );
+  }
   return (
-    <StudioSheet title={title} onDone={onDone}>
-      {layer && (
+    <StudioSheet
+      title={title}
+      onDone={onDone}
+      onDelete={onDelete}
+      deleteLabel={`Delete ${title.toLowerCase()}`}
+    >
+      <PanelTabs<Tab>
+        tabs={[
+          { id: "timing", label: "Timing" },
+          { id: "motion", label: "Entrance" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "timing" ? (
+        <TimingRow
+          start={layer.startTime}
+          end={layer.endTime}
+          canSplit={canSplit}
+          onStartHere={() =>
+            onPatch({
+              startTime: Math.min(currentTime, layer.endTime - 0.3),
+            } as Partial<TimedLayer>)
+          }
+          onEndHere={() =>
+            onPatch({
+              endTime: Math.max(currentTime, layer.startTime + 0.3),
+            } as Partial<TimedLayer>)
+          }
+          onSplit={onSplit}
+          onDuplicate={onDuplicate}
+        />
+      ) : (
         <AnimRow
           value={layer.anim}
           withTypewriter={false}
           onChange={(anim) => onPatch({ anim } as Partial<TimedLayer>)}
         />
-      )}
-      {layer && (
-        <div className="flex gap-2 overflow-x-auto py-2 [&::-webkit-scrollbar]:hidden">
-          <Pill
-            onClick={() =>
-              onPatch({
-                startTime: Math.min(currentTime, layer.endTime - 0.3),
-              } as Partial<TimedLayer>)
-            }
-          >
-            Start here
-          </Pill>
-          <Pill
-            onClick={() =>
-              onPatch({
-                endTime: Math.max(currentTime, layer.startTime + 0.3),
-              } as Partial<TimedLayer>)
-            }
-          >
-            End here
-          </Pill>
-          <Pill onClick={onSplit} disabled={!canSplit}>
-            <span className="flex items-center gap-1">
-              <Scissors size={13} /> Split
-            </span>
-          </Pill>
-          <Pill onClick={onDuplicate}>
-            <span className="flex items-center gap-1">
-              <Copy size={13} /> Duplicate
-            </span>
-          </Pill>
-          <Pill tone="danger" onClick={onDelete}>
-            <span className="flex items-center gap-1">
-              <Trash2 size={13} /> Delete
-            </span>
-          </Pill>
-        </div>
       )}
     </StudioSheet>
   );

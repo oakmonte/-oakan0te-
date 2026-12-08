@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Check, Film, ImagePlus, Loader2, RefreshCw, SquareArrowUp } from "lucide-react";
-import { StudioSheet } from "../controls";
+import { ActionButton, StudioSheet } from "../controls";
 import type { CoverFocus } from "@/lib/studio/cover-photo";
 
 // The still buyers see before the video plays. Two kinds, side by side so the
@@ -197,38 +197,6 @@ function CoverCard({
       <span className="relative flex h-9 shrink-0 items-center justify-center text-[14px] font-semibold">
         {label}
       </span>
-    </button>
-  );
-}
-
-function ActionButton({
-  children,
-  icon,
-  onClick,
-  disabled,
-  tone = "primary",
-}: {
-  children: ReactNode;
-  icon: ReactNode;
-  onClick?: () => void;
-  disabled?: boolean;
-  tone?: "primary" | "secondary" | "done";
-}) {
-  const look =
-    tone === "primary"
-      ? "bg-white text-black disabled:opacity-50"
-      : tone === "secondary"
-        ? "bg-white/[0.14] text-white disabled:opacity-50"
-        : "bg-white/[0.08] text-white/85";
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`oak-motion-control flex h-12 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold active:scale-[0.98] ${look}`}
-    >
-      {icon}
-      {children}
     </button>
   );
 }
