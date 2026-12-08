@@ -5,7 +5,10 @@ import {
   ChevronRight,
   Clapperboard,
   HandCoins,
+  MessageCircle,
   PackageOpen,
+  Phone,
+  ShoppingBag,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -18,8 +21,10 @@ import {
   PERIOD_DAYS,
   percentChange,
   type CantBuyReason,
+  type CheckoutLeaver,
   type GrowthData,
   type GrowthResponse,
+  type LeftAtCheckout,
   type List,
   type PeriodDays,
   type PeriodStats,
@@ -36,6 +41,16 @@ const naira = (kobo: number) =>
 
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** "40 min ago", "5 hours ago", "3 days ago". */
+function ago(iso: string, now = Date.now()) {
+  const mins = Math.max(1, Math.round((now - new Date(iso).getTime()) / 60_000));
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${plural(hours, "hour")} ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
 
 /** Store -> Growth: what's selling, what's stuck, and what to do next, from
  *  the store's own orders, catalogue, videos and offers
@@ -143,6 +158,8 @@ function GrowthBody({
           )}
         </section>
       )}
+
+      <LeftAtCheckoutSection left={period.leftAtCheckout} days={days} />
 
       {data.pendingOffers > 0 && (
         <Link
@@ -413,6 +430,148 @@ function NotInVideoList({ list, bare = false }: { list: List<ProductRef>; bare?:
         Make a video
       </Link>
     </div>
+  );
+}
+
+// --- Left at checkout -----------------------------------------------------------------------
+
+function LeftAtCheckoutSection({ left, days }: { left: LeftAtCheckout; days: PeriodDays }) {
+  if (left.people === 0 && left.cameBack === 0) return null;
+  return (
+    <section aria-labelledby="g-left">
+      <SectionTitle id="g-left">Left at checkout</SectionTitle>
+      <p className="mt-1 text-[13px] text-sd-ink-muted">
+        Filled in their details and tapped Pay, then didn&apos;t pay. Last {days} days.
+      </p>
+      {left.people > 0 && (
+        <div className="mt-3 rounded-2xl border border-sd-line bg-sd-elevated p-4">
+          <p className="sd-editorial text-[26px] leading-none tabular-nums text-sd-ink">
+            {naira(left.kobo)}
+          </p>
+          <p className="mt-2 text-[14px] leading-relaxed text-sd-ink-muted">
+            left in the bags of {plural(left.people, "person", "people")}. They were one tap from
+            buying: a friendly message often brings them back.
+          </p>
+          {left.cameBack > 0 && (
+            <p className="mt-2 text-[13px] font-semibold text-sd-success-ink">
+              {plural(left.cameBack, "more person", "more people")} came back later and paid.
+            </p>
+          )}
+        </div>
+      )}
+      {left.people === 0 && (
+        <QuietNote icon={ShoppingBag}>
+          {plural(left.cameBack, "person", "people")} left at checkout and came back later to pay.
+          Nobody&apos;s waiting on you.
+        </QuietNote>
+      )}
+
+      {left.leavers.total > 0 && (
+        <>
+          <p className="mt-5 text-[14px] font-semibold text-sd-ink">Who left</p>
+          <ul className="mt-2 flex flex-col gap-3">
+            {left.leavers.rows.map((l) => (
+              <LeaverCard key={l.orderId} leaver={l} />
+            ))}
+          </ul>
+          {left.leavers.total > left.leavers.rows.length && (
+            <Link
+              to="/store/orders"
+              search={{ tab: "unpaid" }}
+              className="mt-2 inline-block text-[13px] font-semibold text-sd-accent-ink"
+            >
+              And {left.leavers.total - left.leavers.rows.length} more under Not paid in Orders →
+            </Link>
+          )}
+        </>
+      )}
+
+      {left.pieces.total > 0 && (
+        <>
+          <p className="mt-5 text-[14px] font-semibold text-sd-ink">What they left</p>
+          <Rows>
+            {left.pieces.rows.map((p, i) => (
+              <ProductRow
+                key={p.productId ?? `${p.title}-${i}`}
+                product={p}
+                detail={`Left by ${plural(p.people, "person", "people")} · ${naira(p.kobo)}`}
+              />
+            ))}
+          </Rows>
+          <More shown={left.pieces.rows.length} total={left.pieces.total} />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The pieces in a bag, said in one line: "Ankara wrap dress", "Ankara wrap
+ *  dress and 2 more", with quantities over one. */
+function bagLine(items: CheckoutLeaver["items"]) {
+  if (items.length === 0) return "Their bag";
+  const first = items[0];
+  const name = first.quantity > 1 ? `${first.quantity} × ${first.title}` : first.title;
+  return items.length === 1 ? name : `${name} and ${items.length - 1} more`;
+}
+
+/** wa.me wants the number as digits with the country code, and takes a
+ *  message to start the chat with. */
+function whatsappLink(l: CheckoutLeaver) {
+  const digits = (l.phone ?? "").replace(/\D/g, "").replace(/^0/, "234");
+  const first = l.name.split(/\s+/)[0] || "there";
+  const piece = l.items[0]?.title;
+  const text = piece
+    ? `Hi ${first}, you were about to get ${piece} from my store. Can I help you finish your order?`
+    : `Hi ${first}, you were about to order from my store. Can I help you finish?`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+function LeaverCard({ leaver: l }: { leaver: CheckoutLeaver }) {
+  const cover = l.items.find((it) => it.imageUrl)?.imageUrl ?? null;
+  return (
+    <li className="overflow-hidden rounded-2xl border border-sd-line bg-sd-elevated">
+      <Link
+        to="/store/orders/$orderId"
+        params={{ orderId: l.orderId }}
+        className="flex items-center gap-3 px-4 pt-4 pb-3 oak-motion-control active:bg-sd-soft"
+      >
+        <Thumb url={cover} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="truncate text-[15px] font-semibold text-sd-ink">{l.name}</span>
+            <span className="shrink-0 text-[12px] text-sd-ink-faint">{ago(l.at)}</span>
+          </span>
+          <span className="block truncate text-[13px] text-sd-ink-muted">{bagLine(l.items)}</span>
+          <span className="block text-[13px] font-semibold tabular-nums text-sd-ink">
+            {naira(l.itemsKobo)}
+            {l.tries > 1 && (
+              <span className="text-sd-attention-ink"> · tried to pay {l.tries} times</span>
+            )}
+          </span>
+        </span>
+        <ChevronRight size={17} className="shrink-0 text-sd-ink-faint" />
+      </Link>
+      {l.phone && (
+        <div className="flex gap-2 px-4 pb-4">
+          <a
+            href={whatsappLink(l)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-sd-accent text-[14px] font-semibold text-sd-on-accent oak-motion-control active:scale-[0.98]"
+          >
+            <MessageCircle size={17} />
+            WhatsApp
+          </a>
+          <a
+            href={`tel:${l.phone.replace(/[^\d+]/g, "")}`}
+            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-sd-soft text-[14px] font-semibold text-sd-ink oak-motion-control active:scale-[0.98]"
+          >
+            <Phone size={16} />
+            Call
+          </a>
+        </div>
+      )}
+    </li>
   );
 }
 
