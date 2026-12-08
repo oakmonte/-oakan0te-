@@ -64,6 +64,16 @@ function addressLineOk(v: string) {
   return words.length >= 2 && /[a-zA-Z]/.test(v);
 }
 
+/** The name the buyer's sign-in gave us (Google, Apple, sign-up), read the
+ *  way getDisplayNameFromUser in lib/auth.ts reads it. Copied, not imported:
+ *  that module brings the whole sign-in flow into the storefront's checkout. */
+function accountNameOf(meta: Record<string, unknown> | undefined): string | null {
+  for (const candidate of [meta?.full_name, meta?.name]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+  }
+  return null;
+}
+
 /** The delivery half of checkout, shared by Buy Now (/checkout/$productId) and
  *  the bag (/checkout/cart): who and where (guest-friendly, validated through
  *  Shipbubble), live courier prices for that address, the totals, and placing
@@ -186,14 +196,23 @@ export function DeliveryCheckout({
 
   // The email field is skipped only for a buyer checking out as their own
   // account (it's on file); an anonymous buyer -- a guest, or the seller
-  // trying their own store -- is asked for one.
+  // trying their own store -- is asked for one. A signed-in buyer's name is
+  // filled in from their account too (Diadem, 2026-12-08), unless they've
+  // already started typing; they can still change it for the courier.
   useEffect(() => {
     const productId = "productId" in lines ? lines.productId : (lines.items[0]?.productId ?? "");
     void checkoutAuthClient(productId)
       .then((client) => client.auth.getSession())
-      .then(({ data }) =>
-        setUserEmail(data.session?.user.is_anonymous ? null : (data.session?.user.email ?? null)),
-      )
+      .then(({ data }) => {
+        const user = data.session?.user;
+        if (!user || user.is_anonymous) {
+          setUserEmail(null);
+          return;
+        }
+        setUserEmail(user.email ?? null);
+        const accountName = accountNameOf(user.user_metadata);
+        if (accountName) setName((typed) => typed || accountName);
+      })
       .catch(() => setUserEmail(null));
     // Once per checkout: the store doesn't change while the page is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
