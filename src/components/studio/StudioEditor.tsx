@@ -25,7 +25,9 @@ import {
 } from "@/components/studio/panels/ClipPanels";
 import { AdjustPanel, FilterPanel } from "@/components/studio/panels/GradePanels";
 import { SoundPanel } from "@/components/studio/panels/SoundPanel";
-import { CanvasPanel, CoverPanel } from "@/components/studio/panels/CanvasPanel";
+import { CanvasPanel } from "@/components/studio/panels/CanvasPanel";
+import { CoverPanel, type CoverKind } from "@/components/studio/panels/CoverPanel";
+import { CoverPhotoFrame } from "@/components/studio/CoverPhotoFrame";
 import { TextPanel } from "@/components/studio/panels/TextPanel";
 import { PinPanel } from "@/components/studio/panels/PinPanel";
 import { OverlayPanel } from "@/components/studio/panels/OverlayPanel";
@@ -45,6 +47,13 @@ import { canSplitAt, duplicateAfter, splitAt } from "@/lib/studio/overlay-edit";
 import { useStudioProject } from "@/lib/studio/project";
 import { usePlayback } from "@/lib/studio/use-playback";
 import { exportCover, exportTimeline, outputSize, timelineFps } from "@/lib/studio/export";
+import {
+  CENTRE_FOCUS,
+  bakeCoverPhoto,
+  loadCoverPhoto,
+  type CoverFocus,
+  type CoverPhoto,
+} from "@/lib/studio/cover-photo";
 import { cachedBeats, clearAudioCache, decodeSourceAudio, estimateBpm } from "@/lib/studio/audio";
 import { clearFilmstripCache } from "@/lib/studio/filmstrip";
 import { STUDIO_ACCEPT, fileLabel, loadSource } from "@/lib/studio/sources";
@@ -56,6 +65,7 @@ import {
   TEXT_DEFAULTS,
   clipDuration,
   clipStarts,
+  findAspect,
   formatTimecode,
   projectDuration,
   resolveAtTime,
@@ -189,9 +199,21 @@ export default function StudioEditor({
   const [bpm, setBpm] = useState<number | null>(null);
   const [detecting, setDetecting] = useState(false);
 
-  const [coverUrl, setCoverUrl] = useState<string | null>(null);
-  const [coverBlob, setCoverBlob] = useState<Blob | null>(null);
-  const [coverBusy, setCoverBusy] = useState(false);
+  // Both kinds of cover are kept once made, so switching back to the other
+  // is a tap rather than doing it again; `coverUse` says which one goes out.
+  // "frame" with no frame picked is the default: the start of the video,
+  // which the upload grabs itself (post-upload.ts).
+  const [coverUse, setCoverUse] = useState<CoverKind>("frame");
+  const [frameCover, setFrameCover] = useState<{ blob: Blob; url: string; time: number } | null>(
+    null,
+  );
+  const [photoCover, setPhotoCover] = useState<CoverPhoto | null>(null);
+  const [photoFocus, setPhotoFocus] = useState<CoverFocus>(CENTRE_FOCUS);
+  const [coverBusy, setCoverBusy] = useState<CoverKind | null>(null);
+  const frameCoverRef = useRef(frameCover);
+  frameCoverRef.current = frameCover;
+  const photoCoverRef = useRef(photoCover);
+  photoCoverRef.current = photoCover;
 
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -214,6 +236,7 @@ export default function StudioEditor({
 
   const clipInputRef = useRef<HTMLInputElement>(null);
   const stickerInputRef = useRef<HTMLInputElement>(null);
+  const coverPhotoInputRef = useRef<HTMLInputElement>(null);
 
   const filmstrips = useFilmstrips(sources);
   const waveforms = useWaveforms(sources);
@@ -238,8 +261,6 @@ export default function StudioEditor({
   // flips mounted back to true before the timeout fires; a real unmount doesn't.
   const sourcesRef = useRef(sources);
   sourcesRef.current = sources;
-  const coverUrlRef = useRef<string | null>(null);
-  coverUrlRef.current = coverUrl;
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -248,7 +269,9 @@ export default function StudioEditor({
     return () => {
       mountedRef.current = false;
       const urls = Object.values(sourcesRef.current).map((s) => s.url);
-      if (coverUrlRef.current) urls.push(coverUrlRef.current);
+      const coverUrls = [frameCoverRef.current?.url, photoCoverRef.current?.url].filter(
+        (url): url is string => !!url,
+      );
       setTimeout(() => {
         if (mountedRef.current) return;
         const kept = parkRef.current?.({
@@ -256,11 +279,12 @@ export default function StudioEditor({
           sources: sourcesRef.current,
           ownedUrls: [...Object.values(sourcesRef.current).map((s) => s.url), ...minted],
         });
+        // The covers are this screen's alone either way: a parked edit keeps
+        // the project, not the cover cards.
+        for (const url of coverUrls) URL.revokeObjectURL(url);
         if (!kept) {
           for (const url of urls) URL.revokeObjectURL(url);
           for (const url of minted) URL.revokeObjectURL(url);
-        } else if (coverUrlRef.current) {
-          URL.revokeObjectURL(coverUrlRef.current);
         }
         if (exportedRef.current) {
           for (const layer of inherited) {
@@ -715,24 +739,64 @@ export default function StudioEditor({
 
   // ---- cover --------------------------------------------------------------
 
-  const pickCover = useCallback(async () => {
-    setCoverBusy(true);
+  // The frame on the preview, baked through the same grade and overlays as
+  // the video. Baked now rather than at export, so the card shows exactly
+  // what will go out: a trim made afterwards would put a different moment
+  // at the same timeline time.
+  const takeFrameCover = useCallback(async () => {
+    playback.pause();
+    setCoverBusy("frame");
     setError(null);
     try {
       const time = playback.timeRef.current;
       const blob = await exportCover(project, sources, time);
-      setCoverBlob(blob);
-      setCoverUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return URL.createObjectURL(blob);
-      });
+      const old = frameCoverRef.current;
+      if (old) URL.revokeObjectURL(old.url);
+      setFrameCover({ blob, url: URL.createObjectURL(blob), time });
+      setCoverUse("frame");
       dispatch({ type: "setCoverTime", time });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not grab that frame");
+      setError(err instanceof Error ? err.message : "Couldn't use that frame. Try another.");
     } finally {
-      setCoverBusy(false);
+      setCoverBusy(null);
     }
-  }, [dispatch, playback.timeRef, project, sources]);
+  }, [dispatch, playback, project, sources]);
+
+  const pickCoverPhoto = useCallback(
+    async (file: File) => {
+      playback.pause();
+      setCoverBusy("photo");
+      setError(null);
+      try {
+        const photo = await loadCoverPhoto(file);
+        const old = photoCoverRef.current;
+        if (old) URL.revokeObjectURL(old.url);
+        setPhotoCover(photo);
+        setPhotoFocus(CENTRE_FOCUS);
+        setCoverUse("photo");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Couldn't open that photo. Try another one.");
+      } finally {
+        setCoverBusy(null);
+      }
+    },
+    [playback],
+  );
+
+  const selectFrameCover = useCallback(() => {
+    setCoverUse("frame");
+    // Back on the frame they picked, so the preview shows it.
+    const frame = frameCoverRef.current;
+    if (frame) {
+      playback.pause();
+      playback.seek(frame.time);
+    }
+  }, [playback]);
+
+  const selectPhotoCover = useCallback(() => {
+    playback.pause();
+    setCoverUse("photo");
+  }, [playback]);
 
   // ---- export -------------------------------------------------------------
 
@@ -746,6 +810,23 @@ export default function StudioEditor({
     let stage = "encode";
     try {
       const blob = await exportTimeline(project, sources, setProgress);
+      stage = "cover";
+      let coverBlob: Blob | null = null;
+      if (coverUse === "photo" && photoCover) {
+        // Cropped now, to the frame the video actually came out at — the
+        // Canvas shape may have changed since the photo was picked.
+        try {
+          const { width, height } = outputSize(project, sources);
+          coverBlob = await bakeCoverPhoto(photoCover, photoFocus, width, height);
+        } catch (err) {
+          // Never worth failing the video over: the photo uncropped is still
+          // the seller's chosen cover.
+          console.error("Studio: cover photo crop failed", err);
+          coverBlob = photoCover.blob;
+        }
+      } else if (coverUse === "frame" && frameCover) {
+        coverBlob = frameCover.blob;
+      }
       stage = "handoff";
       const url = URL.createObjectURL(blob);
       const poster = coverBlob
@@ -780,7 +861,7 @@ export default function StudioEditor({
     } finally {
       setExporting(false);
     }
-  }, [coverBlob, onDone, playback, project, sources]);
+  }, [coverUse, frameCover, onDone, photoCover, photoFocus, playback, project, sources]);
 
   // Leaving throws the whole edit away: the project is in memory only, so a
   // mis-tapped chevron on a six-clip cut is unrecoverable. Anything more than
@@ -791,6 +872,8 @@ export default function StudioEditor({
     project.audio.length > 0 ||
     project.layers.length > inherited.length ||
     project.pins.length > 0 ||
+    frameCover !== null ||
+    photoCover !== null ||
     canUndo;
 
   // The two timeline gestures nothing on screen shows. Waits for a second clip,
@@ -1129,11 +1212,17 @@ export default function StudioEditor({
     if (panel === "cover") {
       return (
         <CoverPanel
-          coverTime={project.coverTime}
-          currentTime={playback.time}
-          coverUrl={coverUrl}
+          aspect={findAspect(project.aspectId).ratio}
+          using={coverUse}
+          frameUrl={frameCover?.url ?? null}
+          frameIsHere={!!frameCover && Math.abs(playback.time - frameCover.time) < 0.02}
+          photoUrl={photoCover?.url ?? null}
+          photoFocus={photoFocus}
           busy={coverBusy}
-          onPick={pickCover}
+          onUseFrame={() => void takeFrameCover()}
+          onSelectFrame={selectFrameCover}
+          onChoosePhoto={() => coverPhotoInputRef.current?.click()}
+          onSelectPhoto={selectPhotoCover}
           onDone={() => setPanel(null)}
         />
       );
@@ -1200,6 +1289,17 @@ export default function StudioEditor({
         showGuides={showGuides}
         filterPreviewId={filterPreviewId}
         gradeClipId={targetClip?.id ?? null}
+        cover={
+          // Paused only: pressing play is how they look back at the video.
+          panel === "cover" && coverUse === "photo" && photoCover && !playback.playing ? (
+            <CoverPhotoFrame
+              photo={photoCover}
+              focus={photoFocus}
+              aspect={findAspect(project.aspectId).ratio}
+              onFocus={setPhotoFocus}
+            />
+          ) : null
+        }
       />
 
       {/* Transport row — timecode, play, history, fullscreen. In fullscreen it's
@@ -1390,6 +1490,20 @@ export default function StudioEditor({
         onChange={(e) => {
           handleStickerFiles(e.target.files);
           e.target.value = "";
+        }}
+      />
+      {/* The seller's own cover. The same plain image input as the stickers:
+          a WebView hands it to the phone's own photo picker (WKWebView on iOS,
+          Capacitor's file chooser on Android), so it works in the app too. */}
+      <input
+        ref={coverPhotoInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void pickCoverPhoto(file);
         }}
       />
       <SoundLibrarySheet

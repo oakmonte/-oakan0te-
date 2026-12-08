@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { animateLayer } from "@/lib/studio/layer-anim";
 import { useFittedSize } from "@/hooks/use-fitted-size";
 import LayerOverlay from "@/components/camera/LayerOverlay";
@@ -44,6 +44,9 @@ type Props = {
    *  playhead over clip 1 and clip 3 selected you graded clip 1 by eye and the
    *  filter landed on clip 3. */
   gradeClipId: string | null;
+  /** Drawn over the whole frame, above the video and its overlays — the
+   *  seller's own cover photo while they place it (CoverPhotoFrame). */
+  cover?: ReactNode;
 };
 
 export default function StudioPreview({
@@ -57,6 +60,7 @@ export default function StudioPreview({
   showGuides,
   filterPreviewId,
   gradeClipId,
+  cover,
 }: Props) {
   const areaRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -252,6 +256,8 @@ export default function StudioPreview({
           onSelect={(id) => onSelect(id ? { kind: "pin", id } : null)}
           onUpdate={onUpdatePin}
         />
+
+        {cover}
       </div>
     </div>
   );
