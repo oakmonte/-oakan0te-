@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireStoreOwner } from "@/lib/server-auth";
 import { GRAPH_VERSION } from "@/lib/instagram-graph";
+import { signConnectState } from "@/lib/connect-state.server";
 
 /**
  * Step 1 of the Instagram connect flow: redirect the seller to Instagram.
@@ -10,25 +11,10 @@ import { GRAPH_VERSION } from "@/lib/instagram-graph";
  * is a background worker with no public URL. The worker only picks up the slow
  * media pull afterwards, via import_jobs.
  *
- * State is the storeId signed with an HMAC, exactly as api.shopify.install does
- * it, so the callback can trust the storeId without a round trip to a table of
- * pending OAuth attempts. The signature is what stops someone pointing a
- * callback at another seller's store.
+ * State names this seller and store, signed (connect-state.server.ts); the
+ * connection is only made by a signed-in POST from that same seller
+ * (api.instagram.callback.ts).
  */
-async function hmacHex(secret: string, message: string) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 export const Route = createFileRoute("/api/instagram/connect")({
   server: {
     handlers: {
@@ -39,12 +25,9 @@ export const Route = createFileRoute("/api/instagram/connect")({
       // valid state for any store id. A browser cannot attach an Authorization
       // header to a top-level navigation, so the client posts here and then
       // navigates to the returned `url`.
-      //
-      // STILL OPEN: `state` has no per-session nonce, so it cannot prove the
-      // browser completing the callback is the one that started it. See the
-      // matching note in api.shopify.install.tsx.
+
       POST: async ({ request }: { request: Request }) => {
-        let body: { storeId?: string };
+        let body: { storeId?: string; app?: boolean };
         try {
           body = await request.json();
         } catch {
@@ -64,7 +47,18 @@ export const Route = createFileRoute("/api/instagram/connect")({
           return Response.json({ error: "Instagram is not configured" }, { status: 500 });
         }
 
-        const state = `${storeId}.${await hmacHex(secret, storeId)}`;
+        let state: string;
+        try {
+          state = await signConnectState({
+            provider: "instagram",
+            storeId,
+            userId: owns.value.user.id,
+            app: body.app === true,
+          });
+        } catch (err) {
+          console.error("Instagram connect: could not sign state", err);
+          return Response.json({ error: "Instagram is not configured" }, { status: 500 });
+        }
 
         // Unified login (Facebook Login for Business with an "Instagram Login
         // Compatible" configuration). Meta no longer offers Instagram Business

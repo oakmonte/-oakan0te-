@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireStoreOwner } from "@/lib/server-auth";
+import { signConnectState } from "@/lib/connect-state.server";
 
 // Step 1 of the Shopify connect flow: hand the caller the authorize URL.
 //
@@ -15,19 +16,17 @@ import { requireStoreOwner } from "@/lib/server-auth";
 // because the browser cannot attach an Authorization header to a top-level
 // navigation — the client posts, then navigates to the returned `url`.
 //
-// STILL OPEN: `state` carries no per-session nonce, so it does not prove the
-// browser finishing the callback is the one that started it. An attacker with
-// their own store can still mint a URL for THEIR store and phish a victim into
-// authorising, landing the victim's Shopify token under the attacker's store.
-// Closing that needs a single-use nonce persisted against (user_id, store_id)
-// plus an httpOnly cookie the callback checks. See the security notes.
+// The state names this seller and store, signed (connect-state.server.ts), and
+// the connection is only made by a signed-in POST from that same seller
+// (api.shopify.callback.tsx), so a consent link phished to someone else can't
+// land their Shopify under this store.
 const SHOP_DOMAIN = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i;
 
 export const Route = createFileRoute("/api/shopify/install")({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
-        let body: { shop?: string; storeId?: string };
+        let body: { shop?: string; storeId?: string; app?: boolean };
         try {
           body = await request.json();
         } catch {
@@ -46,28 +45,26 @@ export const Route = createFileRoute("/api/shopify/install")({
         if (!owns.ok) return owns.response;
         const storeId = owns.value.storeId;
 
-        const secret = process.env.SHOPIFY_API_SECRET;
         const clientId = process.env.SHOPIFY_API_KEY;
         const scopes = process.env.SHOPIFY_SCOPES;
         const redirectUri = process.env.SHOPIFY_REDIRECT_URI;
-        if (!secret || !clientId || !scopes || !redirectUri) {
+        if (!process.env.SHOPIFY_API_SECRET || !clientId || !scopes || !redirectUri) {
           console.error("Shopify install: missing SHOPIFY_* environment configuration");
           return Response.json({ error: "Shopify is not configured" }, { status: 500 });
         }
 
-        // sign storeId into state so we don't need a DB table to verify it on callback
-        const key = await crypto.subtle.importKey(
-          "raw",
-          new TextEncoder().encode(secret),
-          { name: "HMAC", hash: "SHA-256" },
-          false,
-          ["sign"],
-        );
-        const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(storeId));
-        const sigHex = Array.from(new Uint8Array(sig))
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join("");
-        const state = `${storeId}.${sigHex}`;
+        let state: string;
+        try {
+          state = await signConnectState({
+            provider: "shopify",
+            storeId,
+            userId: owns.value.user.id,
+            app: body.app === true,
+          });
+        } catch (err) {
+          console.error("Shopify install: could not sign state", err);
+          return Response.json({ error: "Shopify is not configured" }, { status: 500 });
+        }
 
         const params = new URLSearchParams({
           client_id: clientId,

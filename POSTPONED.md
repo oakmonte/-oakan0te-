@@ -96,14 +96,12 @@ They're protected by RLS and server-only routes instead.
 
 ## 2. Needs a decision
 
-### 2.1 OAuth `state` has no per-session nonce
+### 2.1 OAuth `state` bound to the seller · fixed 2026-12-08
 
-`api.shopify.install.tsx`, `api.instagram.connect.ts`. Both are authenticated POSTs, but
-`state` still can't prove the browser finishing the callback is the one that started it — a
-seller with their own account could phish another seller into authorizing and land the
-victim's token under the attacker's store. Fix is a single-use nonce tied to
-`(user_id, store_id)` plus an httpOnly cookie the callback checks. Nothing calls these routes
-in the UI yet, so it's not urgent, but it's the most serious thing still open.
+Shopify / Instagram connect: `state` is signed and names store, user, nonce and expiry
+(`connect-state.server.ts`). The provider's redirect only forwards to `/connect/<provider>`;
+the connection is made by that page's signed-in POST, accepted only from the user the state
+names who still owns the store. App attempts bounce back to the app to finish there.
 
 ### 2.2 Two-factor auth
 

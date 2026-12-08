@@ -1,12 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { encryptField, fieldContext } from "@/lib/field-encryption.server";
 import { GRAPH_BASE, GRAPH_HOST } from "@/lib/instagram-graph";
+import { verifyConnectState } from "@/lib/connect-state.server";
+import { requireStoreOwner } from "@/lib/server-auth";
 
 /**
  * Step 2 of the Instagram connect flow.
  *
- * Exchanges the code for a token, upgrades it to a long-lived one, stores it,
- * and enqueues an import job. It deliberately does NOT pull any media.
+ * GET is where Meta sends the seller back. It finishes nothing: it passes the
+ * browser on to /connect/instagram with every parameter. POST, from that page
+ * with the seller signed in, does the work -- only when the caller is the
+ * seller the state names and still owns the store (connect-state.server.ts).
+ *
+ * The POST exchanges the code for a token, upgrades it to a long-lived one,
+ * stores it, and enqueues an import job. It deliberately does NOT pull any
+ * media.
  *
  * The previous implementation (oakmonte-backend/ig-mmu/ig-server.js) downloaded
  * every post and uploaded it to Bunny inside this request. That fails two ways:
@@ -15,22 +23,6 @@ import { GRAPH_BASE, GRAPH_HOST } from "@/lib/instagram-graph";
  * retry. Handing the work to import_jobs makes the redirect instant and the
  * work resumable.
  */
-async function hmacHex(secret: string, message: string) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-const APP_URL = "https://oakmonte.store";
-
 /**
  * Which Instagram account did the seller connect? Unified login's token can
  * be a Facebook user token or a business system-user token, and each exposes
@@ -67,11 +59,12 @@ async function findInstagramUserId(token: string): Promise<string | null> {
   return null;
 }
 
+function done(path: string) {
+  return Response.json({ redirect: path });
+}
+
 function fail(reason: string) {
-  return Response.redirect(
-    `${APP_URL}/store/products?instagram=error&reason=${encodeURIComponent(reason)}`,
-    302,
-  );
+  return done(`/store/products?instagram=error&reason=${encodeURIComponent(reason)}`);
 }
 
 export const Route = createFileRoute("/api/instagram/callback")({
@@ -79,10 +72,25 @@ export const Route = createFileRoute("/api/instagram/callback")({
     handlers: {
       GET: async ({ request }: { request: Request }) => {
         const url = new URL(request.url);
-        const code = url.searchParams.get("code");
-        const state = url.searchParams.get("state");
-        const error = url.searchParams.get("error");
-        const errorDescription = url.searchParams.get("error_description");
+        return new Response(null, {
+          status: 302,
+          headers: { Location: `/connect/instagram${url.search}`, "Cache-Control": "no-store" },
+        });
+      },
+
+      POST: async ({ request }: { request: Request }) => {
+        let body: { query?: string };
+        try {
+          body = await request.json();
+        } catch {
+          return Response.json({ error: "Invalid request body" }, { status: 400 });
+        }
+        const params = new URLSearchParams(
+          typeof body.query === "string" ? body.query.slice(0, 4000) : "",
+        );
+        const code = params.get("code");
+        const error = params.get("error");
+        const errorDescription = params.get("error_description");
 
         // The seller pressed Cancel on Instagram's consent screen.
         if (error) {
@@ -90,7 +98,7 @@ export const Route = createFileRoute("/api/instagram/callback")({
           return fail(errorDescription ?? error);
         }
 
-        if (!code || !state) return fail("missing code or state");
+        if (!code) return fail("missing code");
 
         const secret = process.env.IG_APP_SECRET;
         const appId = process.env.IG_APP_ID;
@@ -101,10 +109,16 @@ export const Route = createFileRoute("/api/instagram/callback")({
           return fail("Instagram is not configured");
         }
 
-        const [storeId, providedSig] = state.split(".");
-        if (!storeId || !providedSig) return fail("invalid state");
-        if ((await hmacHex(secret, storeId)) !== providedSig)
-          return fail("state verification failed");
+        // Our state: who started this, for which store. Then the caller must
+        // be that seller, still owning that store.
+        const state = await verifyConnectState(params.get("state"), "instagram");
+        if (!state) return fail("This connection expired. Start it again.");
+        const owns = await requireStoreOwner(request, state.storeId);
+        if (!owns.ok) return owns.response;
+        if (owns.value.user.id !== state.userId) {
+          return fail("This Instagram approval was started by another account.");
+        }
+        const storeId = state.storeId;
 
         // ---- exchange the code for a token (unified login) -----------------
         // Unified login codes exchange on graph.facebook.com; the old
@@ -214,16 +228,10 @@ export const Route = createFileRoute("/api/instagram/callback")({
           // the whole thing failed — the seller can trigger an import again
           // without reconnecting.
           console.error("Failed to enqueue Instagram import:", jobError.message);
-          return Response.redirect(
-            `${APP_URL}/store/products?instagram=connected&import=failed`,
-            302,
-          );
+          return done("/store/products?instagram=connected&import=failed");
         }
 
-        return Response.redirect(
-          `${APP_URL}/store/products?instagram=connected&job=${job.id}`,
-          302,
-        );
+        return done(`/store/products?instagram=connected&job=${job.id}`);
       },
     },
   },

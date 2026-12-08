@@ -60,6 +60,7 @@ import { Route as ApiSoundsRouteImport } from './routes/api.sounds'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as CheckoutProductIdRouteImport } from './routes/checkout.$productId'
 import { Route as CheckoutCartRouteImport } from './routes/checkout.cart'
+import { Route as ConnectProviderRouteImport } from './routes/connect.$provider'
 import { Route as CreateIndexRouteImport } from './routes/create.index'
 import { Route as CreateAfterShotRouteImport } from './routes/create.after-shot'
 import { Route as CreateDraftsRouteImport } from './routes/create.drafts'
@@ -418,6 +419,11 @@ const CheckoutProductIdRoute = CheckoutProductIdRouteImport.update({
 const CheckoutCartRoute = CheckoutCartRouteImport.update({
   id: '/checkout/cart',
   path: '/checkout/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectProviderRoute = ConnectProviderRouteImport.update({
+  id: '/connect/$provider',
+  path: '/connect/$provider',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CreateIndexRoute = CreateIndexRouteImport.update({
@@ -997,6 +1003,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/$productId': typeof CheckoutProductIdRoute
   '/checkout/cart': typeof CheckoutCartRoute
+  '/connect/$provider': typeof ConnectProviderRoute
   '/create/after-shot': typeof CreateAfterShotRouteWithChildren
   '/create/drafts': typeof CreateDraftsRoute
   '/create/photo-editor': typeof CreatePhotoEditorRoute
@@ -1150,6 +1157,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/$productId': typeof CheckoutProductIdRoute
   '/checkout/cart': typeof CheckoutCartRoute
+  '/connect/$provider': typeof ConnectProviderRoute
   '/create/drafts': typeof CreateDraftsRoute
   '/create/photo-editor': typeof CreatePhotoEditorRoute
   '/create/store-piece': typeof CreateStorePieceRoute
@@ -1306,6 +1314,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/checkout/$productId': typeof CheckoutProductIdRoute
   '/checkout/cart': typeof CheckoutCartRoute
+  '/connect/$provider': typeof ConnectProviderRoute
   '/create/after-shot': typeof CreateAfterShotRouteWithChildren
   '/create/drafts': typeof CreateDraftsRoute
   '/create/photo-editor': typeof CreatePhotoEditorRoute
@@ -1464,6 +1473,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/checkout/$productId'
     | '/checkout/cart'
+    | '/connect/$provider'
     | '/create/after-shot'
     | '/create/drafts'
     | '/create/photo-editor'
@@ -1617,6 +1627,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/checkout/$productId'
     | '/checkout/cart'
+    | '/connect/$provider'
     | '/create/drafts'
     | '/create/photo-editor'
     | '/create/store-piece'
@@ -1772,6 +1783,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/checkout/$productId'
     | '/checkout/cart'
+    | '/connect/$provider'
     | '/create/after-shot'
     | '/create/drafts'
     | '/create/photo-editor'
@@ -1929,6 +1941,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   CheckoutProductIdRoute: typeof CheckoutProductIdRoute
   CheckoutCartRoute: typeof CheckoutCartRoute
+  ConnectProviderRoute: typeof ConnectProviderRoute
   LearnSlugRoute: typeof LearnSlugRoute
   MessagesChatIdRoute: typeof MessagesChatIdRoute
   OrderOrderIdRoute: typeof OrderOrderIdRoute
@@ -2341,6 +2354,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout/cart'
       fullPath: '/checkout/cart'
       preLoaderRoute: typeof CheckoutCartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect/$provider': {
+      id: '/connect/$provider'
+      path: '/connect/$provider'
+      fullPath: '/connect/$provider'
+      preLoaderRoute: typeof ConnectProviderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/create/': {
@@ -3325,6 +3345,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   CheckoutProductIdRoute: CheckoutProductIdRoute,
   CheckoutCartRoute: CheckoutCartRoute,
+  ConnectProviderRoute: ConnectProviderRoute,
   LearnSlugRoute: LearnSlugRoute,
   MessagesChatIdRoute: MessagesChatIdRoute,
   OrderOrderIdRoute: OrderOrderIdRoute,

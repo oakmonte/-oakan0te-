@@ -68,6 +68,20 @@ export function appBounceUrl(url: URL, android: boolean): string {
   return `${APP_SCHEME}://auth/callback?${query}`;
 }
 
+/** A seller's Shopify / Instagram connect, started in the app, comes back
+ *  to /connect/<provider> in the phone's browser (connect-state.server.ts).
+ *  That page sends it on here, to finish in the app where the seller is
+ *  signed in. Same shapes as appBounceUrl. */
+export const CONNECT_RETURN_PATH = /^\/connect\/(shopify|instagram)$/;
+
+export function appConnectBounceUrl(provider: string, search: string, android: boolean): string {
+  const query = search.replace(/^\?/, "");
+  if (android) {
+    return `intent://connect/${provider}?${query}#Intent;scheme=${APP_SCHEME};package=${APP_SCHEME};end`;
+  }
+  return `${APP_SCHEME}://connect/${provider}?${query}`;
+}
+
 /** The same-origin path to load in the app's WebView for a URL the app was
  *  opened with, or null when it isn't one of ours.
  *
@@ -89,6 +103,7 @@ export function appReturnPath(incoming: string, siteOrigin: string): string | nu
 
   // store.oakmonte.app://auth/callback parses as host "auth", path "/callback".
   const path = isCustomScheme ? `/${url.host}${url.pathname}` : url.pathname;
+  if (CONNECT_RETURN_PATH.test(path)) return `${path}${url.search}`;
   if (path !== "/auth/callback") {
     // Any other link into the site (none are claimed yet) just opens there.
     return isOurSite ? `${url.pathname}${url.search}${url.hash}` : null;

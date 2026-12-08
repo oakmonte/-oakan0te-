@@ -273,7 +273,7 @@ function ProductsUpload() {
       const res = await authedFetch("/api/shopify/install", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shop: domain, storeId }),
+        body: JSON.stringify({ shop: domain, storeId, app: isNativeApp() }),
       });
       const data = await res.json();
       if (!res.ok || !data.url) throw new Error(data.error ?? "Could not start Shopify connect");
@@ -282,7 +282,9 @@ function ProductsUpload() {
       if (isNativeApp()) {
         // The app can't navigate away to myshopify.com (it would land in
         // Chrome and leave this page spinning). Approve in the phone's browser
-        // instead; when it closes, the server already has the connection.
+        // instead; the approval comes back to the app at /connect/shopify,
+        // which finishes it here, signed in. Closed without approving: the
+        // page stays, and this re-reads the connections as before.
         await openSignInBrowser(data.url);
         const next = await loadConnections();
         if (next) setConnected(next);

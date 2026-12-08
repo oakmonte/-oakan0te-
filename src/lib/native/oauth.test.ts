@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { appBounceUrl, appReturnPath, isAppReturn, returnParams } from "./oauth";
+import {
+  appBounceUrl,
+  appConnectBounceUrl,
+  appReturnPath,
+  isAppReturn,
+  returnParams,
+} from "./oauth";
 
 const SITE = "https://oakmonte.store";
 
@@ -90,5 +96,23 @@ describe("appReturnPath", () => {
     expect(appReturnPath("https://evil.example/auth/callback#id_token=t", SITE)).toBeNull();
     expect(appReturnPath("store.oakmonte.app://somewhere/else", SITE)).toBeNull();
     expect(appReturnPath("not a url", SITE)).toBeNull();
+  });
+});
+
+describe("connect returns", () => {
+  test("bounces a connect back to the app", () => {
+    expect(appConnectBounceUrl("shopify", "?code=c&state=app.x", true)).toBe(
+      "intent://connect/shopify?code=c&state=app.x#Intent;scheme=store.oakmonte.app;package=store.oakmonte.app;end",
+    );
+    expect(appConnectBounceUrl("instagram", "code=c", false)).toBe(
+      "store.oakmonte.app://connect/instagram?code=c",
+    );
+  });
+
+  test("loads the app's connect return as /connect/<provider>", () => {
+    expect(appReturnPath("store.oakmonte.app://connect/shopify?code=c&state=app.x", SITE)).toBe(
+      "/connect/shopify?code=c&state=app.x",
+    );
+    expect(appReturnPath("store.oakmonte.app://connect/evil?code=c", SITE)).toBeNull();
   });
 });
