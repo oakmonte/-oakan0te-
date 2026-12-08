@@ -80,6 +80,7 @@ function accountNameOf(meta: Record<string, unknown> | undefined): string | null
  *  the order. The page above it owns the summary of what's being bought. */
 export function DeliveryCheckout({
   lines,
+  storeId,
   offerId,
   subtotal,
   subtotalLabel,
@@ -87,6 +88,9 @@ export function DeliveryCheckout({
   onOrderCreated,
 }: {
   lines: CheckoutLines;
+  /** The store being bought from, for the seller's Growth page (how many
+   *  opened checkout and left before Pay). Null until the page knows it. */
+  storeId: string | null;
   /** An accepted offer: the order is charged its agreed price. */
   offerId?: string;
   /** Naira, the page's own reading of the items. Null hides the totals (the
@@ -167,12 +171,15 @@ export function DeliveryCheckout({
   // Effects compare by value, not identity: callers build `lines` inline.
   const linesKey = JSON.stringify(lines);
 
+  // Once the store is known, so the seller's count can find it.
   useEffect(() => {
+    if (!storeId) return;
     const l = JSON.parse(linesKey) as CheckoutLines;
     track("checkout_started", {
+      store_id: storeId,
       product_ids: "productId" in l ? [l.productId] : l.items.map((i) => i.productId),
     });
-  }, [linesKey]);
+  }, [linesKey, storeId]);
 
   useEffect(() => {
     void loadAllStates();
@@ -461,6 +468,7 @@ export function DeliveryCheckout({
       leaving = true;
       // Ids and the amount only: nothing the buyer typed.
       track("order_placed", {
+        store_id: storeId,
         product_ids: "productId" in lines ? [lines.productId] : lines.items.map((i) => i.productId),
         items_total_naira: itemsTotal,
       });

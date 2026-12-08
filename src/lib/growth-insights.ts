@@ -216,9 +216,17 @@ export type GrowthData = {
  *  (PostHog; lib/posthog-query.server.ts). */
 export type Visitors = Record<PeriodDays, { current: number; previous: number }>;
 
-/** What /api/store/growth answers: visitors is null when PostHog isn't set
- *  up or didn't answer in time, and the page leaves it out. */
-export type GrowthResponse = GrowthData & { visitors: Visitors | null };
+/** People who opened the store's checkout, and how many of them left before
+ *  tapping Pay (PostHog; lib/posthog-query.server.ts). */
+export type CheckoutCounts = Record<PeriodDays, { opened: number; leftBeforePay: number }>;
+
+/** What /api/store/growth answers: visitors and checkout are null when
+ *  PostHog isn't set up or didn't answer in time, and the page leaves them
+ *  out. */
+export type GrowthResponse = GrowthData & {
+  visitors: Visitors | null;
+  checkout: CheckoutCounts | null;
+};
 
 // --- Helpers -----------------------------------------------------------------------
 

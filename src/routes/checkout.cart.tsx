@@ -153,6 +153,7 @@ function CartCheckoutPage() {
 
       <DeliveryCheckout
         lines={orderLines}
+        storeId={store ?? null}
         subtotal={subtotal}
         subtotalLabel={count === 1 ? "Item" : `Items (${count})`}
         blockedReason={
