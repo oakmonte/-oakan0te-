@@ -61,8 +61,7 @@ orders release too. Open: failed transfers stay "owed" with a note and need a ma
 `/messages` is built against the direct-messages migrations (conversations, messages, reactions,
 blocks, reports, private `chat-media` bucket — RLS on every table from the start), **applied**
 (`add_direct_messages` / `harden_direct_messages` are in the database's migration history).
-Types were regenerated 2026-12-08; still to do: delete the hand-written rows in
-`src/lib/chat/db.ts` in favour of the generated ones. Typing indicators ride public broadcast channels keyed by user id — fine
+Types regenerated 2026-12-08; `src/lib/chat/db.ts` now builds its rows on them. Typing indicators ride public broadcast channels keyed by user id — fine
 for launch, move to private Realtime channels later.
 
 Read receipts: `20260929120000_read_receipts_setting.sql` was **applied 2026-10-02 by pasting
@@ -186,7 +185,7 @@ server-side by `requireStaff()` in `src/lib/staff.server.ts` against `public.sta
 one `admin` row. Add staff with
 `insert into public.staff_members (user_id, role) values ('<auth user id>', 'support');`.
 Audit trail: `public.staff_actions` (replies, stores created, every open-as-client link).
-Types regenerated and `staff.server.ts` on typed `.from(...)` (2026-12-08). Not done: PostHog (deferred by Diadem, 2026-11-09);
+Types regenerated and `staff.server.ts` on typed `.from(...)` (2026-12-08). PostHog is live on production (keys set 2026-12-08; not on the preview twin, so test orders stay out of the numbers). Not done:
 the inbox only groups the newest 2000 support messages (see `api.staff.inbox.ts`).
 
 ### 3.4 A video draft loses its saved sound track

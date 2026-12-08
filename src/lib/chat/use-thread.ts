@@ -696,6 +696,8 @@ export function useSupportThread(
               body: text.trim(),
               sender: "user",
               created_at: new Date().toISOString(),
+              media_path: null,
+              media_meta: null,
             },
             me,
           ),
@@ -717,7 +719,15 @@ export function useSupportThread(
         const body = index === 0 ? caption.trim() : "";
         const optimistic: ChatMessage = {
           ...fromSupportRow(
-            { id, user_id: me, body, sender: "user", created_at: new Date().toISOString() },
+            {
+              id,
+              user_id: me,
+              body,
+              sender: "user",
+              created_at: new Date().toISOString(),
+              media_path: null,
+              media_meta: null,
+            },
             me,
           ),
           kind: "image",

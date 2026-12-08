@@ -16,17 +16,10 @@ import {
   MY_SUPABASE_URL,
 } from "@/lib/integrations/my-supabase/config";
 import { bearer, getRequestUser } from "@/lib/server-auth";
-import type { Json } from "@/lib/integrations/my-supabase/types";
-import type {
-  ConversationKind,
-  InboxRow,
-  MessageKind,
-  MessageRow,
-  MessagingDatabase,
-  SupportMessageRow,
-} from "./db";
+import type { Database, Json } from "@/lib/integrations/my-supabase/types";
+import type { ConversationKind, InboxRow, MessageKind, MessageRow, SupportMessageRow } from "./db";
 
-export type ChatDb = SupabaseClient<MessagingDatabase>;
+export type ChatDb = SupabaseClient<Database>;
 
 /** Longest message body, in characters. */
 export const MAX_BODY_CHARS = 4000;
@@ -57,7 +50,7 @@ export async function requireCaller(
   const token = bearer(request);
   const user = token ? await getRequestUser(request) : null;
   if (!token || !user) return { ok: false, response: chatError("Not signed in", 401) };
-  const db = createClient<MessagingDatabase>(MY_SUPABASE_URL, MY_SUPABASE_PUBLISHABLE_KEY, {
+  const db = createClient<Database>(MY_SUPABASE_URL, MY_SUPABASE_PUBLISHABLE_KEY, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
