@@ -4,6 +4,7 @@ import {
   buyerKey,
   cantBuy,
   isBuyable,
+  leftAtCheckout,
   lowStock,
   notInVideo,
   notSelling,
@@ -14,6 +15,7 @@ import {
   type GrowthOrder,
   type GrowthProduct,
   type GrowthVariant,
+  type UnpaidOrder,
 } from "./growth-insights";
 
 // 2026-12-07 12:00 Lagos (11:00 UTC).
@@ -349,5 +351,121 @@ describe("percentChange", () => {
     expect(percentChange(150, 100)).toBe(50);
     expect(percentChange(50, 100)).toBe(-50);
     expect(percentChange(5, 0)).toBeNull();
+  });
+});
+
+describe("leftAtCheckout", () => {
+  const w = periodWindows(30, NOW);
+  const unpaid = (over: Partial<UnpaidOrder> = {}): UnpaidOrder => ({
+    id: over.id ?? "u1",
+    created_at: daysAgo(2),
+    items_total_kobo: 2_000_000,
+    buyer_id: null,
+    guest_email: "ada@example.com",
+    name: "Ada Obi",
+    phone: "+2348031234567",
+    items: [
+      {
+        product_id: "p1",
+        title: "Ankara dress",
+        image_url: null,
+        unit_price_kobo: 2_000_000,
+        quantity: 1,
+      },
+    ],
+    ...over,
+  });
+
+  test("one person's tries are one row, shown by the latest", () => {
+    const out = leftAtCheckout(
+      [
+        unpaid({ id: "a", created_at: daysAgo(3) }),
+        // Same phone, the second time signed in.
+        unpaid({ id: "b", created_at: daysAgo(1), phone: "+2348031234567", buyer_id: "acc" }),
+      ],
+      [],
+      w.current,
+      NOW,
+    );
+    expect(out.people).toBe(1);
+    expect(out.leavers.rows[0].orderId).toBe("b");
+    expect(out.leavers.rows[0].tries).toBe(2);
+    expect(out.kobo).toBe(2_000_000);
+    expect(out.pieces.rows[0]).toMatchObject({ productId: "p1", people: 1, kobo: 2_000_000 });
+  });
+
+  test("someone who paid after their last try came back, and isn't listed", () => {
+    const out = leftAtCheckout(
+      [unpaid({ created_at: daysAgo(3) })],
+      [{ created_at: daysAgo(2), buyer_id: null, guest_email: "ADA@example.com" }],
+      w.current,
+      NOW,
+    );
+    expect(out.people).toBe(0);
+    expect(out.cameBack).toBe(1);
+    expect(out.leavers.total).toBe(0);
+  });
+
+  test("a paid order before the try doesn't count as coming back", () => {
+    const out = leftAtCheckout(
+      [unpaid({ created_at: daysAgo(1) })],
+      [{ created_at: daysAgo(5), buyer_id: null, guest_email: "ada@example.com" }],
+      w.current,
+      NOW,
+    );
+    expect(out.people).toBe(1);
+    expect(out.cameBack).toBe(0);
+  });
+
+  test("a try under an hour old may still be paid, so it waits", () => {
+    const recent = new Date(NOW.getTime() - 20 * 60 * 1000).toISOString();
+    expect(leftAtCheckout([unpaid({ created_at: recent })], [], w.current, NOW).people).toBe(0);
+  });
+
+  test("tries outside the period are left out", () => {
+    expect(leftAtCheckout([unpaid({ created_at: daysAgo(45) })], [], w.current, NOW).people).toBe(
+      0,
+    );
+  });
+
+  test("pieces are ranked by how many people left them", () => {
+    const shoe = {
+      product_id: "p2",
+      title: "Slides",
+      image_url: null,
+      unit_price_kobo: 500_000,
+      quantity: 2,
+    };
+    const out = leftAtCheckout(
+      [
+        unpaid({ id: "a", phone: "+2348030000001", guest_email: "a@x.com", items: [shoe] }),
+        unpaid({ id: "b", phone: "+2348030000002", guest_email: "b@x.com", items: [shoe] }),
+        unpaid({ id: "c", phone: "+2348030000003", guest_email: "c@x.com" }),
+      ],
+      [],
+      w.current,
+      NOW,
+    );
+    expect(out.people).toBe(3);
+    expect(out.pieces.rows.map((p) => [p.productId, p.people, p.kobo])).toEqual([
+      ["p2", 2, 2_000_000],
+      ["p1", 1, 2_000_000],
+    ]);
+  });
+
+  test("buildGrowth puts it on every period", () => {
+    const g = buildGrowth({
+      orders: [],
+      history: [],
+      products: [],
+      posts: [],
+      pendingOffers: 0,
+      unpaid: [unpaid({ created_at: daysAgo(10) })],
+      truncated: false,
+      now: NOW,
+    });
+    expect(g.periods[7].leftAtCheckout.people).toBe(0);
+    expect(g.periods[30].leftAtCheckout.people).toBe(1);
+    expect(g.periods[90].leftAtCheckout.people).toBe(1);
   });
 });

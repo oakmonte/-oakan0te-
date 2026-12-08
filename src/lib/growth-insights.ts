@@ -26,6 +26,9 @@ export const LOW_STOCK_AT = 3;
  *  selling". Younger than this and it simply hasn't had a chance yet. */
 export const NOT_SELLING_MIN_AGE_DAYS = 14;
 export const NOT_SELLING_DAYS = 30;
+/** An unpaid order this old has been left: younger, the buyer may still be
+ *  on Paystack's page or waiting on a bank transfer. */
+export const LEFT_AFTER_MS = 60 * 60 * 1000;
 
 // --- Inputs (rows as api.store.growth.ts loads them) ---------------------------
 
@@ -77,6 +80,20 @@ export type GrowthProduct = {
   variants: GrowthVariant[];
 };
 
+/** An order the buyer filled in and tapped Pay on, but never paid
+ *  (awaiting_payment). Name and phone are what they typed at checkout; the
+ *  phone is in +234... form when it parses. */
+export type UnpaidOrder = {
+  id: string;
+  created_at: string;
+  items_total_kobo: number;
+  buyer_id: string | null;
+  guest_email: string | null;
+  name: string;
+  phone: string | null;
+  items: GrowthOrderItem[];
+};
+
 /** A published post and the products it links (post_product_tags). */
 export type GrowthPost = { created_at: string; productIds: string[] };
 
@@ -88,6 +105,8 @@ export type GrowthInput = {
   products: GrowthProduct[];
   posts: GrowthPost[];
   pendingOffers: number;
+  /** Unpaid orders of the last 2 x 90 days, the seller's own excluded. */
+  unpaid?: UnpaidOrder[];
   /** A load hit its ceiling: the numbers are a floor, and the page says so. */
   truncated: boolean;
   now: Date;
@@ -121,12 +140,48 @@ export type VideoSales = {
   orders: number;
 };
 
+/** One person who got as far as tapping Pay and left, shown by their latest
+ *  try. */
+export type CheckoutLeaver = {
+  /** The latest try, which the seller can open in Orders. */
+  orderId: string;
+  name: string;
+  phone: string | null;
+  at: string;
+  /** Times they tapped Pay in the period. More than one usually means the
+   *  payment itself gave them trouble. */
+  tries: number;
+  itemsKobo: number;
+  items: { productId: string | null; title: string; imageUrl: string | null; quantity: number }[];
+};
+
+export type LeftPiece = {
+  productId: string | null;
+  title: string;
+  imageUrl: string | null;
+  /** People who left it at checkout. */
+  people: number;
+  /** What it would have come to (their latest try's price x quantity). */
+  kobo: number;
+};
+
+export type LeftAtCheckout = {
+  people: number;
+  /** What was in their bags (pieces only, no delivery). */
+  kobo: number;
+  /** Left once, then came back and paid for an order later. Not in `people`. */
+  cameBack: number;
+  leavers: List<CheckoutLeaver>;
+  pieces: List<LeftPiece>;
+};
+
 export type PeriodStats = {
   days: PeriodDays;
   current: Totals;
   previous: Totals;
   bestSellers: ProductSales[];
   fromVideos: VideoSales;
+  leftAtCheckout: LeftAtCheckout;
 };
 
 export type ProductRef = { productId: string; title: string; imageUrl: string | null };
@@ -336,6 +391,124 @@ export function videoSales(
   return out;
 }
 
+/** People who filled in checkout and tapped Pay but never paid, and the pieces
+ *  they left. One person's tries are one row (same phone, account or email).
+ *  Someone who paid for an order after their latest try came back: counted
+ *  apart, not listed. */
+export function leftAtCheckout(
+  unpaid: UnpaidOrder[],
+  history: BuyerHistoryRow[],
+  window: { start: number; end: number },
+  now: Date,
+): LeftAtCheckout {
+  const lastPaidAt = new Map<string, number>();
+  for (const h of history) {
+    const key = buyerKey(h);
+    if (!key) continue;
+    const at = ms(h.created_at);
+    if (at > (lastPaidAt.get(key) ?? -Infinity)) lastPaidAt.set(key, at);
+  }
+
+  const cutoff = now.getTime() - LEFT_AFTER_MS;
+  type Group = { tries: UnpaidOrder[]; keys: Set<string> };
+  const groups: Group[] = [];
+  const byKey = new Map<string, Group>();
+  for (const o of unpaid) {
+    const at = ms(o.created_at);
+    if (at < window.start || at >= window.end || at > cutoff) continue;
+    const phone = o.phone?.replace(/\D/g, "");
+    const keys = [phone ? `phone:${phone}` : null, buyerKey(o)].filter(
+      (k): k is string => k !== null,
+    );
+    let group = keys.map((k) => byKey.get(k)).find(Boolean);
+    if (!group) {
+      group = { tries: [], keys: new Set() };
+      groups.push(group);
+    }
+    group.tries.push(o);
+    for (const k of keys) {
+      group.keys.add(k);
+      byKey.set(k, group);
+    }
+  }
+
+  const out: LeftAtCheckout = {
+    people: 0,
+    kobo: 0,
+    cameBack: 0,
+    leavers: { rows: [], total: 0 },
+    pieces: { rows: [], total: 0 },
+  };
+  const leavers: CheckoutLeaver[] = [];
+  const pieces = new Map<string, LeftPiece & { latest: number }>();
+  for (const g of groups) {
+    const latest = g.tries.reduce((a, b) => (ms(b.created_at) > ms(a.created_at) ? b : a));
+    const latestAt = ms(latest.created_at);
+    const paidLater = [...g.keys].some((k) => (lastPaidAt.get(k) ?? -Infinity) > latestAt);
+    if (paidLater) {
+      out.cameBack += 1;
+      continue;
+    }
+    out.people += 1;
+    out.kobo += latest.items_total_kobo;
+    leavers.push({
+      orderId: latest.id,
+      name: latest.name.trim() || "A buyer",
+      phone: latest.phone,
+      at: latest.created_at,
+      tries: g.tries.length,
+      itemsKobo: latest.items_total_kobo,
+      items: latest.items.map((it) => ({
+        productId: it.product_id,
+        title: it.title,
+        imageUrl: it.image_url,
+        quantity: it.quantity,
+      })),
+    });
+    // Each piece once per person, priced as they last saw it.
+    const seen = new Set<string>();
+    for (const o of g.tries) {
+      const at = ms(o.created_at);
+      for (const it of o.items) {
+        const key = it.product_id ?? `title:${it.title}`;
+        let row = pieces.get(key);
+        if (!row) {
+          row = {
+            productId: it.product_id,
+            title: it.title,
+            imageUrl: it.image_url,
+            people: 0,
+            kobo: 0,
+            latest: -Infinity,
+          };
+          pieces.set(key, row);
+        }
+        if (!seen.has(key)) {
+          seen.add(key);
+          row.people += 1;
+        }
+        if (o === latest) row.kobo += it.unit_price_kobo * it.quantity;
+        if (at >= row.latest) {
+          row.latest = at;
+          row.title = it.title;
+          row.imageUrl = it.image_url ?? row.imageUrl;
+        }
+      }
+    }
+  }
+  out.leavers = take(
+    leavers.sort((a, b) => ms(b.at) - ms(a.at)),
+    10,
+  );
+  out.pieces = take(
+    [...pieces.values()]
+      .map(({ latest: _latest, ...row }) => row)
+      .sort((a, b) => b.people - a.people || b.kobo - a.kobo || a.title.localeCompare(b.title)),
+    8,
+  );
+  return out;
+}
+
 // --- Catalogue checks -----------------------------------------------------------------
 
 /** Sizes/colours of live pieces about to run out, or already out while the
@@ -427,6 +600,7 @@ export function buildGrowth(input: GrowthInput): GrowthData {
       previous: totals(orders, w.previous, firstOrderAt),
       bestSellers: productSales(orders, w.current).slice(0, 5),
       fromVideos: videoSales(orders, posts, w.current),
+      leftAtCheckout: leftAtCheckout(input.unpaid ?? [], history, w.current, now),
     };
   }
 
