@@ -23,7 +23,7 @@ export function ListPicker({
   const query = q.trim().toLowerCase();
   const shown = query
     ? items.filter((i) => i.name.toLowerCase().includes(query))
-    : items.slice(0, 200);
+    : items.slice(0, 300);
   const exact = items.some((i) => i.name.toLowerCase() === query);
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-white">

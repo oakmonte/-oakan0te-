@@ -1,4 +1,10 @@
-import { isValidPhoneNumber, type CountryCode } from "libphonenumber-js/mobile";
+import {
+  getCountries,
+  getCountryCallingCode,
+  isValidPhoneNumber,
+  parsePhoneNumberFromString,
+  type CountryCode,
+} from "libphonenumber-js/mobile";
 
 /** Characters a phone field accepts while typing: digits, a leading +,
  *  spaces, dashes and brackets. */
@@ -29,4 +35,74 @@ export function isValidPhone(phone: string, country: string | null | undefined =
   } catch {
     return false;
   }
+}
+
+/** The number in full international form (+2348031234567), judged against
+ *  `country` unless it carries its own +code. Null when it isn't a valid
+ *  mobile number. What checkout sends, so the server can check it whatever
+ *  country the delivery address is in. */
+export function phoneE164(phone: string, country: string = "NG"): string | null {
+  if (!isValidPhone(phone, country)) return null;
+  const parsed = parsePhoneNumberFromString(phone.trim(), country.toUpperCase() as CountryCode);
+  return parsed?.number ?? null;
+}
+
+/** The country a number typed with its own +code belongs to. The picked
+ *  country wins whenever it shares that code: +44 is the UK as well as
+ *  Guernsey and Jersey, +1 the US as well as Canada. Null when the number
+ *  has no +code or the code says nothing more specific. */
+export function phoneCountryOf(phone: string, picked: string): string | null {
+  const trimmed = phone.trim();
+  if (!trimmed.startsWith("+")) return null;
+  const parsed = parsePhoneNumberFromString(trimmed);
+  if (!parsed) return null;
+  try {
+    if (getCountryCallingCode(picked.toUpperCase() as CountryCode) === parsed.countryCallingCode) {
+      return picked.toUpperCase();
+    }
+  } catch {
+    // Not a country libphonenumber knows: go by the number.
+  }
+  return parsed.country ?? null;
+}
+
+export type DialCountry = { code: string; name: string; dial: string; flag: string };
+
+/** A country's flag emoji, from its two-letter code. */
+function flagOf(code: string): string {
+  return String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
+}
+
+let dialList: DialCountry[] | null = null;
+
+/** Every country with a dialling code, by English name. */
+export function dialCountries(): DialCountry[] {
+  if (dialList) return dialList;
+  let names: Intl.DisplayNames | null = null;
+  try {
+    names = new Intl.DisplayNames(["en"], { type: "region" });
+  } catch {
+    // Very old browser: codes stand in for names.
+  }
+  dialList = getCountries()
+    .map((code) => ({
+      code,
+      name: names?.of(code) ?? code,
+      dial: getCountryCallingCode(code),
+      flag: flagOf(code),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return dialList;
+}
+
+export function dialCountry(code: string): DialCountry {
+  const upper = code.toUpperCase();
+  return (
+    dialCountries().find((c) => c.code === upper) ?? {
+      code: "NG",
+      name: "Nigeria",
+      dial: "234",
+      flag: flagOf("NG"),
+    }
+  );
 }

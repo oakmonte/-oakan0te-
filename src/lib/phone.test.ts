@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isValidPhone, phoneInput } from "./phone";
+import { dialCountries, isValidPhone, phoneCountryOf, phoneE164, phoneInput } from "./phone";
 
 test("Nigerian numbers", () => {
   for (const ok of [
@@ -42,4 +42,26 @@ test("a +code wins over the picked country", () => {
 test("typing filter", () => {
   expect(phoneInput("+234 (803) 123-4567abc")).toBe("+234 (803) 123-4567");
   expect(phoneInput("1".repeat(40)).length).toBe(20);
+});
+
+test("checkout sends the number in international form, judged by its own country", () => {
+  expect(phoneE164("0803 123 4567")).toBe("+2348031234567");
+  expect(phoneE164("07911 123456", "GB")).toBe("+447911123456");
+  expect(phoneE164("024 412 3456", "GH")).toBe("+233244123456");
+  // Its own +code wins over the picked country.
+  expect(phoneE164("+44 7911 123456", "NG")).toBe("+447911123456");
+  // A digit too many is still wrong.
+  expect(phoneE164("081699197068")).toBeNull();
+});
+
+test("a +code shows its country, the picked one when they share it", () => {
+  expect(phoneCountryOf("+233244123456", "NG")).toBe("GH");
+  expect(phoneCountryOf("+447911123456", "GB")).toBe("GB");
+  expect(phoneCountryOf("08031234567", "NG")).toBeNull();
+});
+
+test("every country can be picked", () => {
+  const list = dialCountries();
+  expect(list.length).toBeGreaterThan(200);
+  expect(list.find((c) => c.code === "US")?.dial).toBe("1");
 });

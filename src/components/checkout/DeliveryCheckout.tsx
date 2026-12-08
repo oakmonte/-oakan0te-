@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { checkoutAuthClient } from "@/lib/buyer-session";
-import { isValidPhone, phoneInput } from "@/lib/phone";
+import {
+  dialCountries,
+  dialCountry,
+  isValidPhone,
+  phoneCountryOf,
+  phoneE164,
+  phoneInput,
+} from "@/lib/phone";
 import { AddressAutocomplete, type PickedAddress } from "@/components/AddressAutocomplete";
-import { ChevronRight, LocateFixed } from "lucide-react";
+import { ChevronDown, ChevronRight, LocateFixed } from "lucide-react";
 import {
   allStatesReady,
   countryCodeForName,
@@ -97,7 +104,10 @@ export function DeliveryCheckout({
   const [, setStateCode] = useState("");
   const [city, setCity] = useState("");
   const [postalCode, setPostalCode] = useState("");
-  const [pickerOpen, setPickerOpen] = useState<"country" | "state" | null>(null);
+  const [pickerOpen, setPickerOpen] = useState<"country" | "state" | "dial" | null>(null);
+  // The phone's own country, apart from the address's: a buyer abroad can
+  // send to Lagos, and a Lagos buyer can have a UK number.
+  const [phoneCountry, setPhoneCountry] = useState("NG");
   const [showErrors, setShowErrors] = useState(false);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -152,6 +162,11 @@ export function DeliveryCheckout({
     void loadAllStates();
   }, []);
   const statesReady = useSyncExternalStore(subscribeToStates, allStatesReady, () => false);
+  // Name and code together, so the search finds "44" as well as "United".
+  const dialItems = useMemo(
+    () => dialCountries().map((c) => ({ code: c.code, name: `${c.flag} ${c.name} +${c.dial}` })),
+    [],
+  );
   const countryItems = useMemo(
     () => [...getCountries()].sort((a, b) => a.name.localeCompare(b.name)),
     [],
@@ -280,7 +295,7 @@ export function DeliveryCheckout({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
-          phone: phone.trim(),
+          phone: phoneToSend,
           countryCode,
           email: email.trim(),
           address: fullAddress,
@@ -350,7 +365,12 @@ export function DeliveryCheckout({
     };
   }, [validated, linesKey]);
 
-  const phoneOk = isValidPhone(phone, countryCode);
+  const phoneOk = isValidPhone(phone, phoneCountry);
+  // A number typed with its own +code shows that country in the picker.
+  const shownDial = dialCountry(phoneCountryOf(phone, phoneCountry) ?? phoneCountry);
+  // Sent in full international form, so the server can check it whatever
+  // country the address is in.
+  const phoneToSend = phoneE164(phone, phoneCountry) ?? phone.trim();
   // Said as soon as there are enough digits to judge, not only on Continue:
   // a 20-digit number shouldn't sit there looking accepted.
   const phoneWrong = !phoneOk && (showErrors || phone.replace(/\D/g, "").length >= 11);
@@ -381,7 +401,7 @@ export function DeliveryCheckout({
             serviceCode: pick.serviceCode,
             addressCode: validated.addressCode,
             name: name.trim(),
-            phone: phone.trim(),
+            phone: phoneToSend,
             countryCode,
             email: email.trim(),
             address: validated.formattedAddress || fullAddress,
@@ -457,21 +477,35 @@ export function DeliveryCheckout({
               onChange={(e) => setEmail(e.target.value)}
             />
           )}
-          <input
-            className={`${field} ${phoneWrong ? "!border-red-400/70" : ""}`}
-            placeholder="Phone number"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-            value={phone}
-            maxLength={20}
-            onChange={(e) => setPhone(phoneInput(e.target.value))}
-          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setPickerOpen("dial")}
+              aria-label={`Phone country: ${shownDial.name} +${shownDial.dial}. Change`}
+              className={`flex shrink-0 items-center gap-1.5 rounded-2xl border border-white/35 bg-white/[0.06] px-3.5 text-[16px] active:scale-[0.98] ${phoneWrong ? "!border-red-400/70" : ""}`}
+            >
+              <span aria-hidden className="text-[20px] leading-none">
+                {shownDial.flag}
+              </span>
+              <span className="tabular-nums">+{shownDial.dial}</span>
+              <ChevronDown size={16} className="text-white/55" />
+            </button>
+            <input
+              className={`${field} min-w-0 flex-1 ${phoneWrong ? "!border-red-400/70" : ""}`}
+              placeholder="Phone number"
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              value={phone}
+              maxLength={20}
+              onChange={(e) => setPhone(phoneInput(e.target.value))}
+            />
+          </div>
           {phoneWrong && (
             <p className="-mt-1 text-[13px] text-red-400">
-              {countryCode === "NG" || !countryCode
-                ? "Enter a Nigerian mobile number, like 0803 123 4567 or +234 803 123 4567."
-                : "Enter a valid phone number for this country."}
+              {shownDial.code === "NG"
+                ? "Enter a Nigerian mobile number, like 0803 123 4567. For another country's number, tap +234."
+                : `Enter a ${shownDial.name} mobile number, or tap +${shownDial.dial} to change country.`}
             </p>
           )}
           <div className="my-7 flex items-center gap-3">
@@ -559,6 +593,19 @@ export function DeliveryCheckout({
                 setCountryCode(item.code);
                 setStateName("");
                 setStateCode("");
+                setPickerOpen(null);
+              }}
+              onClose={() => setPickerOpen(null)}
+            />
+          )}
+          {pickerOpen === "dial" && (
+            <ListPicker
+              title="Phone country"
+              items={dialItems}
+              onSelect={(item) => {
+                setPhoneCountry(item.code);
+                // A +code typed for the old country would overrule the pick.
+                if (phone.trim().startsWith("+")) setPhone("");
                 setPickerOpen(null);
               }}
               onClose={() => setPickerOpen(null)}
