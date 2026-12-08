@@ -239,6 +239,34 @@ export async function notifyNewOrder(orderId: string): Promise<void> {
   }
 }
 
+/** The seller hears when the courier cancels: the order is back with them to
+ *  book again, deliver themselves, or decline (which refunds the buyer). */
+export async function notifyCourierCancelled(orderId: string): Promise<void> {
+  try {
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("store_id")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (!order?.store_id) return;
+    const { data: store } = await supabaseAdmin
+      .from("stores")
+      .select("owner_id")
+      .eq("id", order.store_id)
+      .maybeSingle();
+    if (!store?.owner_id) return;
+    await sendToUser(store.owner_id, {
+      title: "Courier cancelled",
+      body: "The delivery was cancelled. Book it again, deliver it yourself, or decline the order.",
+      url: `/store/orders/${orderId}`,
+      kind: "order",
+      channel: "orders",
+    });
+  } catch (err) {
+    console.error("push: courier cancelled notification failed", err);
+  }
+}
+
 /** Everyone else in the chat hears about a new message, unless they muted it. */
 export async function notifyNewMessage(input: {
   conversationId: string;

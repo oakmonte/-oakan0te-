@@ -13,6 +13,11 @@ import { isTopUpReference } from "@/lib/self-delivery";
 
 export type OrderEventKind =
   | "shipped"
+  /** The courier collected it (Shipbubble picked_up / in_transit): starts a
+   *  courier order's auto-release clock (autoReleaseDue). */
+  | "picked_up"
+  /** The courier's shipment was cancelled; the order went back to paid. */
+  | "courier_cancelled"
   | "delivered"
   | "declined"
   | "cancelled"

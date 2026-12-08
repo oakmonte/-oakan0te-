@@ -301,7 +301,7 @@ function EarningsCard({ earnings, needsAccount }: { earnings: Earnings; needsAcc
       : sendingKobo > 0
         ? "On its way to your bank."
         : heldKobo > 0
-          ? `Paid out when ${orders} ${heldOrders === 1 ? "is" : "are"} delivered, or ${AUTO_RELEASE_DAYS} days after you ship.`
+          ? `Paid out when ${orders} ${heldOrders === 1 ? "is" : "are"} delivered, or ${AUTO_RELEASE_DAYS} days after ${heldOrders === 1 ? "it's" : "they're"} on the way.`
           : "Nothing waiting right now. Payouts go out once an order is delivered.";
 
   return (

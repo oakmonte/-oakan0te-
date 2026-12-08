@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  autoReleaseDue,
   isSelfDelivered,
   isTopUpReference,
   orderIdFromTopUp,
@@ -55,6 +56,42 @@ describe("delivery top-ups", () => {
     expect(parseTopUpNaira("50").ok).toBe(false);
     expect(parseTopUpNaira("2000000").ok).toBe(false);
     expect(parseTopUpNaira("").ok).toBe(false);
+  });
+});
+
+describe("autoReleaseDue", () => {
+  const now = new Date("2026-12-20T12:00:00Z");
+  const eightDaysAgo = "2026-12-12T12:00:00Z";
+  const twoDaysAgo = "2026-12-18T12:00:00Z";
+
+  test("a seller-delivered order counts from when it was sent", () => {
+    expect(
+      autoReleaseDue({ selfDelivered: true, shippedAt: eightDaysAgo, collectedAt: null }, now),
+    ).toBe(true);
+    expect(
+      autoReleaseDue({ selfDelivered: true, shippedAt: twoDaysAgo, collectedAt: null }, now),
+    ).toBe(false);
+  });
+
+  test("a courier order counts from the pickup, not the booking", () => {
+    expect(
+      autoReleaseDue(
+        { selfDelivered: false, shippedAt: eightDaysAgo, collectedAt: twoDaysAgo },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      autoReleaseDue(
+        { selfDelivered: false, shippedAt: eightDaysAgo, collectedAt: eightDaysAgo },
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  test("a courier that never collected it never releases it", () => {
+    expect(
+      autoReleaseDue({ selfDelivered: false, shippedAt: eightDaysAgo, collectedAt: null }, now),
+    ).toBe(false);
   });
 });
 

@@ -1,12 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { verifyShipbubbleSignature } from "@/lib/paystack.server";
-import { markDelivered } from "@/lib/delivery-release.server";
+import { markCollected, markCourierCancelled, markDelivered } from "@/lib/delivery-release.server";
+import { isCollected, readShipbubbleEvent } from "@/lib/shipbubble-event";
 
 // Shipbubble tells us when a shipment moves. Trusted only after its HMAC-SHA512
-// signature (keyed with our API key) checks out. A completed shipment marks the
-// order delivered and releases the seller's payout (Oakmonte holds the money
-// until then); everything else is acknowledged and ignored for now.
+// signature (keyed with our API key) checks out. Oakmonte holds the money until
+// delivery (delivery-release.server.ts), and the courier's statuses move it:
+//   picked_up / in_transit -- collected: starts the auto-release clock;
+//   completed              -- delivered: pays the seller;
+//   cancelled              -- back to paid, money still held, seller told.
+// Read through readShipbubbleEvent: the payload's shape isn't the one we first
+// assumed (see shipbubble-event.ts). Every action is idempotent, since
+// Shipbubble retries a webhook up to five times.
 export const Route = createFileRoute("/api/shipbubble/webhook")({
   server: {
     handlers: {
@@ -17,18 +23,23 @@ export const Route = createFileRoute("/api/shipbubble/webhook")({
           return new Response("Invalid signature", { status: 401 });
         }
 
-        let event: { event?: string; data?: Record<string, unknown> };
+        let body: unknown;
         try {
-          event = JSON.parse(raw);
+          body = JSON.parse(raw);
         } catch {
           return new Response("Bad payload", { status: 400 });
         }
 
-        const data = event.data ?? {};
-        const shipbubbleOrderId = String(data.order_id ?? "");
-        const status = String(data.status ?? "");
-        if (event.event === "shipment.status.changed" && shipbubbleOrderId) {
-          if (status === "completed") {
+        const { event, orderId: shipbubbleOrderId, status } = readShipbubbleEvent(body);
+        if (shipbubbleOrderId && status) {
+          if (isCollected(status)) {
+            await markCollected(shipbubbleOrderId);
+          } else if (status === "cancelled") {
+            await markCourierCancelled(shipbubbleOrderId);
+          } else if (status === "completed") {
+            // Delivered means collected too, if that webhook never came: a
+            // mixed order below waits, and its clock needs a pickup to run.
+            await markCollected(shipbubbleOrderId);
             // markDelivered only pays on the call that actually moves
             // shipped -> delivered, so a repeated webhook can't pay twice.
             const { data: shipped } = await supabaseAdmin
@@ -54,8 +65,8 @@ export const Route = createFileRoute("/api/shipbubble/webhook")({
               await markDelivered(o.id, "Delivered by the courier");
             }
           }
-          console.log("shipbubble status", shipbubbleOrderId, status);
         }
+        console.log("shipbubble", event || "(no event)", shipbubbleOrderId, status);
         return new Response("ok", { status: 200 });
       },
     },

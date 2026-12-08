@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { releaseOverdueOrders } from "@/lib/delivery-release.server";
 
-// Daily (vercel.json "crons"): releases orders that shipped AUTO_RELEASE_DAYS
-// ago with no delivery confirmation, so a missed courier webhook never holds a
-// seller's money. Vercel calls it with "Authorization: Bearer $CRON_SECRET";
+// Daily (vercel.json "crons"): releases orders that have been on the way
+// AUTO_RELEASE_DAYS with no delivery confirmation (collected by the courier,
+// or sent by a self-delivering seller; autoReleaseDue), so a missed delivery
+// webhook never holds a seller's money. Vercel calls it with "Authorization: Bearer $CRON_SECRET";
 // without CRON_SECRET set in the project, it refuses everyone.
 export const Route = createFileRoute("/api/cron/release-payouts")({
   server: {

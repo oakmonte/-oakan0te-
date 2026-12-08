@@ -10,9 +10,23 @@ import { COMMISSION_RATE, PAYSTACK_RATE } from "@/lib/pricing-fees";
 // handles -- so no migration was needed. Read it through isSelfDelivered, never
 // by comparing to the string, so the meaning lives in one place.
 
-/** Days after shipping before a quiet order is released to the seller
- *  (delivery-release.server.ts). Here so client screens can say it too. */
+/** Days after an order is on its way before a quiet order is released to the
+ *  seller (delivery-release.server.ts). Here so client screens can say it too. */
 export const AUTO_RELEASE_DAYS = 7;
+
+/** Whether a "shipped" order with no delivery confirmation is due for release.
+ *  A seller-delivered order counts from when they marked it on its way. A
+ *  courier order counts from when the courier collected it (Shipbubble's
+ *  picked_up), and never before: a booked courier that was never handed the
+ *  parcel is not a delivery, and paying for it would pay for nothing. */
+export function autoReleaseDue(
+  order: { selfDelivered: boolean; shippedAt: string; collectedAt: string | null },
+  now: Date,
+): boolean {
+  const from = order.selfDelivered ? order.shippedAt : order.collectedAt;
+  if (!from) return false;
+  return now.getTime() - Date.parse(from) >= AUTO_RELEASE_DAYS * 24 * 60 * 60 * 1000;
+}
 
 /** orders.delivery_method for an order the seller delivers themselves. */
 export const SELF_DELIVERY_METHOD = "flat" as const;
