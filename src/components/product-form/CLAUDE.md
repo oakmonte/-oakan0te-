@@ -71,6 +71,10 @@ in it; only its Save applies. `InventorySheet`, its `BarcodesSheet` and "Edit lo
 with and puts it back on X. Pickers with no Save step at all (Tags, Necessities) apply as you tap, and
 their X just means done. Don't wire a new sheet's X or `PageSheet onClose` to its save.
 
+The product pages' **Cancel** follows the same rule: with unsaved edits it asks first
+(`DiscardChangesDialog`), and leaving clears the autosaved draft so the edits don't come back as
+"restored" next time. The autosave still covers a refresh or a crash; only Cancel drops it.
+
 ## Variant "create a location mid-flow" return navigation
 
 Creating a pickup location from inside the variant wizard's Inventory sheet must land back on the

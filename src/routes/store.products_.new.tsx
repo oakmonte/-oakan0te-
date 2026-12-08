@@ -2,9 +2,10 @@ import { StatusToggle } from "@/components/product-form/StatusPicker";
 import { DEFAULT_DELIVERY, type DeliveryForm } from "@/lib/product-delivery";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { NECESSITIES_ENABLED, TAGS_ENABLED } from "@/lib/product-form-flags";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronDown, ChevronRight, Tag, Hash, ListChecks } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
+import { DiscardChangesDialog } from "@/components/product-form/DiscardChangesDialog";
 import { startProductSave } from "@/lib/product-save";
 import { hasPendingUploads } from "@/lib/background-upload";
 import { CategoryNode, productTypeForPath } from "@/lib/categories";
@@ -303,6 +304,36 @@ function NewProduct() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(currentDraft())]);
 
+  // Cancel is not Save (product-form/CLAUDE.md). With unsaved edits it asks
+  // first; leaving drops them and the autosaved copy, so they don't come
+  // back as "restored" the next time this product opens.
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const pendingBack = useRef<(() => void) | null>(null);
+  const openedAs = useRef<string | null>(null);
+  useEffect(() => {
+    if (openedAs.current === null) openedAs.current = JSON.stringify(currentDraft());
+    // Once, on the first render: what an untouched new product looks like.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function hasUnsavedEdits(): boolean {
+    if (restoredFromAutosave || handoffDraft) return true;
+    const baseline = openedAs.current;
+    return baseline !== null && JSON.stringify(currentDraft()) !== baseline;
+  }
+
+  function leaveDiscarding() {
+    clearAutosavedDraft(undefined);
+    pendingBack.current?.();
+    pendingBack.current = null;
+  }
+
+  function cancelEditing(back: () => void) {
+    pendingBack.current = back;
+    if (hasUnsavedEdits()) setDiscardOpen(true);
+    else leaveDiscarding();
+  }
+
   // Backstop for hasPendingUploads() below, same reasoning as product-
   // save.ts's hasBlobImageUrl: that only reports uploads still IN FLIGHT, so
   // a photo whose upload already failed (or got dismissed from the toast)
@@ -541,6 +572,15 @@ function NewProduct() {
           label="Cancel"
           ariaLabel="Cancel"
           className="text-sm text-sd-ink-muted flex items-center gap-0.5 -ml-1"
+          onIntercept={cancelEditing}
+        />
+        <DiscardChangesDialog
+          open={discardOpen}
+          onKeepEditing={() => setDiscardOpen(false)}
+          onDiscard={() => {
+            setDiscardOpen(false);
+            leaveDiscarding();
+          }}
         />
         <button
           onClick={() => setTypeSwitchOpen(true)}

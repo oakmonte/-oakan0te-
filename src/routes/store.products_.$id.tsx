@@ -21,6 +21,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
+import { DiscardChangesDialog } from "@/components/product-form/DiscardChangesDialog";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { startProductSave, whenProductSaveSettled } from "@/lib/product-save";
 import { hasPendingUploads } from "@/lib/background-upload";
@@ -762,6 +763,30 @@ function EditProduct() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, JSON.stringify(currentDraft())]);
 
+  // Cancel is not Save (product-form/CLAUDE.md). With unsaved edits it asks
+  // first; leaving drops them and the autosaved copy, so they don't come
+  // back as "restored" the next time this product opens.
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const pendingBack = useRef<(() => void) | null>(null);
+
+  function hasUnsavedEdits(): boolean {
+    if (restoredFromAutosave || handoffDraft) return true;
+    const baseline = autosaveBaseline.current;
+    return baseline !== null && JSON.stringify(currentDraft()) !== baseline;
+  }
+
+  function leaveDiscarding() {
+    clearAutosavedDraft(productId);
+    pendingBack.current?.();
+    pendingBack.current = null;
+  }
+
+  function cancelEditing(back: () => void) {
+    pendingBack.current = back;
+    if (hasUnsavedEdits()) setDiscardOpen(true);
+    else leaveDiscarding();
+  }
+
   // Blocked while a photo is still uploading, same reasoning as the Save
   // gate: stashProductDraft snapshots mainImageUrl/etc as-is, and a still-
   // uploading field holds an object-URL preview. Unlike Save, there's no
@@ -1128,6 +1153,15 @@ function EditProduct() {
           label="Cancel"
           ariaLabel="Cancel"
           className="text-sm text-sd-ink-muted flex items-center gap-0.5 -ml-1"
+          onIntercept={cancelEditing}
+        />
+        <DiscardChangesDialog
+          open={discardOpen}
+          onKeepEditing={() => setDiscardOpen(false)}
+          onDiscard={() => {
+            setDiscardOpen(false);
+            leaveDiscarding();
+          }}
         />
         <button
           onClick={() => setTypeSwitchOpen(true)}
