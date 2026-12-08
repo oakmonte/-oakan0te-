@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { requireOwnStore, requireStoreOwner } from "@/lib/server-auth";
 import { SALE_STATUSES } from "@/lib/sales-summary";
+import { sellerDeliveryByOrder } from "@/lib/seller-delivery.server";
 import { storefrontVisitors } from "@/lib/posthog-query.server";
 import {
   buildGrowth,
@@ -66,7 +67,7 @@ export const Route = createFileRoute("/api/store/growth")({
         try {
           // Runs alongside the database reads; it never fails the page.
           const visitors = storefrontVisitors(store, now);
-          const [orders, history, products, posts, offers] = await Promise.all([
+          const [orders, history, products, posts, offers, sellerDelivery] = await Promise.all([
             pageAll(
               (from, to) =>
                 supabaseAdmin
@@ -125,11 +126,14 @@ export const Route = createFileRoute("/api/store/growth")({
               .select("id", { count: "exact", head: true })
               .eq("store_id", store)
               .eq("status", "pending"),
+            // The seller's own delivery fee on mixed orders, for Sales.
+            sellerDeliveryByOrder(store, since),
           ]);
           if (offers.error) throw offers.error;
 
           const growthOrders: GrowthOrder[] = orders.rows.map(({ order_items, ...o }) => ({
             ...o,
+            seller_delivery_kobo: sellerDelivery.get(o.id) ?? 0,
             items: order_items ?? [],
           }));
           const growthProducts: GrowthProduct[] = products.rows.map(

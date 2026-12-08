@@ -15,6 +15,8 @@ export type SaleOrder = {
   items_total_kobo: number;
   delivery_fee_kobo: number;
   delivery_method: string | null;
+  /** The seller's own-delivery part of a mixed order (product-delivery.ts). */
+  seller_delivery_kobo?: number | null;
 };
 
 export type SalesDay = { date: string; kobo: number; orders: number };
@@ -52,6 +54,7 @@ export function summariseSales(
       itemsKobo: o.items_total_kobo,
       deliveryKobo: o.delivery_fee_kobo,
       deliveryMethod: o.delivery_method,
+      sellerDeliveryKobo: o.seller_delivery_kobo,
     });
     totalKobo += kobo;
     const at = index.get(lagosDate(o.created_at));

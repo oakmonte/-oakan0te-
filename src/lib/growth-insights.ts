@@ -43,6 +43,8 @@ export type GrowthOrder = {
   items_total_kobo: number;
   delivery_fee_kobo: number;
   delivery_method: string | null;
+  /** The seller's own-delivery part of a mixed order (product-delivery.ts). */
+  seller_delivery_kobo?: number | null;
   buyer_id: string | null;
   guest_email: string | null;
   items: GrowthOrderItem[];
@@ -242,6 +244,7 @@ function totals(
       itemsKobo: o.items_total_kobo,
       deliveryKobo: o.delivery_fee_kobo,
       deliveryMethod: o.delivery_method,
+      sellerDeliveryKobo: o.seller_delivery_kobo,
     });
     for (const it of o.items) t.units += it.quantity;
     const key = buyerKey(o);

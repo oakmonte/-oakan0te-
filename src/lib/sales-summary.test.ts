@@ -39,3 +39,15 @@ test("orders older than the window still count toward the total", () => {
   expect(s.totalOrders).toBe(1);
   expect(s.days.every((d) => d.orders === 0)).toBe(true);
 });
+
+test("a mixed order counts the seller's own delivery fee", () => {
+  const now = new Date("2026-12-07T10:00:00Z");
+  const plain = summariseSales([order("2026-12-07T08:00:00Z")], 7, now);
+  const mixed = summariseSales(
+    [{ ...order("2026-12-07T08:00:00Z"), seller_delivery_kobo: 50_000 }],
+    7,
+    now,
+  );
+  // Theirs less Paystack's 1.5%, like the payout.
+  expect(mixed.totalKobo - plain.totalKobo).toBe(Math.floor(50_000 * 0.985));
+});
