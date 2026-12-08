@@ -6,6 +6,8 @@ import { ArrowLeft, Share2, Search, Menu, UserRound, X } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { fetchStoreLogoUrl } from "@/lib/store-logo";
+import { storefrontUrl } from "@/lib/store-host";
+import { toast } from "sonner";
 import { useSession } from "@/hooks/use-session";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
 import { useStoreCatalogReadiness, isStorefrontVisible } from "@/hooks/use-store-catalog-readiness";
@@ -42,6 +44,8 @@ type StoreRow = {
   personal_storefront_only: boolean;
   theme_id: string | null;
   store_type: string | null;
+  /** A connected own domain (Store -> Domain): what Share sends when set. */
+  custom_domain?: string | null;
 };
 
 function StoreProfilePage() {
@@ -115,7 +119,7 @@ function StoreProfilePage() {
     supabase
       .from("stores")
       .select(
-        "id, store_username, brand_name, bio, owner_id, personal_storefront_only, theme_id, store_type",
+        "id, store_username, brand_name, bio, owner_id, personal_storefront_only, theme_id, store_type, custom_domain",
       )
       .eq("store_username", storeUsername)
       .maybeSingle()
@@ -277,7 +281,13 @@ function StoreProfilePage() {
           {/* No back button: the store profile is a tab root (Profile). */}
           <div className="w-[22px]" />
           <div className="flex items-center gap-5">
-            <button aria-label="Share">
+            <button
+              onClick={() =>
+                void shareWebsite(store?.store_username || storeUsername, store?.custom_domain)
+              }
+              aria-label="Share the store's website"
+              className="transition-transform duration-200 active:scale-90"
+            >
               <Share2 size={20} />
             </button>
             <button
@@ -591,4 +601,27 @@ function StoreProfilePage() {
       )}
     </div>
   );
+}
+
+/** The profile's Share sends the store's website (first-one.oakmonte.store),
+ *  not this profile page: the website is where a buyer can actually shop.
+ *  The phone's share sheet where there is one (the app has it too, see
+ *  native/share.ts); otherwise the link is copied. */
+async function shareWebsite(handle: string, customDomain?: string | null) {
+  const url = storefrontUrl(handle, undefined, customDomain);
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share({ url });
+      return;
+    } catch (err) {
+      // Closing the share sheet is a choice, not a failure.
+      if (err instanceof DOMException && err.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast.success("Website link copied");
+  } catch {
+    toast.error(`Couldn't copy the link. It's ${url}`);
+  }
 }

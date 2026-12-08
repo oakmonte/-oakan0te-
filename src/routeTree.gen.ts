@@ -127,6 +127,7 @@ import { Route as ApiStorePiecesUploadImageRouteImport } from './routes/api.stor
 import { Route as ApiStoreThemeUploadImageRouteImport } from './routes/api.store-theme.upload-image'
 import { Route as ApiStoreConnectionsRouteImport } from './routes/api.store.connections'
 import { Route as ApiStoreDomainRouteImport } from './routes/api.store.domain'
+import { Route as ApiStoreEarningsRouteImport } from './routes/api.store.earnings'
 import { Route as ApiStoreGrowthRouteImport } from './routes/api.store.growth'
 import { Route as ApiStoreOffersRouteImport } from './routes/api.store.offers'
 import { Route as ApiStoreOrdersRouteImport } from './routes/api.store.orders'
@@ -760,6 +761,11 @@ const ApiStoreDomainRoute = ApiStoreDomainRouteImport.update({
   path: '/api/store/domain',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStoreEarningsRoute = ApiStoreEarningsRouteImport.update({
+  id: '/api/store/earnings',
+  path: '/api/store/earnings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStoreGrowthRoute = ApiStoreGrowthRouteImport.update({
   id: '/api/store/growth',
   path: '/api/store/growth',
@@ -1070,6 +1076,7 @@ export interface FileRoutesByFullPath {
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
   '/api/store/connections': typeof ApiStoreConnectionsRoute
   '/api/store/domain': typeof ApiStoreDomainRoute
+  '/api/store/earnings': typeof ApiStoreEarningsRoute
   '/api/store/growth': typeof ApiStoreGrowthRoute
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
@@ -1223,6 +1230,7 @@ export interface FileRoutesByTo {
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
   '/api/store/connections': typeof ApiStoreConnectionsRoute
   '/api/store/domain': typeof ApiStoreDomainRoute
+  '/api/store/earnings': typeof ApiStoreEarningsRoute
   '/api/store/growth': typeof ApiStoreGrowthRoute
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
@@ -1381,6 +1389,7 @@ export interface FileRoutesById {
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
   '/api/store/connections': typeof ApiStoreConnectionsRoute
   '/api/store/domain': typeof ApiStoreDomainRoute
+  '/api/store/earnings': typeof ApiStoreEarningsRoute
   '/api/store/growth': typeof ApiStoreGrowthRoute
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
@@ -1540,6 +1549,7 @@ export interface FileRouteTypes {
     | '/api/store-theme/upload-image'
     | '/api/store/connections'
     | '/api/store/domain'
+    | '/api/store/earnings'
     | '/api/store/growth'
     | '/api/store/offers'
     | '/api/store/orders'
@@ -1693,6 +1703,7 @@ export interface FileRouteTypes {
     | '/api/store-theme/upload-image'
     | '/api/store/connections'
     | '/api/store/domain'
+    | '/api/store/earnings'
     | '/api/store/growth'
     | '/api/store/offers'
     | '/api/store/orders'
@@ -1850,6 +1861,7 @@ export interface FileRouteTypes {
     | '/api/store-theme/upload-image'
     | '/api/store/connections'
     | '/api/store/domain'
+    | '/api/store/earnings'
     | '/api/store/growth'
     | '/api/store/offers'
     | '/api/store/orders'
@@ -1984,6 +1996,7 @@ export interface RootRouteChildren {
   ApiStoreThemeUploadImageRoute: typeof ApiStoreThemeUploadImageRoute
   ApiStoreConnectionsRoute: typeof ApiStoreConnectionsRoute
   ApiStoreDomainRoute: typeof ApiStoreDomainRoute
+  ApiStoreEarningsRoute: typeof ApiStoreEarningsRoute
   ApiStoreGrowthRoute: typeof ApiStoreGrowthRoute
   ApiStoreOffersRoute: typeof ApiStoreOffersRouteWithChildren
   ApiStoreOrdersRoute: typeof ApiStoreOrdersRouteWithChildren
@@ -2825,6 +2838,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStoreDomainRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/store/earnings': {
+      id: '/api/store/earnings'
+      path: '/api/store/earnings'
+      fullPath: '/api/store/earnings'
+      preLoaderRoute: typeof ApiStoreEarningsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/store/growth': {
       id: '/api/store/growth'
       path: '/api/store/growth'
@@ -3388,6 +3408,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStoreThemeUploadImageRoute: ApiStoreThemeUploadImageRoute,
   ApiStoreConnectionsRoute: ApiStoreConnectionsRoute,
   ApiStoreDomainRoute: ApiStoreDomainRoute,
+  ApiStoreEarningsRoute: ApiStoreEarningsRoute,
   ApiStoreGrowthRoute: ApiStoreGrowthRoute,
   ApiStoreOffersRoute: ApiStoreOffersRouteWithChildren,
   ApiStoreOrdersRoute: ApiStoreOrdersRouteWithChildren,

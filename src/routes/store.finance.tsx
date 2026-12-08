@@ -10,6 +10,9 @@ import { isPasskeySupported, needsPasskeyForInstall, needsPasskeyOffer } from "@
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { payoutStepState } from "@/lib/setup-step-state";
 import { DesktopPanel } from "@/components/store/DesktopPanel";
+import type { Earnings } from "@/lib/earnings";
+import { nairaFromKobo } from "@/lib/order-format";
+import { AUTO_RELEASE_DAYS } from "@/lib/self-delivery";
 
 type PayoutAccount = {
   bank_name: string;
@@ -64,6 +67,27 @@ function FinancePage() {
       cancelled = true;
     };
   }, [payoutUrl]);
+
+  // Revenue and payouts (api.store.earnings.ts). Left out on the setup
+  // checklist's focused step, and quietly if it fails: the bank account is
+  // what this page can't do without.
+  const [earnings, setEarnings] = useState<Earnings | null>(null);
+  useEffect(() => {
+    if (checklist) return;
+    let cancelled = false;
+    const url = storeId
+      ? `/api/store/earnings?storeId=${encodeURIComponent(storeId)}`
+      : "/api/store/earnings";
+    authedFetch(url)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: Earnings | null) => {
+        if (!cancelled && body && typeof body.totalKobo === "number") setEarnings(body);
+      })
+      .catch((err) => console.error("earnings load failed", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId, checklist]);
 
   // No account yet: skip quietly. Bank details only matter once there is an
   // order to pay out, and sellers come back for them then -- an "Add a payout
@@ -160,8 +184,12 @@ function FinancePage() {
       <div className="px-4 py-6 md:px-0 md:pt-0">
         <h1 className="text-lg font-semibold mb-1">Finance</h1>
         <p className="text-sm text-sd-ink-muted mb-6">
-          Where your payouts go once your store starts selling.
+          {checklist
+            ? "Where your payouts go once your store starts selling."
+            : "What you've earned, and where your payouts go."}
         </p>
+
+        {earnings && <EarningsCard earnings={earnings} needsAccount={account === null} />}
 
         {account === undefined && <div className="sd-step-card h-32 animate-pulse" />}
 
@@ -259,5 +287,54 @@ function FinancePage() {
         )}
       </div>
     </DesktopPanel>
+  );
+}
+
+/** Next payout up top, then total revenue and what has reached the bank.
+ *  Every figure is the seller's share, after Oakmonte's 4.5% (earnings.ts). */
+function EarningsCard({ earnings, needsAccount }: { earnings: Earnings; needsAccount: boolean }) {
+  const { sendingKobo, heldKobo, heldOrders } = earnings;
+  const orders = `${heldOrders} order${heldOrders === 1 ? "" : "s"}`;
+  const when =
+    sendingKobo > 0 && heldKobo > 0
+      ? `${nairaFromKobo(sendingKobo)} is on its way to your bank. ${nairaFromKobo(heldKobo)} follows as ${orders} ${heldOrders === 1 ? "is" : "are"} delivered.`
+      : sendingKobo > 0
+        ? "On its way to your bank."
+        : heldKobo > 0
+          ? `Paid out when ${orders} ${heldOrders === 1 ? "is" : "are"} delivered, or ${AUTO_RELEASE_DAYS} days after you ship.`
+          : "Nothing waiting right now. Payouts go out once an order is delivered.";
+
+  return (
+    <div className="sd-step-card mb-4 p-4 animate-in fade-in duration-300">
+      <p className="text-xs text-sd-ink-muted">Next payout</p>
+      <p className="mt-0.5 text-2xl font-semibold text-sd-ink">
+        {nairaFromKobo(earnings.nextPayoutKobo)}
+      </p>
+      <p className="mt-1 text-xs leading-relaxed text-sd-ink-muted">{when}</p>
+      {needsAccount && earnings.nextPayoutKobo > 0 && (
+        <p className="mt-2 text-xs font-medium text-amber-600">
+          Add your bank account below so we can pay you.
+        </p>
+      )}
+
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-sd-line pt-4">
+        <div>
+          <p className="text-xs text-sd-ink-muted">Total revenue</p>
+          <p className="mt-0.5 text-base font-semibold text-sd-ink">
+            {nairaFromKobo(earnings.totalKobo)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-sd-ink-faint">
+            {earnings.totalOrders} order{earnings.totalOrders === 1 ? "" : "s"}, after fees
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-sd-ink-muted">Collected</p>
+          <p className="mt-0.5 text-base font-semibold text-sd-ink">
+            {nairaFromKobo(earnings.collectedKobo)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-sd-ink-faint">Paid to your bank</p>
+        </div>
+      </div>
+    </div>
   );
 }
