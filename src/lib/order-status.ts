@@ -172,7 +172,7 @@ export type TimelineFacts = {
   /** order_payments.confirmed_at of the payment that settled the order. */
   paidAt: string | null;
   paymentStatus: string | null;
-  /** order_events rows, oldest first. Empty until that migration is applied --
+  /** order_events rows, oldest first. Empty for orders from before 2026-12-08 --
    *  every step below has a fallback that doesn't need them. */
   events: { kind: string; at: string }[];
 };

@@ -1095,6 +1095,39 @@ export type Database = {
           },
         ];
       };
+      order_events: {
+        Row: {
+          created_at: string;
+          id: string;
+          kind: string;
+          note: string | null;
+          order_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          kind: string;
+          note?: string | null;
+          order_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          note?: string | null;
+          order_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "order_events_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       order_items: {
         Row: {
           id: string;

@@ -1,15 +1,15 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { pickOrderPayment } from "@/lib/order-status";
 import { isTopUpReference } from "@/lib/self-delivery";
 
 // The order timeline's event log (order_events, migration
-// 20261008126000_orders.sql). Written and read only here, with the service role.
+// 20261008126000_orders.sql, applied 2026-12-08). Written and read only here,
+// with the service role.
 //
-// Until that migration is applied the table doesn't exist, and every call below
-// degrades instead of failing the action it rides along with: a decline or a
-// courier booking must never fail because its log line couldn't be written.
-// The timeline falls back to the order's own timestamps (see buildTimeline).
+// Every call below degrades instead of failing the action it rides along with:
+// a decline or a courier booking must never fail because its log line couldn't
+// be written. The timeline falls back to the order's own timestamps (see
+// buildTimeline), which is also all that orders from before 2026-12-08 have.
 
 export type OrderEventKind =
   | "shipped"
@@ -27,7 +27,7 @@ export async function recordOrderEvent(
   note: string | null = null,
 ): Promise<void> {
   try {
-    const { error } = await untypedTable(supabaseAdmin, "order_events").insert({
+    const { error } = await supabaseAdmin.from("order_events").insert({
       order_id: orderId,
       kind,
       note: note ? note.slice(0, 1000) : null,
@@ -40,14 +40,18 @@ export async function recordOrderEvent(
 
 export async function listOrderEvents(orderId: string): Promise<OrderEvent[]> {
   try {
-    const { data, error } = await untypedTable(supabaseAdmin, "order_events")
+    const { data, error } = await supabaseAdmin
+      .from("order_events")
       .select("kind, note, created_at")
       .eq("order_id", orderId)
       .order("created_at", { ascending: true });
     if (error) return [];
-    return (
-      (data ?? []) as { kind: OrderEventKind; note: string | null; created_at: string }[]
-    ).map((e) => ({ kind: e.kind, note: e.note, at: e.created_at }));
+    // kind is checked in the database against OrderEventKind's values.
+    return (data ?? []).map((e) => ({
+      kind: e.kind as OrderEventKind,
+      note: e.note,
+      at: e.created_at,
+    }));
   } catch {
     return [];
   }
