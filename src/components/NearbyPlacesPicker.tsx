@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, Loader2, MapPin } from "lucide-react";
+import { Check, ChevronDown, Loader2, MapPin } from "lucide-react";
 import type { PickedAddress } from "@/components/AddressAutocomplete";
 import type { NearbyPlace } from "@/lib/current-location";
 import { fetchAddress, newToken } from "@/lib/places-client";
@@ -7,7 +7,11 @@ import { fetchAddress, newToken } from "@/lib/places-client";
 /** After "use my current location": the named places around the pin, so the
  *  person says where they are instead of the app guessing (the campus or the
  *  hall inside it). Tapping one looks it up the way a typed suggestion does,
- *  postal code included, and hands the address to onPick. */
+ *  postal code included, and hands the address to onPick.
+ *
+ *  Folded to one row until tapped (Diadem, 2026-12-08): the location already
+ *  filled the address in, and seven rows pushed the rest of the form off the
+ *  screen for what is only a correction. */
 export function NearbyPlacesPicker({
   places,
   onPick,
@@ -22,7 +26,7 @@ export function NearbyPlacesPicker({
   // Once a place is picked the list folds away to just that place, with a
   // way to open it again -- seven rows left hanging under a filled-in
   // address read as "you still have to choose".
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const token = useRef(newToken());
   if (places.length === 0) return null;
 
@@ -66,32 +70,47 @@ export function NearbyPlacesPicker({
   }
 
   return (
-    <div>
-      <p className={`text-[13px] mb-2 ${muted}`}>Not quite right? Pick where you are:</p>
-      <ul className={`rounded-xl border ${box} divide-y ${divider} overflow-hidden`}>
-        {places.map((p) => (
-          <li key={p.placeId}>
-            <button
-              type="button"
-              onClick={() => void choose(p)}
-              className={`w-full flex items-center gap-3 px-3.5 py-3 text-left ${row}`}
-            >
-              <MapPin size={16} className={`shrink-0 ${muted}`} />
-              <span className="flex-1 min-w-0">
-                <span className="block text-sm truncate">{p.name}</span>
-                {p.secondary && (
-                  <span className={`block text-xs truncate ${muted}`}>{p.secondary}</span>
-                )}
-              </span>
-              {loading === p.placeId ? (
-                <Loader2 size={16} className={`shrink-0 animate-spin ${muted}`} />
-              ) : picked === p.placeId ? (
-                <Check size={16} className="shrink-0" />
-              ) : null}
-            </button>
-          </li>
-        ))}
-      </ul>
+    <div className={`rounded-xl border ${box} overflow-hidden`}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={`w-full flex items-center gap-3 px-3.5 py-3 text-left ${row}`}
+      >
+        <MapPin size={16} className={`shrink-0 ${muted}`} />
+        <span className="flex-1 min-w-0 text-sm">Not quite right? Pick where you are</span>
+        <span className={`shrink-0 text-xs tabular-nums ${muted}`}>{places.length}</span>
+        <ChevronDown
+          size={16}
+          className={`shrink-0 transition-transform duration-200 ${muted} ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && (
+        <ul className={`border-t ${box} divide-y ${divider}`}>
+          {places.map((p) => (
+            <li key={p.placeId}>
+              <button
+                type="button"
+                onClick={() => void choose(p)}
+                className={`w-full flex items-center gap-3 px-3.5 py-3 text-left ${row}`}
+              >
+                <MapPin size={16} className={`shrink-0 ${muted}`} />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm truncate">{p.name}</span>
+                  {p.secondary && (
+                    <span className={`block text-xs truncate ${muted}`}>{p.secondary}</span>
+                  )}
+                </span>
+                {loading === p.placeId ? (
+                  <Loader2 size={16} className={`shrink-0 animate-spin ${muted}`} />
+                ) : picked === p.placeId ? (
+                  <Check size={16} className="shrink-0" />
+                ) : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
