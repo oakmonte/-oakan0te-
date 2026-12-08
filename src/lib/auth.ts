@@ -525,14 +525,9 @@ export type EmailSignInMethods = { hasPassword: boolean; providers: string[] } |
 export async function checkEmailSignInMethods(
   email: string,
 ): Promise<{ data: EmailSignInMethods; error: unknown }> {
-  // Cast: the RPC isn't in the generated types until they're regenerated
-  // after the migration (types.ts is generated -- never hand-edited).
-  const { data, error } = await supabase.rpc(
-    "email_sign_in_methods" as never,
-    {
-      check_email: email,
-    } as never,
-  );
+  const { data, error } = await supabase.rpc("email_sign_in_methods", {
+    check_email: email,
+  });
   if (!error) {
     const raw = data as { has_password?: boolean; providers?: string[] } | null;
     return {

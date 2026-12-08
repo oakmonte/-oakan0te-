@@ -61,8 +61,8 @@ orders release too. Open: failed transfers stay "owed" with a note and need a ma
 `/messages` is built against the direct-messages migrations (conversations, messages, reactions,
 blocks, reports, private `chat-media` bucket — RLS on every table from the start), **applied**
 (`add_direct_messages` / `harden_direct_messages` are in the database's migration history).
-Still to do: regenerate `my-supabase/types.ts` and delete the hand-written rows in
-`src/lib/chat/db.ts`. Typing indicators ride public broadcast channels keyed by user id — fine
+Types were regenerated 2026-12-08; still to do: delete the hand-written rows in
+`src/lib/chat/db.ts` in favour of the generated ones. Typing indicators ride public broadcast channels keyed by user id — fine
 for launch, move to private Realtime channels later.
 
 Read receipts: `20260929120000_read_receipts_setting.sql` was **applied 2026-10-02 by pasting
@@ -70,7 +70,7 @@ it into the Supabase SQL editor**, so it is not in the migration history table �
 `supabase db push` may try to re-run it and fail on "already exists"; mark it applied
 (`supabase migration repair`) first. Verified afterwards: 3 new tables, 11 backfilled rows each
 (= `conversation_members`), the old cross-member SELECT policy gone, 4 triggers, both tables in
-realtime. Still to do: regenerate types, then check on two accounts that ticks and "online" still
+realtime. Types regenerated 2026-12-08. Still to do: check on two accounts that ticks and "online" still
 update live (they now ride `conversation_read_receipts` / `conversation_presence`) and that with
 receipts off neither side turns blue. Contract later: drop
 `conversation_members.last_delivered_at` / `last_active_at` once no deployed client predates the
@@ -186,8 +186,7 @@ server-side by `requireStaff()` in `src/lib/staff.server.ts` against `public.sta
 one `admin` row. Add staff with
 `insert into public.staff_members (user_id, role) values ('<auth user id>', 'support');`.
 Audit trail: `public.staff_actions` (replies, stores created, every open-as-client link).
-Still to do: regenerate `my-supabase/types.ts` and swap the `untypedTable(...)` calls in
-`staff.server.ts` for typed `.from(...)`. Not done: PostHog (deferred by Diadem, 2026-11-09);
+Types regenerated and `staff.server.ts` on typed `.from(...)` (2026-12-08). Not done: PostHog (deferred by Diadem, 2026-11-09);
 the inbox only groups the newest 2000 support messages (see `api.staff.inbox.ts`).
 
 ### 3.4 A video draft loses its saved sound track

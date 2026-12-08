@@ -14,8 +14,7 @@
 // automatic pieces plus the seller's fee for the rest (shipping.server.ts).
 //
 // Columns: products.delivery_mode and products.self_delivery_*_kobo
-// (20261208120000_product_self_delivery.sql). Not in the generated types yet,
-// so they're read and written through untypedTable.
+// (20261208120000_product_self_delivery.sql).
 
 export type DeliveryMode = "automatic" | "self";
 export type DeliveryZone = "within_state" | "state_to_state" | "country_to_country";
@@ -34,7 +33,7 @@ export const DELIVERY_COLUMNS =
   "delivery_mode, self_delivery_within_state_kobo, self_delivery_state_to_state_kobo, self_delivery_country_to_country_kobo";
 
 export type DeliveryRow = {
-  delivery_mode: string | null;
+  delivery_mode: string;
   self_delivery_within_state_kobo: number | null;
   self_delivery_state_to_state_kobo: number | null;
   self_delivery_country_to_country_kobo: number | null;

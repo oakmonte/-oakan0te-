@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { storefrontUrl } from "@/lib/store-host";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { useActiveStore, type OwnedStoreSummary } from "@/hooks/use-own-store";
 import { LocationsListSheet } from "@/components/store/LocationsListSheet";
 import { toast } from "sonner";
@@ -65,7 +64,8 @@ function DashboardForStore({
   const [customDomain, setCustomDomain] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void untypedTable(supabase, "stores")
+    void supabase
+      .from("stores")
       .select("custom_domain")
       .eq("id", store.id)
       .maybeSingle()

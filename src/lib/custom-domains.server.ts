@@ -7,7 +7,6 @@
 // below); stores.custom_domain is set only by api.store.domain.ts.
 
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { ROOT_DOMAIN } from "@/lib/store-host";
 
 const API = "https://api.vercel.com";
@@ -160,7 +159,8 @@ const TTL = 60_000;
 export async function storeForDomain(host: string): Promise<string | null> {
   const hit = cache.get(host);
   if (hit && Date.now() - hit.at < TTL) return hit.handle;
-  const { data } = await untypedTable(supabaseAdmin, "stores")
+  const { data } = await supabaseAdmin
+    .from("stores")
     .select("store_username")
     .eq("custom_domain", host)
     .maybeSingle();

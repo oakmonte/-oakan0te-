@@ -14,7 +14,6 @@
  * Server-only.
  */
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { bearer } from "@/lib/server-auth";
 
 export type StaffRole = "admin" | "support";
@@ -44,7 +43,8 @@ export async function requireStaff(
     const user = data?.user;
     if (error || !user || user.is_anonymous) return { ok: false, response: NOT_FOUND() };
 
-    const { data: row, error: rowError } = await untypedTable(supabaseAdmin, "staff_members")
+    const { data: row, error: rowError } = await supabaseAdmin
+      .from("staff_members")
       .select("role")
       .eq("user_id", user.id)
       .maybeSingle();
@@ -67,7 +67,8 @@ export async function requireStaff(
 
 /** Whether a user id belongs to staff -- "open as client" refuses them. */
 export async function isStaffUser(userId: string): Promise<boolean> {
-  const { data } = await untypedTable(supabaseAdmin, "staff_members")
+  const { data } = await supabaseAdmin
+    .from("staff_members")
     .select("user_id")
     .eq("user_id", userId)
     .maybeSingle();
@@ -82,7 +83,7 @@ export async function logStaffAction(
   action: string,
   target: { userId?: string | null; storeId?: string | null; detail?: Record<string, unknown> },
 ) {
-  const { error } = await untypedTable(supabaseAdmin, "staff_actions").insert({
+  const { error } = await supabaseAdmin.from("staff_actions").insert({
     staff_id: staff.id,
     action,
     target_user_id: target.userId ?? null,

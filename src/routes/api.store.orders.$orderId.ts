@@ -7,7 +7,6 @@ import { paystackConfigured } from "@/lib/paystack.server";
 import { planRefund } from "@/lib/refunds.server";
 import { loadTopUp } from "@/lib/delivery-topup.server";
 import { isSelfDelivered } from "@/lib/self-delivery";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 
 // One of the caller's own store's orders, with everything the seller's order
 // screen shows: items, who it goes to, delivery, money, the timeline and which
@@ -69,18 +68,19 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
             : Promise.resolve({ data: null }),
           loadTopUp(order.id),
           // The seller's own delivery on a mixed order (product-delivery.ts):
-          // which pieces they take and their part of the fee. Untyped reads:
-          // the columns aren't in the generated types yet.
-          untypedTable(supabaseAdmin, "order_items")
+          // which pieces they take and their part of the fee.
+          supabaseAdmin
+            .from("order_items")
             .select("id")
             .eq("order_id", order.id)
             .eq("self_delivered", true),
-          untypedTable(supabaseAdmin, "orders")
+          supabaseAdmin
+            .from("orders")
             .select("seller_delivery_kobo")
             .eq("id", order.id)
             .maybeSingle(),
         ]);
-        const selfItemIds = new Set(((selfRows ?? []) as { id: string }[]).map((r) => r.id));
+        const selfItemIds = new Set((selfRows ?? []).map((r) => r.id));
         const selfDelivered = isSelfDelivered(order.delivery_method);
 
         const shipTo = (order.ship_to ?? {}) as { name?: string; phone?: string; address?: string };

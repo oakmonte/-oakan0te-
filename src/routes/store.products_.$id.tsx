@@ -6,7 +6,6 @@ import {
   type DeliveryForm,
   type DeliveryRow,
 } from "@/lib/product-delivery";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { fromLocationId } from "@/lib/stock-location";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { NECESSITIES_ENABLED, TAGS_ENABLED } from "@/lib/product-form-flags";
@@ -387,7 +386,8 @@ function EditProduct() {
   useEffect(() => {
     if (!initialDraft || deliveryKnown || !productId) return;
     let cancelled = false;
-    void untypedTable(supabase, "products")
+    void supabase
+      .from("products")
       .select(DELIVERY_COLUMNS)
       .eq("id", productId)
       .maybeSingle()
@@ -672,10 +672,10 @@ function EditProduct() {
       setTagIds(product.product_tags.map((t) => t.tag_id));
       setLinkedPostIds(product.post_product_tags.map((l) => l.post_id));
 
-      // Its own read: the columns aren't in the generated types yet
-      // (product-delivery.ts). Before setLoading, so the autosave baseline
-      // already holds it.
-      const { data: deliveryRow, error: deliveryErr } = await untypedTable(supabase, "products")
+      // The delivery setting (product-delivery.ts). Before setLoading, so the
+      // autosave baseline already holds it.
+      const { data: deliveryRow, error: deliveryErr } = await supabase
+        .from("products")
         .select(DELIVERY_COLUMNS)
         .eq("id", productId)
         .maybeSingle();

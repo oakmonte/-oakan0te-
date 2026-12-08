@@ -183,8 +183,8 @@ never select them**; read them server-side. A new store-scoped table needs RLS +
 own migration; check `mcp__supabase__get_advisors` after any DDL. Anonymous sign-ins are on:
 anonymous accounts get the `authenticated` role, so any write policy a buyer-side feature adds
 must exclude them (`auth.jwt() ->> 'is_anonymous'`) where they shouldn't act (offers, stores).
-The direct-messages and read-receipts migrations are applied; follow-ups (regenerate types, a
-two-account tick check) are in POSTPONED §1.4.
+The direct-messages and read-receipts migrations are applied; follow-ups (drop the hand-written
+rows in `chat/db.ts`, a two-account tick check) are in POSTPONED §1.4.
 Third-party tokens (Shopify, Bumpa, Instagram) are encrypted at the app layer with `encryptField`;
 never write those columns without it. **Message bodies and payout account numbers are deliberately
 stored as plain text** (Diadem, 2026-11-01: staff need to read them) -- don't re-add encryption to

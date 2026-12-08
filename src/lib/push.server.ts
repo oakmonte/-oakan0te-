@@ -11,7 +11,6 @@
 // its own errors, and callers cap the wait (withTimeout).
 
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { sendApns } from "@/lib/push-apns.server";
 
 export type PushMessage = {
@@ -164,7 +163,8 @@ type DeviceRow = { id: string; token: string; platform: "android" | "ios" };
 /** Sends to every phone signed in as this user. Never throws. */
 export async function sendToUser(userId: string, message: PushMessage): Promise<void> {
   try {
-    const { data } = await untypedTable(supabaseAdmin, "push_devices")
+    const { data } = await supabaseAdmin
+      .from("push_devices")
       .select("id, token, platform")
       .eq("user_id", userId);
     const devices = (data ?? []) as DeviceRow[];
@@ -175,7 +175,7 @@ export async function sendToUser(userId: string, message: PushMessage): Promise<
             ? await sendApns(device.token, message)
             : await sendFcm(device.token, message);
         if (result === "invalid-token") {
-          await untypedTable(supabaseAdmin, "push_devices").delete().eq("id", device.id);
+          await supabaseAdmin.from("push_devices").delete().eq("id", device.id);
         }
       }),
     );
@@ -216,7 +216,8 @@ export async function notifyNewOrder(orderId: string): Promise<void> {
       .select("id, store_id, total_kobo")
       .eq("id", orderId)
       .maybeSingle();
-    if (!order) return;
+    // A deleted store's order has no seller to tell.
+    if (!order?.store_id) return;
     const [{ data: store }, { count }] = await Promise.all([
       supabaseAdmin.from("stores").select("owner_id").eq("id", order.store_id).maybeSingle(),
       supabaseAdmin
@@ -247,7 +248,8 @@ export async function notifyNewMessage(input: {
 }): Promise<void> {
   try {
     const [{ data: members }, { data: sender }] = await Promise.all([
-      untypedTable(supabaseAdmin, "conversation_members")
+      supabaseAdmin
+        .from("conversation_members")
         .select("user_id, muted")
         .eq("conversation_id", input.conversationId),
       supabaseAdmin

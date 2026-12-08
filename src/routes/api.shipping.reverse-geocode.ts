@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { getRequestUser } from "@/lib/server-auth";
 import {
   nearbyPlaces,
@@ -61,12 +60,11 @@ type Geocoded = {
 // Remembered lookups (geocode_cache): 4 decimals is a ~11 m square, close
 // enough that the street and postal code don't change. Google's terms cap
 // storage at 30 days, so older rows are treated as missing and overwritten.
-// Not in the generated types yet, hence the loose client.
 const CACHE_DAYS = 30;
 // The v2 prefix retired rows saved before line 1 stopped naming inner
 // buildings ("Esther Hall G Wing" instead of the campus it's in).
 const cacheKey = (lat: number, lng: number) => `v4:${lat.toFixed(4)},${lng.toFixed(4)}`;
-const cacheTable = () => (supabaseAdmin as unknown as SupabaseClient).from("geocode_cache");
+const cacheTable = () => supabaseAdmin.from("geocode_cache");
 
 async function cached(key: string): Promise<Geocoded | null> {
   const since = new Date(Date.now() - CACHE_DAYS * 86_400_000).toISOString();

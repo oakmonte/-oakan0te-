@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { bearer } from "@/lib/server-auth";
 
 // The Android/iOS app registers the phone it runs on for push notifications
@@ -57,7 +56,7 @@ export const Route = createFileRoute("/api/push/devices")({
         if (body.platform !== "android" && body.platform !== "ios") {
           return json({ error: "Invalid platform" }, 400);
         }
-        const { error } = await untypedTable(supabaseAdmin, "push_devices").upsert(
+        const { error } = await supabaseAdmin.from("push_devices").upsert(
           {
             token: body.token,
             user_id: user.id,
@@ -78,7 +77,8 @@ export const Route = createFileRoute("/api/push/devices")({
         if (!user) return json({ error: "Not signed in" }, 401);
         const body = await readBody(request);
         if (!body || !validToken(body.token)) return json({ error: "Invalid token" }, 400);
-        const { error } = await untypedTable(supabaseAdmin, "push_devices")
+        const { error } = await supabaseAdmin
+          .from("push_devices")
           .delete()
           .eq("token", body.token)
           .eq("user_id", user.id);

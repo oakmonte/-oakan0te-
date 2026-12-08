@@ -1,5 +1,4 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 
 // Make Offer (migration 20261101120000_offers.sql), the way Depop does it: the
 // buyer names a price, the seller accepts or counters, the buyer accepts a
@@ -49,7 +48,7 @@ export const MIN_OFFER_SHARE = 0.5;
 const COLUMNS =
   "id, store_id, product_id, variant_id, buyer_id, list_price_kobo, amount_kobo, counter_kobo, agreed_kobo, status, order_id, created_at, updated_at";
 
-export const offersTable = () => untypedTable(supabaseAdmin, "offers");
+export const offersTable = () => supabaseAdmin.from("offers");
 
 export async function loadOffer(id: string): Promise<OfferRow | null> {
   const { data } = await offersTable().select(COLUMNS).eq("id", id).maybeSingle();

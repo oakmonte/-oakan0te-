@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { verifyShipbubbleSignature } from "@/lib/paystack.server";
 import { markDelivered } from "@/lib/delivery-release.server";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 
 // Shipbubble tells us when a shipment moves. Trusted only after its HMAC-SHA512
 // signature (keyed with our API key) checks out. A completed shipment marks the
@@ -42,7 +41,8 @@ export const Route = createFileRoute("/api/shipbubble/webhook")({
               // part of it. Its "completed" says nothing about the pieces the
               // seller takes by hand, so it doesn't release the money; the
               // buyer's "I've received it" or the auto-release does.
-              const { data: handDelivered } = await untypedTable(supabaseAdmin, "order_items")
+              const { data: handDelivered } = await supabaseAdmin
+                .from("order_items")
                 .select("id")
                 .eq("order_id", o.id)
                 .eq("self_delivered", true)

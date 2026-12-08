@@ -117,7 +117,7 @@ export const Route = createFileRoute("/api/import/start")({
             store_id: storeId,
             platform,
             status: "pending",
-            metadata: metadata as Json,
+            metadata: metadata as NonNullable<Json>,
           })
           .select("id, status")
           .single();

@@ -91,11 +91,14 @@ export const Route = createFileRoute("/api/orders/$orderId")({
             .from("order_items")
             .select("title, variant_label, image_url, unit_price_kobo, quantity")
             .eq("order_id", order.id),
-          supabaseAdmin
-            .from("stores")
-            .select("brand_name, owner_id, store_username")
-            .eq("id", order.store_id)
-            .maybeSingle(),
+          // A deleted store's order keeps its page, without the store.
+          order.store_id
+            ? supabaseAdmin
+                .from("stores")
+                .select("brand_name, owner_id, store_username")
+                .eq("id", order.store_id)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
           // After the verify above, so a payment it just settled reads as paid.
           loadOrderPayment(order.id),
           listOrderEvents(order.id),

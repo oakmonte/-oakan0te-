@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { requireStoreOwner } from "@/lib/server-auth";
 import {
   addDomain,
@@ -17,7 +16,8 @@ const PRIVATE = { "Cache-Control": "no-store, private", Vary: "Authorization" } 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: PRIVATE });
 
 async function currentDomain(storeId: string): Promise<string | null> {
-  const { data } = await untypedTable(supabaseAdmin, "stores")
+  const { data } = await supabaseAdmin
+    .from("stores")
     .select("custom_domain")
     .eq("id", storeId)
     .maybeSingle();
@@ -25,7 +25,7 @@ async function currentDomain(storeId: string): Promise<string | null> {
 }
 
 async function setDomain(storeId: string, domain: string | null) {
-  return untypedTable(supabaseAdmin, "stores").update({ custom_domain: domain }).eq("id", storeId);
+  return supabaseAdmin.from("stores").update({ custom_domain: domain }).eq("id", storeId);
 }
 
 export const Route = createFileRoute("/api/store/domain")({
@@ -61,7 +61,8 @@ export const Route = createFileRoute("/api/store/domain")({
         const domain = normalizeDomain(typeof body?.domain === "string" ? body.domain : "");
         if (!domain) return json({ error: "Enter a domain like amaka.com." }, 400);
 
-        const { data: taken } = await untypedTable(supabaseAdmin, "stores")
+        const { data: taken } = await supabaseAdmin
+          .from("stores")
           .select("id")
           .eq("custom_domain", domain)
           .neq("id", auth.value.storeId)

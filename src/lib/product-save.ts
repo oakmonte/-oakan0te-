@@ -8,7 +8,6 @@ import type { VariantOption, VariantRow } from "@/components/product-form/Varian
 import type { ManualSize, SizeMeasurements } from "@/lib/size-chart-config";
 import type { BarcodeEntry } from "@/lib/barcode-types";
 import { computeIsComplete, type CompletenessInput } from "@/lib/product-completeness";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { deliveryColumns, type DeliveryForm } from "@/lib/product-delivery";
 import {
   planRegularVariantId,
@@ -271,10 +270,9 @@ async function runCreate(
 
     const stockPayload = Object.entries(payload.regularLocationQuantities).map(
       // A null location_id is "No location added" -- see stock-location.ts.
-      // The generated types predate that migration and still say string.
       ([locationId, quantity]) => ({
         variant_id: variant.id,
-        location_id: toLocationId(locationId) as string,
+        location_id: toLocationId(locationId),
         quantity,
       }),
     );
@@ -336,7 +334,7 @@ async function runCreate(
     const stockPayload = selectedRows.flatMap((r, ri) =>
       Object.entries(r.locationQuantities).map(([locationId, quantity]) => ({
         variant_id: variantsPayload[ri].id,
-        location_id: toLocationId(locationId) as string,
+        location_id: toLocationId(locationId),
         quantity,
       })),
     );
@@ -433,11 +431,12 @@ async function runCreate(
   if (finalRes.error) throw new Error(`products: ${finalRes.error.message}`);
 }
 
-/** The product's delivery setting. Its own write: the columns aren't in the
- *  generated types or save_product_edit yet (product-delivery.ts). */
+/** The product's delivery setting. Its own write: save_product_edit doesn't
+ *  take these columns (product-delivery.ts). */
 async function saveDelivery(productId: string, delivery: DeliveryForm | undefined) {
   if (!delivery) return;
-  const { error } = await untypedTable(supabase, "products")
+  const { error } = await supabase
+    .from("products")
     .update(deliveryColumns(delivery))
     .eq("id", productId);
   if (error) throw new Error(`products delivery: ${error.message}`);

@@ -7,7 +7,6 @@ import { fetchRates, ShippingError } from "@/lib/shipping.server";
 import { verifyAddressPlace } from "@/lib/address-place.server";
 import { initializeTransaction, paystackConfigured } from "@/lib/paystack.server";
 import { itemsTotalKobo, parseOrderLines, stockProblem, unitKobo } from "@/lib/order-lines";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 
 // Creates an order and starts its Paystack payment. Open to guests: a guest is
@@ -192,15 +191,16 @@ export const Route = createFileRoute("/api/orders")({
             return json({ error: "Couldn't create your order. Try again." }, 500);
           }
 
-          // The seller's part of delivery and which pieces they take. Their own
-          // writes: the columns aren't in the generated types yet. The payout
+          // The seller's part of delivery and which pieces they take. The payout
           // reads seller_delivery_kobo, so a failure here fails the order.
           if (selfProductIds.length > 0) {
             const [{ error: feeErr }, { error: selfErr }] = await Promise.all([
-              untypedTable(supabaseAdmin, "orders")
+              supabaseAdmin
+                .from("orders")
                 .update({ seller_delivery_kobo: sellerDeliveryKobo })
                 .eq("id", order.id),
-              untypedTable(supabaseAdmin, "order_items")
+              supabaseAdmin
+                .from("order_items")
                 .update({ self_delivered: true })
                 .eq("order_id", order.id)
                 .in("product_id", selfProductIds),

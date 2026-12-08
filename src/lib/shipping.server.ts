@@ -1,6 +1,5 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { packageItems, priceLines, type OrderLine, type PricedLine } from "@/lib/order-lines";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import {
   DELIVERY_COLUMNS,
   SELF_SERVICE_CODE,
@@ -137,7 +136,8 @@ export async function fetchRates(input: RatesInput): Promise<{
   if (!priced.ok) throw new ShippingError(priced.error, priced.status);
   const { items, storeId } = priced;
 
-  const { data: deliveryRows } = await untypedTable(supabaseAdmin, "products")
+  const { data: deliveryRows } = await supabaseAdmin
+    .from("products")
     .select(`id, ${DELIVERY_COLUMNS}`)
     .in("id", [...new Set(items.map((i) => i.productId))]);
   const delivery = new Map(

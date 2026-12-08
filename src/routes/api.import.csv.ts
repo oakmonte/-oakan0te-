@@ -134,7 +134,7 @@ export const Route = createFileRoute("/api/import/csv")({
           platform,
           status: "pending",
           file_path: fileUrl,
-          metadata: metadata as Json,
+          metadata: metadata as NonNullable<Json>,
         };
 
         const { data: job, error } = await supabase

@@ -7,7 +7,6 @@ import {
   paystackConfigured,
 } from "@/lib/paystack.server";
 import { sellerPayoutKobo } from "@/lib/self-delivery";
-import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 
 // Oakmonte holds every payment until delivery is confirmed. Then, and only
 // then, the seller's share is written to payout_ledger and sent by Paystack
@@ -29,19 +28,27 @@ export async function payOutOrder(orderId: string): Promise<void> {
       .eq("id", orderId)
       .maybeSingle();
     if (!order || order.status !== "delivered") return;
+    // An order outlives a deleted store (account_deletion_keeps_orders): with
+    // no store there is no one to pay.
+    const storeId = order.store_id;
+    if (!storeId) {
+      console.error("payout: order's store is gone; nothing to pay", orderId);
+      return;
+    }
     // The seller's own-delivery part of a mixed order (product-delivery.ts).
-    // Untyped: not in the generated types yet. The ledger row is written once,
+    // The ledger row is written once,
     // so a read that fails is retried; if it still fails, the row is held
     // with a note for someone to settle by hand rather than paid short.
     let sellerPart: { seller_delivery_kobo?: number } | null = null;
     let feeUnread = false;
     for (let attempt = 0; attempt < 3; attempt++) {
-      const { data, error } = await untypedTable(supabaseAdmin, "orders")
+      const { data, error } = await supabaseAdmin
+        .from("orders")
         .select("seller_delivery_kobo")
         .eq("id", orderId)
         .maybeSingle();
       if (!error) {
-        sellerPart = data as { seller_delivery_kobo?: number } | null;
+        sellerPart = data;
         break;
       }
       if (attempt === 2) {
@@ -63,7 +70,7 @@ export async function payOutOrder(orderId: string): Promise<void> {
       .insert({
         order_id: orderId,
         kind: "seller",
-        store_id: order.store_id,
+        store_id: storeId,
         // The seller's share (see sellerPayoutKobo): the delivery fee is
         // theirs too when they delivered it themselves.
         amount_kobo: sellerPayoutKobo({
@@ -94,7 +101,7 @@ export async function payOutOrder(orderId: string): Promise<void> {
     const { data: account } = await supabaseAdmin
       .from("store_payout_accounts")
       .select("bank_name, account_number, account_name, status")
-      .eq("store_id", order.store_id)
+      .eq("store_id", storeId)
       .maybeSingle();
     if (!account) return await note("Seller has no bank account");
     if (account.status !== "verified" || !account.account_name) {
@@ -105,7 +112,7 @@ export async function payOutOrder(orderId: string): Promise<void> {
 
     const accountNumber = await decryptField(
       account.account_number,
-      fieldContext.payoutAccountNumber(order.store_id),
+      fieldContext.payoutAccountNumber(storeId),
     );
     const recipient = await createTransferRecipient({
       name: account.account_name,
