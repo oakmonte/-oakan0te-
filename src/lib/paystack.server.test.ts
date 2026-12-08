@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { verifyPaystackSignature, verifyShipbubbleSignature } from "./paystack.server";
+import {
+  orderReference,
+  paystackReferenceOk,
+  verifyPaystackSignature,
+  verifyShipbubbleSignature,
+} from "./paystack.server";
+import { topUpReference } from "./self-delivery";
 
 const secret = "sk_test_example";
 const body = JSON.stringify({
@@ -28,5 +34,16 @@ describe("webhook signatures", () => {
 
   test("rejects a signature of the wrong length without throwing", () => {
     expect(verifyPaystackSignature(body, "abc", secret)).toBe(false);
+  });
+});
+
+describe("payment references", () => {
+  const orderId = "3f2a9c1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b";
+
+  test("only use characters Paystack accepts", () => {
+    // An underscore is refused: ord_<id> kept every order from being paid.
+    expect(paystackReferenceOk(`ord_${orderId}`)).toBe(false);
+    expect(paystackReferenceOk(orderReference(orderId))).toBe(true);
+    expect(paystackReferenceOk(topUpReference(orderId))).toBe(true);
   });
 });

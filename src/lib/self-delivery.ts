@@ -28,7 +28,9 @@ export function isSelfDelivered(deliveryMethod: string | null | undefined): bool
 // order's delivery_fee_kobo and total_kobo, so the payout and refunds see it.
 // It is never "the" payment of the order (see loadOrderPayment).
 
-export const TOP_UP_PREFIX = "dlv_";
+// Paystack takes only letters, digits, "-", "." and "=" in a reference
+// (paystackReferenceOk), hence "-" and "." here, never "_".
+export const TOP_UP_PREFIX = "dlv-";
 /** Naira, whole. Low enough to catch a slipped extra zero. */
 export const TOP_UP_MIN_NAIRA = 100;
 export const TOP_UP_MAX_NAIRA = 200_000;
@@ -40,13 +42,14 @@ export function isTopUpReference(reference: string | null | undefined): boolean 
 /** A fresh reference for one Paystack attempt at a top-up. Each "Pay" tap gets
  *  its own: Paystack refuses to initialise the same reference twice. */
 export function topUpReference(orderId: string): string {
-  return `${TOP_UP_PREFIX}${orderId}_${crypto.randomUUID().slice(0, 8)}`;
+  return `${TOP_UP_PREFIX}${orderId}.${crypto.randomUUID().slice(0, 8)}`;
 }
 
 /** The order a top-up reference belongs to, or null. */
 export function orderIdFromTopUp(reference: string): string | null {
   if (!isTopUpReference(reference)) return null;
-  const id = reference.slice(TOP_UP_PREFIX.length).split("_")[0];
+  // The order id is a UUID (hyphens, no dots), so the first "." ends it.
+  const id = reference.slice(TOP_UP_PREFIX.length).split(".")[0];
   return id || null;
 }
 

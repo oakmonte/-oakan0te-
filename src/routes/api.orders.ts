@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { getRequestUser } from "@/lib/server-auth";
 import { fetchRates, ShippingError } from "@/lib/shipping.server";
 import { verifyAddressPlace } from "@/lib/address-place.server";
-import { initializeTransaction, paystackConfigured } from "@/lib/paystack.server";
+import { initializeTransaction, orderReference, paystackConfigured } from "@/lib/paystack.server";
 import { itemsTotalKobo, parseOrderLines, stockProblem, unitKobo } from "@/lib/order-lines";
 import { SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 
@@ -229,7 +229,7 @@ export const Route = createFileRoute("/api/orders")({
             }
           }
 
-          const reference = `ord_${order.id}`;
+          const reference = orderReference(order.id);
           await supabaseAdmin.from("order_payments").insert({
             order_id: order.id,
             method: "paystack",

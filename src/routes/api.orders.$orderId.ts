@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { getRequestUser } from "@/lib/server-auth";
-import { verifyTransaction, paystackConfigured } from "@/lib/paystack.server";
+import { orderReference, paystackConfigured, verifyTransaction } from "@/lib/paystack.server";
 import { settlePaystackPayment } from "@/lib/orders.server";
 import { listOrderEvents, loadOrderPayment } from "@/lib/order-events.server";
 import { buildTimeline, isOrderId, refundStateFor } from "@/lib/order-status";
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/orders/$orderId")({
 
         if (order.status === "awaiting_payment" && paystackConfigured()) {
           try {
-            const v = await verifyTransaction(`ord_${order.id}`);
+            const v = await verifyTransaction(orderReference(order.id));
             if (v.status === "success") {
               const settled = await settlePaystackPayment({
                 reference: v.reference,

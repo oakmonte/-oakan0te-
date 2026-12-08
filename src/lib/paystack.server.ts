@@ -6,6 +6,19 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const BASE = "https://api.paystack.co";
 
+/** Paystack refuses a reference with anything but letters, digits, "-", "."
+ *  and "=". Until 2026-12-08 orders used ord_<id>, and every one of them was
+ *  turned away before the payment page: no order could be paid. */
+export function paystackReferenceOk(reference: string): boolean {
+  return /^[A-Za-z0-9.=-]+$/.test(reference);
+}
+
+/** The reference of an order's own payment (top-ups have theirs, see
+ *  topUpReference). One per order: the order page re-checks it by this. */
+export function orderReference(orderId: string): string {
+  return `ord-${orderId}`;
+}
+
 export function paystackConfigured() {
   return Boolean(process.env.PAYSTACK_SECRET_KEY);
 }

@@ -40,7 +40,7 @@ describe("delivery top-ups", () => {
     const ref = topUpReference(orderId);
     expect(isTopUpReference(ref)).toBe(true);
     expect(orderIdFromTopUp(ref)).toBe(orderId);
-    expect(isTopUpReference(`ord_${orderId}`)).toBe(false);
+    expect(isTopUpReference(`ord-${orderId}`)).toBe(false);
     expect(isTopUpReference(null)).toBe(false);
   });
 
