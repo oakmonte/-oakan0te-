@@ -71,15 +71,20 @@ export function parseTopUpNaira(
  *  (Oakmonte's commission + Paystack). The delivery fee is the courier's money
  *  on a courier order; when the seller delivered it themselves it is theirs,
  *  less only Paystack's 1.5% (Oakmonte takes no commission on delivery).
+ *  On a courier order where the seller delivers some pieces themselves
+ *  (product-delivery.ts), their part of the fee (orders.seller_delivery_kobo)
+ *  is theirs on the same terms.
  *  Rounded down to the kobo -- never pay out more than was taken. */
 export function sellerPayoutKobo(order: {
   itemsKobo: number;
   deliveryKobo: number;
   deliveryMethod: string | null | undefined;
+  sellerDeliveryKobo?: number | null;
 }): number {
   const items = order.itemsKobo * (1 - COMMISSION_RATE - PAYSTACK_RATE);
-  const delivery = isSelfDelivered(order.deliveryMethod)
-    ? order.deliveryKobo * (1 - PAYSTACK_RATE)
-    : 0;
+  const theirs = isSelfDelivered(order.deliveryMethod)
+    ? order.deliveryKobo
+    : Math.min(order.sellerDeliveryKobo ?? 0, order.deliveryKobo);
+  const delivery = theirs * (1 - PAYSTACK_RATE);
   return Math.floor(items + delivery);
 }

@@ -18,6 +18,13 @@ function limited(ip: string) {
   return recent.length > 12;
 }
 
+/** The buyer's state and country from a checkout request, for the seller's
+ *  own delivery fees (product-delivery.ts). */
+function shipToPlace(body: Record<string, unknown> | null): { state: string; country: string } {
+  const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
+  return { state: text(body?.state), country: text(body?.country) };
+}
+
 function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: NO_STORE });
 }
@@ -36,14 +43,24 @@ export const Route = createFileRoute("/api/shipping/rates")({
         if (!parsed.ok) return json({ error: parsed.error }, 400);
 
         try {
-          const { items, requestToken, couriers } = await fetchRates({
-            lines: parsed.lines,
-            legacy: parsed.legacy,
-            addressCode,
-          });
+          const { items, requestToken, couriers, sellerDeliveryKobo, selfProductIds } =
+            await fetchRates({
+              lines: parsed.lines,
+              legacy: parsed.legacy,
+              addressCode,
+              shipTo: shipToPlace(body),
+            });
           // The items figure the order will be charged, so the checkout page
           // can show the server's number rather than its own sum.
-          return json({ requestToken, couriers, itemsTotalKobo: itemsTotalKobo(items) });
+          return json({
+            requestToken,
+            couriers,
+            itemsTotalKobo: itemsTotalKobo(items),
+            // The seller's own-delivery part of each option's price, and how
+            // many pieces it covers, so checkout can say so.
+            sellerDeliveryKobo,
+            selfDeliveredCount: items.filter((i) => selfProductIds.includes(i.productId)).length,
+          });
         } catch (err) {
           if (err instanceof ShippingError && err.status !== 502) {
             return json({ error: err.message }, err.status);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { DeliveryForm } from "@/lib/product-delivery";
 import type { WeightEstimate } from "@/lib/weight-estimate";
 import { Plus, ChevronRight } from "lucide-react";
 import { OptionEditorSheet } from "./OptionEditorSheet";
@@ -66,6 +67,8 @@ export function VariantMatrixBuilder({
   additionalImageUrls,
   passFeesToBuyer,
   onChangePassFeesToBuyer,
+  delivery,
+  onChangeDelivery,
   storeId,
   onCreateLocation,
   estimateWeightForRow,
@@ -88,6 +91,10 @@ export function VariantMatrixBuilder({
   onChangePassFeesToBuyer: (v: boolean) => void;
   // For InventorySheet's location list, opened per-variant from the combos
   // sheet.
+  // Product-level delivery setting (product-delivery.ts), edited from any
+  // variant's Inventory sheet.
+  delivery?: DeliveryForm;
+  onChangeDelivery?: (d: DeliveryForm) => void;
   storeId: string;
   // Optional context: set when the seller is mid-"Add pickup location"
   // side-trip out of one of the combos sheet's Inventory sheets (a specific
@@ -206,6 +213,8 @@ export function VariantMatrixBuilder({
         <VariantCombinationsSheet
           passFeesToBuyer={passFeesToBuyer}
           onChangePassFeesToBuyer={onChangePassFeesToBuyer}
+          delivery={delivery}
+          onChangeDelivery={onChangeDelivery}
           options={options}
           rows={rows}
           setRows={setRows}

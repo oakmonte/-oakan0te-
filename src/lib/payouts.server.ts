@@ -7,6 +7,7 @@ import {
   paystackConfigured,
 } from "@/lib/paystack.server";
 import { sellerPayoutKobo } from "@/lib/self-delivery";
+import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 
 // Oakmonte holds every payment until delivery is confirmed. Then, and only
 // then, the seller's share is written to payout_ledger and sent by Paystack
@@ -28,6 +29,11 @@ export async function payOutOrder(orderId: string): Promise<void> {
       .eq("id", orderId)
       .maybeSingle();
     if (!order || order.status !== "delivered") return;
+    // Untyped: not in the generated types yet (product-delivery.ts).
+    const { data: sellerPart } = await untypedTable(supabaseAdmin, "orders")
+      .select("seller_delivery_kobo")
+      .eq("id", orderId)
+      .maybeSingle();
 
     const { data: existing } = await supabaseAdmin
       .from("payout_ledger")
@@ -49,6 +55,8 @@ export async function payOutOrder(orderId: string): Promise<void> {
           itemsKobo: order.items_total_kobo,
           deliveryKobo: order.delivery_fee_kobo,
           deliveryMethod: order.delivery_method,
+          sellerDeliveryKobo: (sellerPart as { seller_delivery_kobo?: number } | null)
+            ?.seller_delivery_kobo,
         }),
         status: "owed",
       })

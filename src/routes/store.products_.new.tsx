@@ -1,4 +1,5 @@
 import { StatusToggle } from "@/components/product-form/StatusPicker";
+import { DEFAULT_DELIVERY, type DeliveryForm } from "@/lib/product-delivery";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { NECESSITIES_ENABLED, TAGS_ENABLED } from "@/lib/product-form-flags";
 import { useEffect, useState } from "react";
@@ -242,6 +243,10 @@ function NewProduct() {
   // A regular product's colour(s) (product_variants.colors); a variant
   // product's colour is its Color option axis instead.
   const [regularColors, setRegularColors] = useState<string[]>(initialDraft?.regularColors ?? []);
+  // Automatic delivery or the seller's own, at their fees (product-delivery.ts).
+  const [delivery, setDelivery] = useState<DeliveryForm>(
+    initialDraft?.delivery ?? DEFAULT_DELIVERY,
+  );
   const [necessitiesSheetOpen, setNecessitiesSheetOpen] = useState(false);
   const [necessitiesWarningOpen, setNecessitiesWarningOpen] = useState(false);
   const hasOwnContent = useHasOwnContent();
@@ -283,6 +288,7 @@ function NewProduct() {
       tagIds,
       linkedPostIds,
       regularColors,
+      delivery,
     };
   }
 
@@ -350,10 +356,12 @@ function NewProduct() {
     }
     if (context) setPendingVariantInventoryContext(context);
     const draft = currentDraft();
+    // The Delivery card's edits are the product's, not the row's.
+    const sheetDelivery = context?.pending?.delivery ?? pendingRegular?.delivery;
+    if (sheetDelivery) draft.delivery = sheetDelivery;
     if (context?.kind === "row") {
-      draft.rows = draft.rows.map((r) =>
-        r.key === context.rowKey ? { ...r, ...context.pending } : r,
-      );
+      const { delivery: _rowDelivery, ...pending } = context.pending;
+      draft.rows = draft.rows.map((r) => (r.key === context.rowKey ? { ...r, ...pending } : r));
     } else if (pendingRegular) {
       draft.regularContinueSellingOutOfStock = pendingRegular.continueSellingOutOfStock;
       draft.regularLocationQuantities = pendingRegular.locationQuantities;
@@ -504,6 +512,7 @@ function NewProduct() {
       tagIds,
       linkedPostIds,
       regularColors,
+      delivery,
     });
     // Cleared here, synchronously, not left to product-save.ts's own
     // deferred clearAutosavedDraft (which only runs once the background
@@ -617,6 +626,8 @@ function NewProduct() {
                   additionalImageUrls={additionalImageUrls}
                   passFeesToBuyer={passFeesToBuyer}
                   onChangePassFeesToBuyer={setPassFeesToBuyer}
+                  delivery={delivery}
+                  onChangeDelivery={setDelivery}
                   storeId={storeId}
                   onCreateLocation={handleCreateLocation}
                   estimateWeightForRow={estimateWeightForRow}
@@ -718,6 +729,7 @@ function NewProduct() {
               locationQuantities: regularLocationQuantities,
               sku: regularSku,
               barcodes: regularBarcodes,
+              delivery,
             }}
             initialLocationsPickerOpen={!!initialNewLocationId}
             onCreateLocation={(current) => handleCreateLocation(undefined, current)}
@@ -726,6 +738,7 @@ function NewProduct() {
               setRegularLocationQuantities(values.locationQuantities);
               setRegularSku(values.sku);
               setRegularBarcodes(values.barcodes);
+              if (values.delivery) setDelivery(values.delivery);
               setInventorySheetOpen(false);
             }}
           />

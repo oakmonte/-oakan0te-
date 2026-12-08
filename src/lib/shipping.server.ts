@@ -1,5 +1,16 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { packageItems, priceLines, type OrderLine, type PricedLine } from "@/lib/order-lines";
+import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
+import {
+  DELIVERY_COLUMNS,
+  SELF_SERVICE_CODE,
+  deliveryModeOf,
+  deliveryZone,
+  feesOf,
+  selfDeliveryFee,
+  type DeliveryRow,
+  type Place,
+} from "@/lib/product-delivery";
 
 // Server-only Shipbubble helpers shared by the rates route and order creation.
 // Order creation re-prices delivery through the same function the checkout page
@@ -77,23 +88,35 @@ export type Courier = {
  *  still read a single `item`. */
 export type PricedItem = PricedLine;
 
-export type RatesInput = { addressCode: number } & (
-  | { productId: string; variantId: string | null }
-  | { lines: OrderLine[]; legacy?: boolean }
-);
+export type RatesInput = {
+  addressCode: number;
+  /** The buyer's state and country, for a seller's own delivery fees. */
+  shipTo?: Place;
+} & ({ productId: string; variantId: string | null } | { lines: OrderLine[]; legacy?: boolean });
 
 /** Prices every line from the database, then asks Shipbubble what delivering
  *  the whole parcel from the seller's pickup address costs.
  *
  *  Accepts one product (the Buy Now page) or a bag's lines for ONE store; a
  *  bag spanning stores is refused, since one courier pickup is one address.
- *  `item` is the first line, for callers written before the bag existed. */
+ *  `item` is the first line, for callers written before the bag existed.
+ *
+ *  Products the seller delivers themselves (product-delivery.ts) leave the
+ *  courier's parcel: their fee is the seller's, for the buyer's zone, added
+ *  to every courier's price (`sellerDeliveryKobo`). A bag of nothing else
+ *  gets one option, the seller's delivery, and no courier at all. */
 export async function fetchRates(input: RatesInput): Promise<{
   item: PricedItem;
   items: PricedItem[];
   storeId: string;
   requestToken: string;
   couriers: Courier[];
+  /** The seller's own-delivery part of every option's price, in kobo. */
+  sellerDeliveryKobo: number;
+  /** Products in the bag the seller delivers themselves. */
+  selfProductIds: string[];
+  /** True when the seller delivers the whole bag (no courier). */
+  sellerDeliversAll: boolean;
 }> {
   const legacy = "productId" in input ? true : (input.legacy ?? false);
   const lines: OrderLine[] =
@@ -112,6 +135,17 @@ export async function fetchRates(input: RatesInput): Promise<{
   const priced = priceLines(lines, products ?? [], legacy);
   if (!priced.ok) throw new ShippingError(priced.error, priced.status);
   const { items, storeId } = priced;
+
+  const { data: deliveryRows } = await untypedTable(supabaseAdmin, "products")
+    .select(`id, ${DELIVERY_COLUMNS}`)
+    .in("id", [...new Set(items.map((i) => i.productId))]);
+  const delivery = new Map(
+    ((deliveryRows ?? []) as (DeliveryRow & { id: string })[]).map((r) => [r.id, r]),
+  );
+  const selfProductIds = [...delivery.values()]
+    .filter((r) => deliveryModeOf(r) === "self")
+    .map((r) => r.id);
+  const courierItems = items.filter((i) => !selfProductIds.includes(i.productId));
 
   const [{ data: store }, { data: loc }] = await Promise.all([
     supabaseAdmin
@@ -132,6 +166,42 @@ export async function fetchRates(input: RatesInput): Promise<{
       "This seller hasn't set a pickup address yet, so delivery can't be priced.",
       422,
     );
+  }
+
+  let sellerDeliveryKobo = 0;
+  if (selfProductIds.length > 0) {
+    const zone = deliveryZone(loc, input.shipTo ?? {});
+    const fee = selfDeliveryFee(
+      selfProductIds.map((id) => ({
+        title: items.find((i) => i.productId === id)?.title ?? "This piece",
+        fees: feesOf(delivery.get(id)!),
+      })),
+      zone,
+    );
+    if (!fee.ok) throw new ShippingError(fee.error, 422);
+    sellerDeliveryKobo = fee.kobo;
+  }
+
+  // The seller delivers everything: no courier to price or pick.
+  if (courierItems.length === 0) {
+    return {
+      item: items[0],
+      items,
+      storeId,
+      requestToken: "",
+      couriers: [
+        {
+          courierId: SELF_SERVICE_CODE,
+          serviceCode: SELF_SERVICE_CODE,
+          name: `Delivered by ${store.brand_name ?? "the seller"}`,
+          price: sellerDeliveryKobo / 100,
+          eta: null,
+        },
+      ],
+      sellerDeliveryKobo,
+      selfProductIds,
+      sellerDeliversAll: true,
+    };
   }
 
   const senderAddress = [loc.address_line, loc.address_line2, loc.city, loc.state, loc.country]
@@ -161,7 +231,7 @@ export async function fetchRates(input: RatesInput): Promise<{
       reciever_address_code: input.addressCode,
       pickup_date: pickupDate(),
       category_id: category.category_id,
-      package_items: packageItems(items, DEFAULT_WEIGHT_KG),
+      package_items: packageItems(courierItems, DEFAULT_WEIGHT_KG),
       package_dimension: DEFAULT_BOX_CM,
     }),
   });
@@ -172,7 +242,9 @@ export async function fetchRates(input: RatesInput): Promise<{
     name: String(c.courier_name ?? c.name ?? "Courier"),
     // rate_card_amount is what the buyer is shown; total is what the Shipbubble
     // wallet is debited. They differ only with own courier accounts.
-    price: Number(c.rate_card_amount ?? c.total ?? 0),
+    // Plus the seller's fee for what they deliver themselves, so each option
+    // shows what the buyer actually pays for delivery.
+    price: Number(c.rate_card_amount ?? c.total ?? 0) + sellerDeliveryKobo / 100,
     eta:
       typeof c.delivery_eta === "string"
         ? c.delivery_eta
@@ -187,5 +259,8 @@ export async function fetchRates(input: RatesInput): Promise<{
     storeId,
     requestToken: String(rates.request_token),
     couriers,
+    sellerDeliveryKobo,
+    selfProductIds,
+    sellerDeliversAll: false,
   };
 }

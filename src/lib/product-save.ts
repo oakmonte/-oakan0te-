@@ -8,6 +8,8 @@ import type { VariantOption, VariantRow } from "@/components/product-form/Varian
 import type { ManualSize, SizeMeasurements } from "@/lib/size-chart-config";
 import type { BarcodeEntry } from "@/lib/barcode-types";
 import { computeIsComplete, type CompletenessInput } from "@/lib/product-completeness";
+import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
+import { deliveryColumns, type DeliveryForm } from "@/lib/product-delivery";
 import {
   planRegularVariantId,
   planVariantIds,
@@ -75,6 +77,9 @@ export type ProductSavePayload = {
   sizeMeasurements: SizeMeasurements;
   collectionIds: string[];
   tagIds: string[];
+  // How it reaches the buyer (product-delivery.ts). Optional so a caller
+  // that predates it leaves the product's setting alone.
+  delivery?: DeliveryForm;
   // Posts/drafts this product is tagged in. Writes to post_product_tags —
   // the same table LinkProductsSheet.tsx (the post-side "link products"
   // sheet) reads and writes — so a link made from either side shows up
@@ -422,6 +427,17 @@ async function runCreate(
     })
     .eq("id", product.id);
   if (finalRes.error) throw new Error(`products: ${finalRes.error.message}`);
+  await saveDelivery(product.id, payload.delivery);
+}
+
+/** The product's delivery setting. Its own write: the columns aren't in the
+ *  generated types or save_product_edit yet (product-delivery.ts). */
+async function saveDelivery(productId: string, delivery: DeliveryForm | undefined) {
+  if (!delivery) return;
+  const { error } = await untypedTable(supabase, "products")
+    .update(deliveryColumns(delivery))
+    .eq("id", productId);
+  if (error) throw new Error(`products delivery: ${error.message}`);
 }
 
 /** What the product has now, in the shape planVariantIds matches against. */
@@ -594,6 +610,7 @@ async function runUpdate(payload: Extract<ProductSavePayload, { mode: "update" }
     p_post_ids: payload.linkedPostIds,
   });
   if (error) throw new Error(error.message);
+  await saveDelivery(productId, payload.delivery);
 }
 
 // Defense in depth: the product-form routes already block Save while

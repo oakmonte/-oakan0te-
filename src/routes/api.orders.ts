@@ -6,6 +6,8 @@ import { getRequestUser } from "@/lib/server-auth";
 import { fetchRates, ShippingError } from "@/lib/shipping.server";
 import { initializeTransaction, paystackConfigured } from "@/lib/paystack.server";
 import { itemsTotalKobo, parseOrderLines, stockProblem, unitKobo } from "@/lib/order-lines";
+import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
+import { SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 
 // Creates an order and starts its Paystack payment. Open to guests: a guest is
 // identified afterwards only by the guest_token in the link we hand back.
@@ -23,6 +25,13 @@ function limited(key: string) {
   recent.push(now);
   hits.set(key, recent);
   return recent.length > 6;
+}
+
+/** The buyer's state and country from a checkout request, for the seller's
+ *  own delivery fees (product-delivery.ts). */
+function shipToPlace(body: Record<string, unknown> | null): { state: string; country: string } {
+  const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
+  return { state: text(body?.state), country: text(body?.country) };
 }
 
 function json(body: unknown, status = 200) {
@@ -75,10 +84,20 @@ export const Route = createFileRoute("/api/orders")({
         }
 
         try {
-          const { items, storeId, requestToken, couriers } = await fetchRates({
+          const place = shipToPlace(body);
+          const {
+            items,
+            storeId,
+            requestToken,
+            couriers,
+            sellerDeliveryKobo,
+            selfProductIds,
+            sellerDeliversAll,
+          } = await fetchRates({
             lines: parsed.lines,
             legacy: parsed.legacy,
             addressCode,
+            shipTo: place,
           });
           const courier = couriers.find((c) => c.serviceCode === serviceCode);
           if (!courier) return json({ error: "That delivery option is no longer available." }, 409);
@@ -126,19 +145,24 @@ export const Route = createFileRoute("/api/orders")({
               // Platform fee is applied when Paystack splits go live (6%).
               platform_fee_kobo: 0,
               total_kobo: totalKobo,
-              delivery_method: "courier",
+              // The seller delivering the whole bag is a self-delivered order
+              // from the start (self-delivery.ts); otherwise a courier carries
+              // it, or the part of it the seller doesn't.
+              delivery_method: sellerDeliversAll ? SELF_DELIVERY_METHOD : "courier",
               ship_to: {
                 name,
                 phone,
                 address,
+                state: place.state || null,
+                country: place.country || null,
                 addressCode,
                 lat: typeof body.lat === "number" ? body.lat : null,
                 lng: typeof body.lng === "number" ? body.lng : null,
               },
-              shipbubble_request_token: requestToken,
-              courier_service_code: courier.serviceCode,
-              courier_id: courier.courierId,
-              courier_name: courier.name,
+              shipbubble_request_token: sellerDeliversAll ? null : requestToken,
+              courier_service_code: sellerDeliversAll ? null : courier.serviceCode,
+              courier_id: sellerDeliversAll ? null : courier.courierId,
+              courier_name: sellerDeliversAll ? null : courier.name,
             })
             .select("id, guest_token")
             .single();
@@ -171,6 +195,27 @@ export const Route = createFileRoute("/api/orders")({
             console.error("order item insert failed", itemErr);
             await supabaseAdmin.from("orders").delete().eq("id", order.id);
             return json({ error: "Couldn't create your order. Try again." }, 500);
+          }
+
+          // The seller's part of delivery and which pieces they take. Their own
+          // writes: the columns aren't in the generated types yet. The payout
+          // reads seller_delivery_kobo, so a failure here fails the order.
+          if (selfProductIds.length > 0) {
+            const [{ error: feeErr }, { error: selfErr }] = await Promise.all([
+              untypedTable(supabaseAdmin, "orders")
+                .update({ seller_delivery_kobo: sellerDeliveryKobo })
+                .eq("id", order.id),
+              untypedTable(supabaseAdmin, "order_items")
+                .update({ self_delivered: true })
+                .eq("order_id", order.id)
+                .in("product_id", selfProductIds),
+            ]);
+            if (feeErr || selfErr) {
+              console.error("order self-delivery write failed", feeErr ?? selfErr);
+              await supabaseAdmin.from("order_items").delete().eq("order_id", order.id);
+              await supabaseAdmin.from("orders").delete().eq("id", order.id);
+              return json({ error: "Couldn't create your order. Try again." }, 500);
+            }
           }
 
           const reference = `ord_${order.id}`;

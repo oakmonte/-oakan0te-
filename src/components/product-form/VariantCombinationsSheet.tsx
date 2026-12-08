@@ -1,4 +1,5 @@
 import { MAX_VARIANT_PHOTOS } from "@/lib/media-limits";
+import type { DeliveryForm } from "@/lib/product-delivery";
 import { useEffect, useRef, useState } from "react";
 import { PageSheet } from "@/components/PageSheet";
 import type { WeightEstimate } from "@/lib/weight-estimate";
@@ -53,6 +54,8 @@ export function VariantCombinationsSheet({
   additionalImageUrls,
   passFeesToBuyer,
   onChangePassFeesToBuyer,
+  delivery,
+  onChangeDelivery,
   storeId,
   onCreateLocation,
   estimateWeightForRow,
@@ -70,6 +73,10 @@ export function VariantCombinationsSheet({
   // one product cannot have variants that disagree about who pays the fee.
   passFeesToBuyer: boolean;
   onChangePassFeesToBuyer: (v: boolean) => void;
+  // Product-level delivery setting (product-delivery.ts), edited from any
+  // variant's Inventory sheet.
+  delivery?: DeliveryForm;
+  onChangeDelivery?: (d: DeliveryForm) => void;
   storeId: string;
   onCreateLocation: (context?: VariantInventoryContext) => void;
   estimateWeightForRow: (row: VariantRow) => WeightEstimate;
@@ -641,17 +648,19 @@ export function VariantCombinationsSheet({
           productLabel="All selected variants"
           storeId={storeId}
           hideIdentifiers
-          initial={
-            bulkInventory ?? {
+          initial={{
+            ...(bulkInventory ?? {
               continueSellingOutOfStock: false,
               locationQuantities: {},
               sku: "",
               barcodes: [],
-            }
-          }
+            }),
+            delivery,
+          }}
           onCreateLocation={(current) => onCreateLocation({ kind: "bulk", pending: current })}
           initialLocationsPickerOpen={initialInventoryContext?.kind === "bulk"}
-          onSave={(values) => {
+          onSave={({ delivery: nextDelivery, ...values }) => {
+            if (nextDelivery) onChangeDelivery?.(nextDelivery);
             setBulkInventory(values);
             setBulkInventoryOpen(false);
           }}
@@ -671,6 +680,7 @@ export function VariantCombinationsSheet({
                 locationQuantities: row.locationQuantities,
                 sku: row.sku,
                 barcodes: row.barcodes ?? [],
+                delivery,
               }}
               onCreateLocation={(current) =>
                 onCreateLocation({ kind: "row", rowKey: row.key, pending: current })
@@ -680,6 +690,7 @@ export function VariantCombinationsSheet({
                 initialInventoryContext.rowKey === row.key
               }
               onSave={(values: InventoryValues) => {
+                if (values.delivery) onChangeDelivery?.(values.delivery);
                 updateRow(inventoryKey, {
                   continueSellingOutOfStock: values.continueSellingOutOfStock,
                   locationQuantities: values.locationQuantities,

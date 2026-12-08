@@ -9,6 +9,12 @@ import { Code128Barcode } from "./Code128Barcode";
 import { BarcodesSheet } from "./BarcodesSheet";
 import { BARCODE_TYPE_LABELS, type BarcodeEntry } from "@/lib/barcode-types";
 import {
+  DELIVERY_ZONES,
+  deliveryFormProblem,
+  feeKoboFromText,
+  type DeliveryForm,
+} from "@/lib/product-delivery";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -38,6 +44,10 @@ export type InventoryValues = {
   // manufacturer's GTIN/UPC/EAN, say) -- edited in BarcodesSheet, not
   // typed directly here. See product_variant_barcodes.
   barcodes: BarcodeEntry[];
+  // How the product reaches the buyer (product-delivery.ts). A product-level
+  // setting shown in every inventory sheet of the product; a caller that
+  // leaves it out gets no Delivery card.
+  delivery?: DeliveryForm;
 };
 
 type StoreLocationOption = { id: string; name: string };
@@ -100,6 +110,8 @@ export function InventorySheet({
   const seededRef = useRef<Record<string, number> | null>(
     initial.defaultsOnly ? initial.locationQuantities : null,
   );
+  const [delivery, setDelivery] = useState<DeliveryForm | undefined>(initial.delivery);
+  const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [sku, setSku] = useState(initial.sku);
   const [barcodes, setBarcodes] = useState<BarcodeEntry[]>(initial.barcodes);
   const [barcodesSheetOpen, setBarcodesSheetOpen] = useState(false);
@@ -188,10 +200,16 @@ export function InventorySheet({
       sku,
       barcodes,
       defaultsOnly: hideIdentifiers && untouched,
+      ...(delivery ? { delivery } : {}),
     };
   }
 
   function handleSave() {
+    const deliveryProblem = delivery ? deliveryFormProblem(delivery) : null;
+    if (deliveryProblem) {
+      setDeliveryError(deliveryProblem);
+      return;
+    }
     // Only when there is nowhere at all to count stock. Stock on "No location
     // added" is a choice the seller made; no warning for it.
     if (stockRows.length === 0) {
@@ -246,6 +264,17 @@ export function InventorySheet({
             onCheckedChange={setContinueSellingOutOfStock}
           />
         </div>
+
+        {delivery && (
+          <DeliveryCard
+            value={delivery}
+            error={deliveryError}
+            onChange={(next) => {
+              setDelivery(next);
+              setDeliveryError(null);
+            }}
+          />
+        )}
 
         {/* Parked: IDENTIFIERS_ENABLED in lib/features.ts. */}
         {IDENTIFIERS_ENABLED && !hideIdentifiers && (
@@ -543,5 +572,81 @@ function InventoryLocationsPicker({
         </button>
       </div>
     </PageSheet>
+  );
+}
+
+/** Automatic delivery (couriers priced at checkout) or the seller's own, at
+ *  the fees they set here. See product-delivery.ts. */
+function DeliveryCard({
+  value,
+  error,
+  onChange,
+}: {
+  value: DeliveryForm;
+  error: string | null;
+  onChange: (next: DeliveryForm) => void;
+}) {
+  const self = value.mode === "self";
+  return (
+    <div className={CARD}>
+      <span className="text-[15px] font-semibold text-gray-900">Delivery</span>
+      <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-gray-100 p-1 ring-1 ring-gray-300">
+        {(
+          [
+            ["automatic", "Automatic delivery"],
+            ["self", "Deliver it myself"],
+          ] as const
+        ).map(([mode, label]) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={value.mode === mode}
+            onClick={() => onChange({ ...value, mode })}
+            className={`h-10 rounded-full text-[14px] font-semibold transition-colors duration-150 ${
+              value.mode === mode ? "bg-gray-900 text-white" : "text-gray-600"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2.5 text-[13px] leading-snug text-gray-500">
+        {self
+          ? "You take it to the buyer. They pay the fee below for where they are; leave one blank if you don't deliver that far."
+          : "Buyers pick a courier at checkout and pay its price. You book it from the order."}
+      </p>
+      {self && (
+        <div className="mt-3 flex flex-col gap-3 animate-in fade-in slide-in-from-top-1 duration-200">
+          {DELIVERY_ZONES.map((zone) => {
+            const text = value[zone.key];
+            const bad = Number.isNaN(feeKoboFromText(text));
+            return (
+              <label key={zone.key} className="flex items-center justify-between gap-3">
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-[14.5px] font-medium text-gray-900">{zone.label}</span>
+                  <span className="text-[12px] text-gray-500">{zone.hint}</span>
+                </span>
+                <span
+                  className={`flex h-12 w-[132px] shrink-0 items-center gap-1 rounded-xl border bg-white px-3 ${
+                    bad ? "border-red-500" : "border-gray-400 focus-within:border-gray-500"
+                  }`}
+                >
+                  <span className="text-[15px] text-gray-500">₦</span>
+                  <input
+                    inputMode="decimal"
+                    value={text}
+                    onChange={(e) => onChange({ ...value, [zone.key]: e.target.value })}
+                    placeholder="Not offered"
+                    aria-label={`${zone.label} delivery fee`}
+                    className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[13px] placeholder:text-gray-400"
+                  />
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {error && <p className="mt-2 text-[13px] text-red-600">{error}</p>}
+    </div>
   );
 }

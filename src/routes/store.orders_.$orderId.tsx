@@ -59,7 +59,11 @@ type Detail = {
     image_url: string | null;
     unit_price_kobo: number;
     quantity: number;
+    /** A piece the seller delivers themselves, the courier taking the rest. */
+    selfDelivered?: boolean;
   }[];
+  /** Their part of the delivery fee on such an order, in kobo. */
+  sellerDeliveryKobo?: number;
   selfDelivered: boolean;
   deliveryTopUp: { amountKobo: number; status: "pending" | "paid" | "refunded" } | null;
   canShip: boolean;
@@ -399,6 +403,11 @@ function StoreOrderPage() {
                     <p className="truncate text-[12.5px] text-sd-ink-muted">
                       {[it.variant_label, `Qty ${it.quantity}`].filter(Boolean).join(" · ")}
                     </p>
+                    {it.selfDelivered && !order.selfDelivered && (
+                      <p className="mt-0.5 text-[12.5px] font-semibold text-sd-accent-ink">
+                        You deliver this
+                      </p>
+                    )}
                   </div>
                   <p className="text-[14.5px] tabular-nums text-sd-ink">
                     {nairaFromKobo(it.unit_price_kobo * it.quantity)}
@@ -491,6 +500,15 @@ function StoreOrderPage() {
           {!order.selfDelivered && (order.courierName || order.shipbubbleOrderId) && (
             <Section title="Delivery">
               {order.courierName && <Row label="Courier" value={order.courierName} />}
+              {!!order.sellerDeliveryKobo && (
+                <>
+                  <Row label="Your delivery fee" value={nairaFromKobo(order.sellerDeliveryKobo)} />
+                  <p className="mt-1 text-[12.5px] text-sd-ink-muted">
+                    You deliver the pieces marked &quot;You deliver this&quot;; the courier takes
+                    the rest. Your fee is added to your payout, less Paystack&apos;s 1.5%.
+                  </p>
+                </>
+              )}
               {order.shipbubbleOrderId && <Row label="Shipment" value={order.shipbubbleOrderId} />}
               {!order.shipbubbleOrderId && order.status === "paid" && (
                 <p className="mt-1 text-[12.5px] text-sd-ink-muted">

@@ -7,6 +7,7 @@ import { paystackConfigured } from "@/lib/paystack.server";
 import { planRefund } from "@/lib/refunds.server";
 import { loadTopUp } from "@/lib/delivery-topup.server";
 import { isSelfDelivered } from "@/lib/self-delivery";
+import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 
 // One of the caller's own store's orders, with everything the seller's order
 // screen shows: items, who it goes to, delivery, money, the timeline and which
@@ -44,10 +45,18 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
         }
         if (!order) return json({ error: "Not found" }, 404);
 
-        const [{ data: items }, payment, events, { data: buyer }, topUp] = await Promise.all([
+        const [
+          { data: items },
+          payment,
+          events,
+          { data: buyer },
+          topUp,
+          { data: selfRows },
+          { data: sellerPart },
+        ] = await Promise.all([
           supabaseAdmin
             .from("order_items")
-            .select("title, variant_label, image_url, unit_price_kobo, quantity")
+            .select("id, title, variant_label, image_url, unit_price_kobo, quantity")
             .eq("order_id", order.id),
           loadOrderPayment(order.id),
           listOrderEvents(order.id),
@@ -59,7 +68,19 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
                 .maybeSingle()
             : Promise.resolve({ data: null }),
           loadTopUp(order.id),
+          // The seller's own delivery on a mixed order (product-delivery.ts):
+          // which pieces they take and their part of the fee. Untyped reads:
+          // the columns aren't in the generated types yet.
+          untypedTable(supabaseAdmin, "order_items")
+            .select("id")
+            .eq("order_id", order.id)
+            .eq("self_delivered", true),
+          untypedTable(supabaseAdmin, "orders")
+            .select("seller_delivery_kobo")
+            .eq("id", order.id)
+            .maybeSingle(),
         ]);
+        const selfItemIds = new Set(((selfRows ?? []) as { id: string }[]).map((r) => r.id));
         const selfDelivered = isSelfDelivered(order.delivery_method);
 
         const shipTo = (order.ship_to ?? {}) as { name?: string; phone?: string; address?: string };
@@ -110,7 +131,12 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
             paymentStatus: payment?.status ?? null,
             events,
           }),
-          items: items ?? [],
+          items: (items ?? []).map(({ id, ...item }) => ({
+            ...item,
+            selfDelivered: selfItemIds.has(id),
+          })),
+          sellerDeliveryKobo:
+            (sellerPart as { seller_delivery_kobo?: number } | null)?.seller_delivery_kobo ?? 0,
           selfDelivered,
           // Extra delivery money asked of the buyer after checkout, if any.
           deliveryTopUp: topUp,

@@ -7,6 +7,7 @@ import { VariantOption, VariantRow } from "@/components/product-form/VariantMatr
 import { ManualSize, SizeMeasurements } from "@/lib/size-chart-config";
 import { BarcodeEntry } from "@/lib/barcode-types";
 import { InventoryValues } from "@/components/product-form/InventorySheet";
+import type { DeliveryForm } from "@/lib/product-delivery";
 
 export type ProductDraft = {
   /** Pricing policy, so an autosaved draft restores the seller's choice. */
@@ -47,6 +48,7 @@ export type ProductDraft = {
   regularMaterialFeel?: string | null;
   regularLegacyStockQty?: number;
   regularColors?: string[];
+  delivery?: DeliveryForm;
 };
 
 let pendingDraft: ProductDraft | null = null;

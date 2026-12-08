@@ -1,4 +1,12 @@
 import { StatusToggle } from "@/components/product-form/StatusPicker";
+import {
+  DEFAULT_DELIVERY,
+  DELIVERY_COLUMNS,
+  deliveryFormFrom,
+  type DeliveryForm,
+  type DeliveryRow,
+} from "@/lib/product-delivery";
+import { untypedTable } from "@/lib/integrations/my-supabase/untyped";
 import { fromLocationId } from "@/lib/stock-location";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { NECESSITIES_ENABLED, TAGS_ENABLED } from "@/lib/product-form-flags";
@@ -366,6 +374,10 @@ function EditProduct() {
   // A regular product's colour(s) (product_variants.colors); a variant
   // product's colour is its Color option axis instead.
   const [regularColors, setRegularColors] = useState<string[]>(initialDraft?.regularColors ?? []);
+  // Automatic delivery or the seller's own, at their fees (product-delivery.ts).
+  const [delivery, setDelivery] = useState<DeliveryForm>(
+    initialDraft?.delivery ?? DEFAULT_DELIVERY,
+  );
   const [necessitiesSheetOpen, setNecessitiesSheetOpen] = useState(false);
   const [necessitiesWarningOpen, setNecessitiesWarningOpen] = useState(false);
   const hasOwnContent = useHasOwnContent();
@@ -638,6 +650,16 @@ function EditProduct() {
       setTagIds(product.product_tags.map((t) => t.tag_id));
       setLinkedPostIds(product.post_product_tags.map((l) => l.post_id));
 
+      // Its own read: the columns aren't in the generated types yet
+      // (product-delivery.ts). Before setLoading, so the autosave baseline
+      // already holds it.
+      const { data: deliveryRow } = await untypedTable(supabase, "products")
+        .select(DELIVERY_COLUMNS)
+        .eq("id", productId)
+        .maybeSingle();
+      if (cancelled) return;
+      setDelivery(deliveryFormFrom(deliveryRow as DeliveryRow | null));
+
       setLoading(false);
     })();
 
@@ -684,6 +706,7 @@ function EditProduct() {
       linkedPostIds,
       regularColors,
       regularLegacyStockQty,
+      delivery,
     };
   }
 
@@ -775,10 +798,12 @@ function EditProduct() {
     }
     if (context) setPendingVariantInventoryContext(context);
     const draft = currentDraft();
+    // The Delivery card's edits are the product's, not the row's.
+    const sheetDelivery = context?.pending?.delivery ?? pendingRegular?.delivery;
+    if (sheetDelivery) draft.delivery = sheetDelivery;
     if (context?.kind === "row") {
-      draft.rows = draft.rows.map((r) =>
-        r.key === context.rowKey ? { ...r, ...context.pending } : r,
-      );
+      const { delivery: _rowDelivery, ...pending } = context.pending;
+      draft.rows = draft.rows.map((r) => (r.key === context.rowKey ? { ...r, ...pending } : r));
     } else if (pendingRegular) {
       draft.regularContinueSellingOutOfStock = pendingRegular.continueSellingOutOfStock;
       draft.regularLocationQuantities = pendingRegular.locationQuantities;
@@ -989,6 +1014,7 @@ function EditProduct() {
       tagIds,
       linkedPostIds,
       regularColors,
+      delivery,
     });
     // Same reasoning as the new-product page's performSave: cleared here,
     // synchronously, rather than left to product-save.ts's own deferred
@@ -1161,6 +1187,8 @@ function EditProduct() {
                   additionalImageUrls={regularAdditionalImageUrls ?? []}
                   passFeesToBuyer={passFeesToBuyer}
                   onChangePassFeesToBuyer={setPassFeesToBuyer}
+                  delivery={delivery}
+                  onChangeDelivery={setDelivery}
                   storeId={storeId}
                   onCreateLocation={handleCreateLocation}
                   estimateWeightForRow={estimateWeightForRow}
@@ -1244,6 +1272,7 @@ function EditProduct() {
               locationQuantities: regularLocationQuantities,
               sku: regularSku,
               barcodes: regularBarcodes,
+              delivery,
             }}
             initialLocationsPickerOpen={!!initialNewLocationId}
             onCreateLocation={(current) => handleCreateLocation(undefined, current)}
@@ -1252,6 +1281,7 @@ function EditProduct() {
               setRegularLocationQuantities(values.locationQuantities);
               setRegularSku(values.sku);
               setRegularBarcodes(values.barcodes);
+              if (values.delivery) setDelivery(values.delivery);
               setInventorySheetOpen(false);
             }}
           />

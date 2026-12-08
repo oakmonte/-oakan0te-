@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { SELF_SERVICE_CODE } from "@/lib/product-delivery";
 import { checkoutAuthClient } from "@/lib/buyer-session";
 import {
   dialCountries,
@@ -115,6 +116,9 @@ export function DeliveryCheckout({
   const [checking, setChecking] = useState(false);
   const [validated, setValidated] = useState<Validated | null>(null);
   const [couriers, setCouriers] = useState<Courier[] | null>(null);
+  // The seller's own delivery inside every option's price, when they deliver
+  // some pieces themselves (product-delivery.ts); 0 when they don't.
+  const [sellerPart, setSellerPart] = useState<{ kobo: number; count: number } | null>(null);
   const [ratesError, setRatesError] = useState("");
   const [requestToken, setRequestToken] = useState<string | null>(null);
   const [serverItemsKobo, setServerItemsKobo] = useState<number | null>(null);
@@ -328,6 +332,7 @@ export function DeliveryCheckout({
     }
     let cancelled = false;
     setCouriers(null);
+    setSellerPart(null);
     setRatesError("");
     setServerItemsKobo(null);
     void (async () => {
@@ -338,12 +343,17 @@ export function DeliveryCheckout({
           body: JSON.stringify({
             ...(JSON.parse(linesKey) as CheckoutLines),
             addressCode: validated.addressCode,
+            // For the seller's own delivery fee: within their state or not.
+            state: stateName,
+            country,
           }),
         });
         const body = (await res.json().catch(() => null)) as {
           couriers?: Courier[];
           requestToken?: string;
           itemsTotalKobo?: number;
+          sellerDeliveryKobo?: number;
+          selfDeliveredCount?: number;
           error?: string;
         } | null;
         if (cancelled) return;
@@ -353,6 +363,11 @@ export function DeliveryCheckout({
         }
         setCouriers(body.couriers);
         setRequestToken(body.requestToken ?? null);
+        setSellerPart(
+          body.sellerDeliveryKobo
+            ? { kobo: body.sellerDeliveryKobo, count: body.selfDeliveredCount ?? 0 }
+            : null,
+        );
         setServerItemsKobo(typeof body.itemsTotalKobo === "number" ? body.itemsTotalKobo : null);
         const cheapest = [...body.couriers].sort((a, b) => a.price - b.price)[0];
         setChosen(cheapest ? cheapest.serviceCode : null);
@@ -363,7 +378,7 @@ export function DeliveryCheckout({
     return () => {
       cancelled = true;
     };
-  }, [validated, linesKey]);
+  }, [validated, linesKey, stateName, country]);
 
   const phoneOk = isValidPhone(phone, phoneCountry);
   // A number typed with its own +code shows that country in the picker.
@@ -405,6 +420,8 @@ export function DeliveryCheckout({
             countryCode,
             email: email.trim(),
             address: validated.formattedAddress || fullAddress,
+            state: stateName,
+            country,
             lat: validated.lat,
             lng: validated.lng,
           }),
@@ -678,6 +695,14 @@ export function DeliveryCheckout({
                     <span className="text-[15px]">₦{c.price.toLocaleString()}</span>
                   </button>
                 ))}
+              {/* A courier carries part of the bag and the seller the rest. */}
+              {sellerPart && couriers.some((c) => c.serviceCode !== SELF_SERVICE_CODE) && (
+                <p className="text-[13px] leading-snug text-white/55">
+                  Each price includes ₦{(sellerPart.kobo / 100).toLocaleString()} for the seller to
+                  deliver {sellerPart.count === 1 ? "one piece" : `${sellerPart.count} pieces`}{" "}
+                  themselves.
+                </p>
+              )}
             </div>
           )}
           {pick && itemsTotal != null && (
@@ -698,7 +723,7 @@ export function DeliveryCheckout({
           )}
           <button
             type="button"
-            disabled={!pick || !requestToken || placing || !!blocked}
+            disabled={!pick || requestToken === null || placing || !!blocked}
             onClick={() => void placeOrder()}
             className="mt-1 h-14 rounded-2xl bg-[#2151f5] text-[17px] font-semibold text-white disabled:opacity-40 active:scale-[0.98]"
           >
