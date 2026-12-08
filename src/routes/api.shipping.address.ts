@@ -64,7 +64,7 @@ export const Route = createFileRoute("/api/shipping/address")({
         if (typedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typedEmail)) {
           return json({ error: "That email doesn't look right." }, 400);
         }
-        const email = user?.email ?? (typedEmail || "orders@oakmonte.store");
+        const email = user?.email || typedEmail || "orders@oakmonte.store";
 
         // A wrong postal code or a long landmark tail ("off ... LCDA") makes
         // Shipbubble reject an address it would otherwise find, so when the full

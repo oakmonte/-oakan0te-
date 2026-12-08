@@ -33,6 +33,22 @@ function json(body: unknown, status = 200) {
 
 const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+/** Removes an order that never reached payment. Items, payments and events go
+ *  with it (ON DELETE CASCADE); an offer tied to it is let go (SET NULL). */
+async function discardOrder(orderId: string) {
+  const { error } = await supabaseAdmin.from("orders").delete().eq("id", orderId);
+  if (error) console.error("discard unpaid order failed", orderId, error);
+}
+
+/** Paystack's reason, said for a buyer. Key and account problems are ours to
+ *  fix, so the buyer gets "try later", never the raw message. */
+function paystackErrorMessage(message: string) {
+  if (/email/i.test(message)) {
+    return "The payment page didn't accept that email. Check it and try again.";
+  }
+  return "Payment couldn't start, and nothing was charged. Try again in a few minutes.";
+}
+
 export const Route = createFileRoute("/api/orders")({
   server: {
     handlers: {
@@ -224,16 +240,26 @@ export const Route = createFileRoute("/api/orders")({
 
           const origin = new URL(request.url).origin;
           const orderUrl = `${origin}/order/${order.id}?t=${order.guest_token}`;
-          let authorizationUrl: string | null = null;
-          if (paystackConfigured()) {
+          let authorizationUrl: string;
+          try {
             const init = await initializeTransaction({
-              email: user?.email ?? (email || "orders@oakmonte.store"),
+              // `||`, not `??`: an account with an empty email still has the
+              // one the buyer typed.
+              email: user?.email || email || "orders@oakmonte.store",
               amountKobo: totalKobo,
               reference,
               callbackUrl: orderUrl,
               metadata: { orderId: order.id },
             });
             authorizationUrl = init.authorizationUrl;
+          } catch (err) {
+            // Nothing was charged, and the buyer will try again: take the
+            // order back out so every retry doesn't leave an unpaid order on
+            // the seller's list.
+            const message = err instanceof Error ? err.message : String(err);
+            console.error("paystack init failed", order.id, message);
+            await discardOrder(order.id);
+            return json({ error: paystackErrorMessage(message), code: "payment_init_failed" }, 502);
           }
           return json({
             orderId: order.id,

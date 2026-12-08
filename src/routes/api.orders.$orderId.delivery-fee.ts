@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/orders/$orderId/delivery-fee")({
         const origin = new URL(request.url).origin;
         try {
           const init = await initializeTransaction({
-            email: user?.email ?? order.guest_email ?? "orders@oakmonte.store",
+            email: user?.email || order.guest_email || "orders@oakmonte.store",
             amountKobo: attempt.amountKobo,
             reference: attempt.reference,
             callbackUrl: `${origin}/order/${order.id}?t=${order.guest_token}`,
