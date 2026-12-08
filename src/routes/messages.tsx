@@ -57,7 +57,7 @@ function MessagesRoute() {
  *  a chat started a moment ago isn't in the inbox yet. */
 const openingChats = new Map<string, Chat>();
 
-type Folder = "all" | "unread" | "offers" | "orders";
+export type Folder = "all" | "unread" | "offers" | "orders";
 
 const FOLDERS: { key: Folder; label: string }[] = [
   { key: "all", label: "All" },
@@ -100,6 +100,7 @@ export function MessagesView({
   onThreadOpenChange,
   buyer,
   routeChatId,
+  initialFolder = "all",
 }: {
   sellerOnly?: SellerOnly;
   /** Lets a host hide its own chrome while a chat is open. */
@@ -110,6 +111,9 @@ export function MessagesView({
   /** Set by the /messages/$chatId route: this view is that chat, as a page of
    *  its own rather than a layer over the inbox. */
   routeChatId?: string;
+  /** The folder it opens on: the storefront reopens Orders after a shopper
+   *  comes back from an order they opened there (storefront-return.ts). */
+  initialFolder?: Folder;
 } = {}) {
   const { user, loading: appSessionLoading } = useSession();
   const me = buyer ? buyer.me : (user?.id ?? null);
@@ -121,7 +125,7 @@ export function MessagesView({
 
   const inbox = useInbox(me, sessionLoading);
   const reloadInbox = inbox.reload;
-  const [folder, setFolder] = useState<Folder>("all");
+  const [folder, setFolder] = useState<Folder>(initialFolder);
   const [folderDirection, setFolderDirection] = useState<1 | -1>(1);
   const [query, setQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);

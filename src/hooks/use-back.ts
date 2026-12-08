@@ -7,6 +7,7 @@ import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { parentOf, targetPathname, type NavTarget } from "@/lib/nav-hierarchy";
 import { currentIndex, findAncestor, readIndex } from "@/lib/nav-stack";
 import { useOwnUsername } from "@/hooks/use-own-username";
+import { rewriteStoreHostOut } from "@/lib/store-host";
 
 /** How long we wait for a history.go() to take effect before giving up on it.
  *  Inside the Instagram/TikTok in-app webview, go()/back() compete with the
@@ -29,6 +30,16 @@ export function useBackTarget(): NavTarget | null {
  * and /store/locations/new return to whichever form opened them, which the
  * pathname alone cannot tell you.
  */
+/** findAncestor, also under the address the browser shows: the stack holds
+ *  browser paths, and on a store's own address /shop/<store> shows as "/"
+ *  (store-host.ts). */
+function ancestorDepth(pathname: string): number {
+  const depth = findAncestor(pathname);
+  if (depth >= 0 || typeof window === "undefined") return depth;
+  const shown = rewriteStoreHostOut(new URL(pathname, window.location.origin));
+  return shown ? findAncestor(shown.pathname) : depth;
+}
+
 export function useNavigateUp() {
   const router = useRouter();
   const navigate = useNavigate();
@@ -39,7 +50,7 @@ export function useNavigateUp() {
       // back animation and restores scroll position for free. Searching
       // backwards means the nearest ancestor wins, which is what resolves
       // /edit-profile's two possible parents correctly.
-      const depth = findAncestor(targetPathname(target));
+      const depth = ancestorDepth(targetPathname(target));
       if (depth >= 0) {
         router.history.go(depth - currentIndex());
         return;

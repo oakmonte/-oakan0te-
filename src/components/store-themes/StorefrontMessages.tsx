@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { MessagesView, type SellerOnly } from "@/routes/messages";
+import { MessagesView, type Folder, type SellerOnly } from "@/routes/messages";
 import { useStorefrontChat } from "@/lib/buyer-session";
 
 /** The storefront's Messages tab: the app's Messages page, scoped to the one
@@ -10,9 +10,11 @@ import { useStorefrontChat } from "@/lib/buyer-session";
 export function StorefrontMessages({
   storeId,
   onThreadOpenChange,
+  initialFolder,
 }: {
   storeId: string;
   onThreadOpenChange: (open: boolean) => void;
+  initialFolder?: Folder;
 }) {
   const [seller, setSeller] = useState<SellerOnly | null>(null);
   const chat = useStorefrontChat();
@@ -51,6 +53,7 @@ export function StorefrontMessages({
     <MessagesView
       sellerOnly={seller}
       onThreadOpenChange={onThreadOpenChange}
+      initialFolder={initialFolder}
       buyer={chat ? { me: chat.me, ready: chat.ready } : undefined}
     />
   );

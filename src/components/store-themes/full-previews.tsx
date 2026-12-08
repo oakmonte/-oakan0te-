@@ -1192,8 +1192,11 @@ export function PublicStorefront({
   paintChrome = false,
   preview = false,
   initialTab = "shop",
+  initialFolder,
 }: {
   storeId: string;
+  /** Messages' folder to open on, with initialTab "messages". */
+  initialFolder?: "all" | "unread" | "offers" | "orders";
   /** The tab it opens on: a link can open Messages straight away (the
    *  order page's "Message the seller" on a store's own address). */
   initialTab?: StorefrontTab;
@@ -1372,7 +1375,11 @@ export function PublicStorefront({
         {!threadOpen && <div aria-hidden="true" className="hidden h-16" />}
         {tab === "messages" ? (
           <div className="bg-chat-bg" style={{ minHeight: "100dvh" }}>
-            <StorefrontMessages storeId={storeId} onThreadOpenChange={setThreadOpen} />
+            <StorefrontMessages
+              storeId={storeId}
+              onThreadOpenChange={setThreadOpen}
+              initialFolder={initialFolder}
+            />
           </div>
         ) : tab === "home" && ownerId ? (
           // One screen tall: 100dvh on a page (Home preview), clamped to the

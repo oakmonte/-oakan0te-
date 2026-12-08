@@ -5,6 +5,7 @@ import { BackButton } from "@/components/BackButton";
 import { OrderTimeline, StatusChip } from "@/components/orders/order-ui";
 import { useSession } from "@/hooks/use-session";
 import { currentStoreHost } from "@/lib/store-host";
+import { peekStorefrontPlace, type StorefrontPlace } from "@/lib/storefront-return";
 import { authedFetch } from "@/lib/authed-fetch";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-status";
@@ -82,7 +83,12 @@ function OrderPage() {
   // The store whose own address this is (amaka.oakmonte.store), read after
   // mount so the server's HTML and the first client render agree.
   const [storeHost, setStoreHost] = useState<string | null>(null);
-  useEffect(() => setStoreHost(currentStoreHost()), []);
+  // Opened from a store's Messages -> Orders: Back goes back there.
+  const [cameFrom, setCameFrom] = useState<StorefrontPlace | null>(null);
+  useEffect(() => {
+    setStoreHost(currentStoreHost());
+    setCameFrom(peekStorefrontPlace());
+  }, []);
   // undefined = loading, null = not found (or not theirs).
   const [order, setOrder] = useState<OrderView | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
@@ -200,7 +206,13 @@ function OrderPage() {
               // a guest arriving from the checkout link goes to the feed --
               // or, on a store's own address, to the store (the root route
               // sends the feed's /home there).
-              to={order?.viewerIsBuyer ? { to: "/orders" } : undefined}
+              to={
+                cameFrom
+                  ? { to: "/shop/$storeUsername", params: { storeUsername: cameFrom.store } }
+                  : order?.viewerIsBuyer
+                    ? { to: "/orders" }
+                    : undefined
+              }
               className="-ml-2.5 grid h-11 w-11 place-items-center rounded-full active:bg-chat-text/10"
             />
             <h1 className="text-[22px] font-bold tracking-[-0.02em]">Your order</h1>

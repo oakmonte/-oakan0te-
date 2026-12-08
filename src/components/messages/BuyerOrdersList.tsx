@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { RefundChip, StatusChip } from "@/components/orders/order-ui";
 import { authedFetch } from "@/lib/authed-fetch";
@@ -7,6 +7,7 @@ import { storefrontAuthClient, useStorefrontChat } from "@/lib/buyer-session";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import type { RefundState } from "@/lib/order-status";
 import { TabPreview } from "./TabPreview";
+import { rememberStorefrontPlace, storeOfShopPath } from "@/lib/storefront-return";
 
 type BuyerOrder = {
   id: string;
@@ -30,6 +31,8 @@ export function BuyerOrdersList({ storeId }: { storeId?: string }) {
   const client = storefrontAuthClient(chat);
   const [orders, setOrders] = useState<BuyerOrder[] | null>(null);
   const [failed, setFailed] = useState(false);
+  // On a store's website (/shop/<store>), so an order's Back returns here.
+  const store = useRouterState({ select: (s) => storeOfShopPath(s.location.pathname) });
 
   const load = useCallback(async () => {
     try {
@@ -88,6 +91,9 @@ export function BuyerOrdersList({ storeId }: { storeId?: string }) {
             to="/order/$orderId"
             params={{ orderId: o.id }}
             search={o.token ? { t: o.token } : {}}
+            onClick={() => {
+              if (store) rememberStorefrontPlace({ store, tab: "messages", folder: "orders" });
+            }}
             className="flex items-center gap-3 border-b border-chat-border py-3.5 active:opacity-70"
           >
             <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-chat-soft">

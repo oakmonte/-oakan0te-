@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { PublicStorefront } from "@/components/store-themes/full-previews";
 import { HERO_SLIDESHOW_IMAGES } from "@/components/store-themes/hero-placeholders";
 import { cdnSrcSet, IMAGE_SIZES } from "@/lib/cdn-image";
@@ -14,6 +14,7 @@ import { StorefrontDataContext } from "@/lib/storefront-seed";
 import { TrackedStoreContext } from "@/components/store-themes/live-storefront";
 import { useSession } from "@/hooks/use-session";
 import { track } from "@/lib/analytics";
+import { forgetStorefrontPlace, peekStorefrontPlace } from "@/lib/storefront-return";
 
 // A store's website: the storefront, full screen, and nothing else. Since the
 // sellers-only pivot this is what buyers land on; the store profile no longer
@@ -80,6 +81,13 @@ function ShopPage() {
   const data = Route.useLoaderData();
   const { storeUsername } = Route.useParams();
   const { tab } = Route.useSearch();
+  // Back from a page opened on this store (an order, from Messages ->
+  // Orders): reopen that tab and folder, once. Read at mount -- a client
+  // navigation, so there's no server HTML to disagree with.
+  const [place] = useState(() => peekStorefrontPlace(storeUsername));
+  useEffect(() => {
+    if (place) forgetStorefrontPlace();
+  }, [place]);
 
   useEffect(() => {
     if (!data) return;
@@ -113,7 +121,12 @@ function ShopPage() {
     <StorefrontDataContext.Provider value={data}>
       <div className="min-h-dvh">
         <TrackedStoreContext.Provider value={tracked}>
-          <PublicStorefront storeId={data.store.id} paintChrome initialTab={tab} />
+          <PublicStorefront
+            storeId={data.store.id}
+            paintChrome
+            initialTab={tab ?? place?.tab}
+            initialFolder={tab ? undefined : place?.folder}
+          />
         </TrackedStoreContext.Provider>
       </div>
     </StorefrontDataContext.Provider>
