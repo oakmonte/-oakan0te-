@@ -68,6 +68,7 @@ import { Route as CreatePhotoEditorRouteImport } from './routes/create.photo-edi
 import { Route as CreateStorePieceRouteImport } from './routes/create.store-piece'
 import { Route as CreateStudioRouteImport } from './routes/create.studio'
 import { Route as CreateVideoEditorRouteImport } from './routes/create.video-editor'
+import { Route as DKeyRouteImport } from './routes/d.$key'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
 import { Route as LearnSlugRouteImport } from './routes/learn.$slug'
 import { Route as MessagesChatIdRouteImport } from './routes/messages_.$chatId'
@@ -97,6 +98,7 @@ import { Route as ApiChatInboxRouteImport } from './routes/api.chat.inbox'
 import { Route as ApiChatMessagesRouteImport } from './routes/api.chat.messages'
 import { Route as ApiCheckoutStatusRouteImport } from './routes/api.checkout.status'
 import { Route as ApiCronReleasePayoutsRouteImport } from './routes/api.cron.release-payouts'
+import { Route as ApiDeliveryKeyRouteImport } from './routes/api.delivery.$key'
 import { Route as ApiImportCsvRouteImport } from './routes/api.import.csv'
 import { Route as ApiImportStartRouteImport } from './routes/api.import.start'
 import { Route as ApiImportStatusRouteImport } from './routes/api.import.status'
@@ -156,6 +158,7 @@ import { Route as StoreProductsNewRouteImport } from './routes/store.products_.n
 import { Route as StoreProductsNewcomerRouteImport } from './routes/store.products_.newcomer'
 import { Route as StoreProductsUploadRouteImport } from './routes/store.products_.upload'
 import { Route as ApiOrdersOrderIdDeliveryFeeRouteImport } from './routes/api.orders.$orderId.delivery-fee'
+import { Route as ApiOrdersOrderIdProblemRouteImport } from './routes/api.orders.$orderId.problem'
 import { Route as ApiOrdersOrderIdReceivedRouteImport } from './routes/api.orders.$orderId.received'
 import { Route as ApiStaffSupportUserIdRouteImport } from './routes/api.staff.support.$userId'
 import { Route as ApiStaffUsersUserIdRouteImport } from './routes/api.staff.users.$userId'
@@ -462,6 +465,11 @@ const CreateVideoEditorRoute = CreateVideoEditorRouteImport.update({
   path: '/video-editor',
   getParentRoute: () => CreateRoute,
 } as any)
+const DKeyRoute = DKeyRouteImport.update({
+  id: '/d/$key',
+  path: '/d/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LearnIndexRoute = LearnIndexRouteImport.update({
   id: '/learn/',
   path: '/learn/',
@@ -606,6 +614,11 @@ const ApiCheckoutStatusRoute = ApiCheckoutStatusRouteImport.update({
 const ApiCronReleasePayoutsRoute = ApiCronReleasePayoutsRouteImport.update({
   id: '/api/cron/release-payouts',
   path: '/api/cron/release-payouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDeliveryKeyRoute = ApiDeliveryKeyRouteImport.update({
+  id: '/api/delivery/$key',
+  path: '/api/delivery/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiImportCsvRoute = ApiImportCsvRouteImport.update({
@@ -907,6 +920,11 @@ const ApiOrdersOrderIdDeliveryFeeRoute =
     path: '/delivery-fee',
     getParentRoute: () => ApiOrdersOrderIdRoute,
   } as any)
+const ApiOrdersOrderIdProblemRoute = ApiOrdersOrderIdProblemRouteImport.update({
+  id: '/problem',
+  path: '/problem',
+  getParentRoute: () => ApiOrdersOrderIdRoute,
+} as any)
 const ApiOrdersOrderIdReceivedRoute =
   ApiOrdersOrderIdReceivedRouteImport.update({
     id: '/received',
@@ -1016,6 +1034,7 @@ export interface FileRoutesByFullPath {
   '/create/store-piece': typeof CreateStorePieceRoute
   '/create/studio': typeof CreateStudioRoute
   '/create/video-editor': typeof CreateVideoEditorRoute
+  '/d/$key': typeof DKeyRoute
   '/learn/$slug': typeof LearnSlugRoute
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
@@ -1046,6 +1065,7 @@ export interface FileRoutesByFullPath {
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
   '/api/cron/release-payouts': typeof ApiCronReleasePayoutsRoute
+  '/api/delivery/$key': typeof ApiDeliveryKeyRoute
   '/api/import/csv': typeof ApiImportCsvRoute
   '/api/import/start': typeof ApiImportStartRoute
   '/api/import/status': typeof ApiImportStatusRoute
@@ -1105,6 +1125,7 @@ export interface FileRoutesByFullPath {
   '/staff/users/': typeof StaffUsersIndexRoute
   '/store/playlists/': typeof StorePlaylistsIndexRoute
   '/api/orders/$orderId/delivery-fee': typeof ApiOrdersOrderIdDeliveryFeeRoute
+  '/api/orders/$orderId/problem': typeof ApiOrdersOrderIdProblemRoute
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
@@ -1170,6 +1191,7 @@ export interface FileRoutesByTo {
   '/create/store-piece': typeof CreateStorePieceRoute
   '/create/studio': typeof CreateStudioRoute
   '/create/video-editor': typeof CreateVideoEditorRoute
+  '/d/$key': typeof DKeyRoute
   '/learn/$slug': typeof LearnSlugRoute
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
@@ -1200,6 +1222,7 @@ export interface FileRoutesByTo {
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
   '/api/cron/release-payouts': typeof ApiCronReleasePayoutsRoute
+  '/api/delivery/$key': typeof ApiDeliveryKeyRoute
   '/api/import/csv': typeof ApiImportCsvRoute
   '/api/import/start': typeof ApiImportStartRoute
   '/api/import/status': typeof ApiImportStatusRoute
@@ -1259,6 +1282,7 @@ export interface FileRoutesByTo {
   '/staff/users': typeof StaffUsersIndexRoute
   '/store/playlists': typeof StorePlaylistsIndexRoute
   '/api/orders/$orderId/delivery-fee': typeof ApiOrdersOrderIdDeliveryFeeRoute
+  '/api/orders/$orderId/problem': typeof ApiOrdersOrderIdProblemRoute
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
@@ -1329,6 +1353,7 @@ export interface FileRoutesById {
   '/create/store-piece': typeof CreateStorePieceRoute
   '/create/studio': typeof CreateStudioRoute
   '/create/video-editor': typeof CreateVideoEditorRoute
+  '/d/$key': typeof DKeyRoute
   '/learn/$slug': typeof LearnSlugRoute
   '/messages_/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
@@ -1359,6 +1384,7 @@ export interface FileRoutesById {
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
   '/api/cron/release-payouts': typeof ApiCronReleasePayoutsRoute
+  '/api/delivery/$key': typeof ApiDeliveryKeyRoute
   '/api/import/csv': typeof ApiImportCsvRoute
   '/api/import/start': typeof ApiImportStartRoute
   '/api/import/status': typeof ApiImportStatusRoute
@@ -1418,6 +1444,7 @@ export interface FileRoutesById {
   '/staff/users/': typeof StaffUsersIndexRoute
   '/store/playlists/': typeof StorePlaylistsIndexRoute
   '/api/orders/$orderId/delivery-fee': typeof ApiOrdersOrderIdDeliveryFeeRoute
+  '/api/orders/$orderId/problem': typeof ApiOrdersOrderIdProblemRoute
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
@@ -1489,6 +1516,7 @@ export interface FileRouteTypes {
     | '/create/store-piece'
     | '/create/studio'
     | '/create/video-editor'
+    | '/d/$key'
     | '/learn/$slug'
     | '/messages/$chatId'
     | '/order/$orderId'
@@ -1519,6 +1547,7 @@ export interface FileRouteTypes {
     | '/api/chat/messages'
     | '/api/checkout/status'
     | '/api/cron/release-payouts'
+    | '/api/delivery/$key'
     | '/api/import/csv'
     | '/api/import/start'
     | '/api/import/status'
@@ -1578,6 +1607,7 @@ export interface FileRouteTypes {
     | '/staff/users/'
     | '/store/playlists/'
     | '/api/orders/$orderId/delivery-fee'
+    | '/api/orders/$orderId/problem'
     | '/api/orders/$orderId/received'
     | '/api/staff/support/$userId'
     | '/api/staff/users/$userId'
@@ -1643,6 +1673,7 @@ export interface FileRouteTypes {
     | '/create/store-piece'
     | '/create/studio'
     | '/create/video-editor'
+    | '/d/$key'
     | '/learn/$slug'
     | '/messages/$chatId'
     | '/order/$orderId'
@@ -1673,6 +1704,7 @@ export interface FileRouteTypes {
     | '/api/chat/messages'
     | '/api/checkout/status'
     | '/api/cron/release-payouts'
+    | '/api/delivery/$key'
     | '/api/import/csv'
     | '/api/import/start'
     | '/api/import/status'
@@ -1732,6 +1764,7 @@ export interface FileRouteTypes {
     | '/staff/users'
     | '/store/playlists'
     | '/api/orders/$orderId/delivery-fee'
+    | '/api/orders/$orderId/problem'
     | '/api/orders/$orderId/received'
     | '/api/staff/support/$userId'
     | '/api/staff/users/$userId'
@@ -1801,6 +1834,7 @@ export interface FileRouteTypes {
     | '/create/store-piece'
     | '/create/studio'
     | '/create/video-editor'
+    | '/d/$key'
     | '/learn/$slug'
     | '/messages_/$chatId'
     | '/order/$orderId'
@@ -1831,6 +1865,7 @@ export interface FileRouteTypes {
     | '/api/chat/messages'
     | '/api/checkout/status'
     | '/api/cron/release-payouts'
+    | '/api/delivery/$key'
     | '/api/import/csv'
     | '/api/import/start'
     | '/api/import/status'
@@ -1890,6 +1925,7 @@ export interface FileRouteTypes {
     | '/staff/users/'
     | '/store/playlists/'
     | '/api/orders/$orderId/delivery-fee'
+    | '/api/orders/$orderId/problem'
     | '/api/orders/$orderId/received'
     | '/api/staff/support/$userId'
     | '/api/staff/users/$userId'
@@ -1954,6 +1990,7 @@ export interface RootRouteChildren {
   CheckoutProductIdRoute: typeof CheckoutProductIdRoute
   CheckoutCartRoute: typeof CheckoutCartRoute
   ConnectProviderRoute: typeof ConnectProviderRoute
+  DKeyRoute: typeof DKeyRoute
   LearnSlugRoute: typeof LearnSlugRoute
   MessagesChatIdRoute: typeof MessagesChatIdRoute
   OrderOrderIdRoute: typeof OrderOrderIdRoute
@@ -1969,6 +2006,7 @@ export interface RootRouteChildren {
   ApiChatMessagesRoute: typeof ApiChatMessagesRoute
   ApiCheckoutStatusRoute: typeof ApiCheckoutStatusRoute
   ApiCronReleasePayoutsRoute: typeof ApiCronReleasePayoutsRoute
+  ApiDeliveryKeyRoute: typeof ApiDeliveryKeyRoute
   ApiImportCsvRoute: typeof ApiImportCsvRoute
   ApiImportStartRoute: typeof ApiImportStartRoute
   ApiImportStatusRoute: typeof ApiImportStatusRoute
@@ -2425,6 +2463,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreateVideoEditorRouteImport
       parentRoute: typeof CreateRoute
     }
+    '/d/$key': {
+      id: '/d/$key'
+      path: '/d/$key'
+      fullPath: '/d/$key'
+      preLoaderRoute: typeof DKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/learn/': {
       id: '/learn/'
       path: '/learn'
@@ -2626,6 +2671,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cron/release-payouts'
       fullPath: '/api/cron/release-payouts'
       preLoaderRoute: typeof ApiCronReleasePayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/delivery/$key': {
+      id: '/api/delivery/$key'
+      path: '/api/delivery/$key'
+      fullPath: '/api/delivery/$key'
+      preLoaderRoute: typeof ApiDeliveryKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/import/csv': {
@@ -3041,6 +3093,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOrdersOrderIdDeliveryFeeRouteImport
       parentRoute: typeof ApiOrdersOrderIdRoute
     }
+    '/api/orders/$orderId/problem': {
+      id: '/api/orders/$orderId/problem'
+      path: '/problem'
+      fullPath: '/api/orders/$orderId/problem'
+      preLoaderRoute: typeof ApiOrdersOrderIdProblemRouteImport
+      parentRoute: typeof ApiOrdersOrderIdRoute
+    }
     '/api/orders/$orderId/received': {
       id: '/api/orders/$orderId/received'
       path: '/received'
@@ -3234,11 +3293,13 @@ const ApiOffersRouteWithChildren = ApiOffersRoute._addFileChildren(
 
 interface ApiOrdersOrderIdRouteChildren {
   ApiOrdersOrderIdDeliveryFeeRoute: typeof ApiOrdersOrderIdDeliveryFeeRoute
+  ApiOrdersOrderIdProblemRoute: typeof ApiOrdersOrderIdProblemRoute
   ApiOrdersOrderIdReceivedRoute: typeof ApiOrdersOrderIdReceivedRoute
 }
 
 const ApiOrdersOrderIdRouteChildren: ApiOrdersOrderIdRouteChildren = {
   ApiOrdersOrderIdDeliveryFeeRoute: ApiOrdersOrderIdDeliveryFeeRoute,
+  ApiOrdersOrderIdProblemRoute: ApiOrdersOrderIdProblemRoute,
   ApiOrdersOrderIdReceivedRoute: ApiOrdersOrderIdReceivedRoute,
 }
 
@@ -3366,6 +3427,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutProductIdRoute: CheckoutProductIdRoute,
   CheckoutCartRoute: CheckoutCartRoute,
   ConnectProviderRoute: ConnectProviderRoute,
+  DKeyRoute: DKeyRoute,
   LearnSlugRoute: LearnSlugRoute,
   MessagesChatIdRoute: MessagesChatIdRoute,
   OrderOrderIdRoute: OrderOrderIdRoute,
@@ -3381,6 +3443,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatMessagesRoute: ApiChatMessagesRoute,
   ApiCheckoutStatusRoute: ApiCheckoutStatusRoute,
   ApiCronReleasePayoutsRoute: ApiCronReleasePayoutsRoute,
+  ApiDeliveryKeyRoute: ApiDeliveryKeyRoute,
   ApiImportCsvRoute: ApiImportCsvRoute,
   ApiImportStartRoute: ApiImportStartRoute,
   ApiImportStatusRoute: ApiImportStatusRoute,

@@ -79,8 +79,10 @@ export function SelfDeliverySheet({
             {nairaFromKobo(deliveryKobo)} they paid for delivery is yours.
           </p>
           <p className="mt-2">
-            You're paid once they tap &ldquo;I've received it&rdquo;, or automatically{" "}
-            {AUTO_RELEASE_DAYS} days after you mark it on its way.
+            At the door, ask them for their 6-digit delivery code and enter it on the order&apos;s
+            rider link: you&apos;re paid at once. Otherwise you&apos;re paid when they tap
+            &ldquo;I&apos;ve received it&rdquo;, or automatically {AUTO_RELEASE_DAYS} days after you
+            mark it on its way.
           </p>
         </div>
 

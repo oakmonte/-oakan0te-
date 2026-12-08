@@ -8,7 +8,10 @@ import { isCollected, readShipbubbleEvent } from "@/lib/shipbubble-event";
 // signature (keyed with our API key) checks out. Oakmonte holds the money until
 // delivery (delivery-release.server.ts), and the courier's statuses move it:
 //   picked_up / in_transit -- collected: starts the auto-release clock;
-//   completed              -- delivered: pays the seller;
+//   completed              -- delivered. If the rider entered the buyer's code
+//                             it's already delivered and paid; if not, the
+//                             payout waits 48 hours for the buyer to report a
+//                             problem (delivery-code.ts);
 //   cancelled              -- back to paid, money still held, seller told.
 // Read through readShipbubbleEvent: the payload's shape isn't the one we first
 // assumed (see shipbubble-event.ts). Every action is idempotent, since
@@ -40,8 +43,8 @@ export const Route = createFileRoute("/api/shipbubble/webhook")({
             // Delivered means collected too, if that webhook never came: a
             // mixed order below waits, and its clock needs a pickup to run.
             await markCollected(shipbubbleOrderId);
-            // markDelivered only pays on the call that actually moves
-            // shipped -> delivered, so a repeated webhook can't pay twice.
+            // markDelivered only acts on the call that actually moves
+            // shipped -> delivered, so a repeated webhook does nothing.
             const { data: shipped } = await supabaseAdmin
               .from("orders")
               .select("id")
@@ -62,7 +65,9 @@ export const Route = createFileRoute("/api/shipbubble/webhook")({
                 console.log("courier part delivered; waiting on the seller's pieces", o.id);
                 continue;
               }
-              await markDelivered(o.id, "Delivered by the courier");
+              // Nobody entered the buyer's code: held for the report window,
+              // then paid by the cron (releaseHeldPayouts).
+              await markDelivered(o.id, "Delivered by the courier", { pay: false });
             }
           }
         }

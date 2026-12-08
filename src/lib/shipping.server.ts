@@ -92,6 +92,11 @@ export type RatesInput = {
   /** The buyer's state and country, for a seller's own delivery fees:
    *  only ever from a verified address token (address-place.server.ts). */
   shipTo?: Place;
+  /** For the courier's rider (Shipbubble's delivery_instructions): placing an
+   *  order asks them to collect the buyer's delivery code (delivery-code.ts).
+   *  A quote leaves it out. It rides on the request_token the label is later
+   *  bought with. */
+  deliveryInstructions?: string;
 } & ({ productId: string; variantId: string | null } | { lines: OrderLine[]; legacy?: boolean });
 
 /** Prices every line from the database, then asks Shipbubble what delivering
@@ -228,17 +233,29 @@ export async function fetchRates(input: RatesInput): Promise<{
   }[];
   const category = cats.find((c) => /fashion|cloth|apparel|wear/i.test(c.category)) ?? cats[0];
 
-  const rates = await shipbubble("/shipping/fetch_rates", {
-    method: "POST",
-    body: JSON.stringify({
-      sender_address_code: sender.address_code,
-      reciever_address_code: input.addressCode,
-      pickup_date: pickupDate(),
-      category_id: category.category_id,
-      package_items: packageItems(courierItems, DEFAULT_WEIGHT_KG),
-      package_dimension: DEFAULT_BOX_CM,
-    }),
-  });
+  const fetchRatesWith = (instructions?: string) =>
+    shipbubble("/shipping/fetch_rates", {
+      method: "POST",
+      body: JSON.stringify({
+        sender_address_code: sender.address_code,
+        reciever_address_code: input.addressCode,
+        pickup_date: pickupDate(),
+        category_id: category.category_id,
+        package_items: packageItems(courierItems, DEFAULT_WEIGHT_KG),
+        package_dimension: DEFAULT_BOX_CM,
+        ...(instructions ? { delivery_instructions: instructions } : {}),
+      }),
+    });
+  let rates: Awaited<ReturnType<typeof fetchRatesWith>>;
+  try {
+    rates = await fetchRatesWith(input.deliveryInstructions);
+  } catch (err) {
+    // The note is a nice-to-have; an order must never fail over it. Asked
+    // again without it (the buyer can still confirm delivery themselves).
+    if (!input.deliveryInstructions) throw err;
+    console.error("Shipbubble refused the delivery note; asking again without it", err);
+    rates = await fetchRatesWith();
+  }
 
   const couriers: Courier[] = ((rates.couriers as Record<string, unknown>[]) ?? []).map((c) => ({
     courierId: String(c.courier_id ?? ""),

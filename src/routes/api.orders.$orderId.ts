@@ -7,6 +7,8 @@ import { listOrderEvents, loadOrderPayment } from "@/lib/order-events.server";
 import { buildTimeline, isOrderId, refundStateFor } from "@/lib/order-status";
 import { latestPendingTopUpReference, loadTopUp } from "@/lib/delivery-topup.server";
 import { isSelfDelivered } from "@/lib/self-delivery";
+import { codeIsLive, ensureDeliveryCode } from "@/lib/delivery-code.server";
+import { loadPayoutHold } from "@/lib/delivery-release.server";
 
 // One order, for the buyer who placed it: a signed-in owner, or a guest holding
 // the guest_token from their link. Anything else is a 404 (never a 403, so ids
@@ -106,13 +108,20 @@ export const Route = createFileRoute("/api/orders/$orderId")({
         ]);
         // The seller's personal username is what /messages?to= resolves, and
         // it's already public on their profile.
-        const { data: owner } = store?.owner_id
-          ? await supabaseAdmin
-              .from("profiles")
-              .select("personal_username")
-              .eq("id", store.owner_id)
-              .maybeSingle()
-          : { data: null };
+        const [{ data: owner }, code, hold] = await Promise.all([
+          store?.owner_id
+            ? supabaseAdmin
+                .from("profiles")
+                .select("personal_username")
+                .eq("id", store.owner_id)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+          // The code the buyer gives at the door (delivery-code.ts), only
+          // while there's a door to give it at. Made now for an order from
+          // before codes.
+          codeIsLive(order.status) ? ensureDeliveryCode(order.id) : Promise.resolve(null),
+          loadPayoutHold({ ...order, events }),
+        ]);
 
         const shipTo = (order.ship_to ?? {}) as { name?: string; address?: string };
         const refund = refundStateFor(order.status, payment?.status ?? null);
@@ -156,6 +165,19 @@ export const Route = createFileRoute("/api/orders/$orderId")({
             events,
           }),
           viewerIsBuyer: isOwner,
+          deliveryCode: code && !code.confirmed_at ? code.code : null,
+          // Delivered by the courier with no code: the seller is paid once
+          // the window closes, unless the buyer reports a problem first.
+          payoutHold: hold.held
+            ? {
+                reportUntil: hold.reportUntil,
+                reported: hold.dispute !== null,
+                canReport:
+                  hold.dispute === null &&
+                  !!hold.reportUntil &&
+                  Date.now() < new Date(hold.reportUntil).getTime(),
+              }
+            : null,
         });
       },
     },

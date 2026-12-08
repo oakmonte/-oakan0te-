@@ -136,6 +136,8 @@ const BUYER_PREFIXES = [
   "/shop/",
   "/checkout/",
   "/order/",
+  // The rider's delivery page, linked from the courier note and the seller.
+  "/d/",
   "/api/",
   "/assets/",
   "/relay/",

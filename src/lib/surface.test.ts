@@ -83,6 +83,11 @@ describe("surfaceForPathname", () => {
     expect(surfaceForPathname("/order")).toBe(null);
   });
 
+  test("the rider's delivery page follows the phone too", () => {
+    expect(surfaceForPathname("/d/AbCdEfGhIjKlMnOpQrStUv")).toBe("social");
+    expect(surfaceForPathname("/data-deletion")).toBe(null);
+  });
+
   // Exact matches only — a prefix match would sweep in unrelated routes.
   test("routes that merely start with home or messages are not social", () => {
     expect(surfaceForPathname("/homepage")).toBe(null);

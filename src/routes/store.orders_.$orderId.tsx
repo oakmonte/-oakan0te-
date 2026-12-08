@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Copy, MessageCircle, Phone } from "lucide-react";
+import { Copy, ExternalLink, MessageCircle, Phone, Share2 } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { DeclineOrderSheet } from "@/components/orders/DeclineOrderSheet";
 import { SelfDeliverySheet } from "@/components/orders/SelfDeliverySheet";
@@ -12,6 +12,7 @@ import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-statu
 import { DesktopPanel } from "@/components/store/DesktopPanel";
 import { useHideStoreNav } from "@/components/store/store-nav";
 import { AUTO_RELEASE_DAYS } from "@/lib/self-delivery";
+import { REPORT_WINDOW_HOURS, riderLink } from "@/lib/delivery-code";
 
 // One order, from the seller's side: what to send, where, the money, what has
 // happened so far, and what they can still do while it's paid and unsent --
@@ -72,6 +73,15 @@ type Detail = {
   shipBlockedReason: string | null;
   canDecline: boolean;
   declineRefund: "paystack" | "manual" | "none" | null;
+  /** The rider link's key (delivery-code.ts) while there's a delivery to
+   *  confirm. The code itself is the buyer's alone. */
+  riderKey: string | null;
+  /** A courier delivery nobody confirmed with the code: paid once the buyer's
+   *  report window closes, unless they report a problem. */
+  payoutHold: {
+    reportUntil: string | null;
+    dispute: { note: string | null; at: string } | null;
+  } | null;
 };
 
 const HEADLINE: Record<string, { title: string; note: (o: Detail) => string }> = {
@@ -104,13 +114,20 @@ const HEADLINE: Record<string, { title: string; note: (o: Detail) => string }> =
     title: "On its way",
     note: (o) =>
       o.selfDelivered
-        ? `You're delivering it. It moves to Delivered, and your payout goes out, when the buyer confirms they've got it, or automatically ${AUTO_RELEASE_DAYS} days after you sent it.`
-        : `Handed to ${o.courierName ?? "the courier"}. It moves to Delivered once they confirm.`,
+        ? `You're delivering it. Enter the buyer's delivery code on the rider link below and you're paid at once. Otherwise it's when they confirm they've got it, or automatically ${AUTO_RELEASE_DAYS} days after you sent it.`
+        : `Handed to ${o.courierName ?? "the courier"}. If their rider enters the buyer's code, you're paid at once; if not, ${REPORT_WINDOW_HOURS} hours after the courier confirms delivery, unless the buyer reports a problem.`,
   },
   delivered: {
     title: "Delivered",
-    note: (o) =>
-      o.selfDelivered ? "Delivered, and your payout released." : "The courier confirmed delivery.",
+    note: (o) => {
+      if (o.payoutHold?.dispute) {
+        return "The buyer reported a problem, so your payout is on hold until it's sorted.";
+      }
+      if (o.payoutHold?.reportUntil) {
+        return `The courier delivered it. Your payout goes out after ${formatOrderTime(o.payoutHold.reportUntil)}, unless the buyer reports a problem first.`;
+      }
+      return "Delivered, and your payout released.";
+    },
   },
   declined: { title: "Declined", note: () => "You turned this order down." },
   cancelled: { title: "Cancelled", note: () => "This order was cancelled." },
@@ -362,6 +379,20 @@ function StoreOrderPage() {
             )}
           </Section>
 
+          {order.payoutHold?.dispute && (
+            <Section title="The buyer's report">
+              <p className="whitespace-pre-line text-[15px] leading-relaxed text-sd-ink">
+                {order.payoutHold.dispute.note ?? "No details given."}
+              </p>
+              <p className="mt-2 text-[12.5px] text-sd-ink-muted">
+                Sent {formatOrderTime(order.payoutHold.dispute.at)}. Talk to the buyer to sort it
+                out; your payout goes out once they say it&apos;s fine, or Oakmonte settles it.
+              </p>
+            </Section>
+          )}
+
+          {order.riderKey && <RiderLinkSection riderKey={order.riderKey} order={order} />}
+
           {closed && (
             <Section title="Why it closed">
               <p className="text-[15px] leading-relaxed text-sd-ink">
@@ -456,7 +487,9 @@ function StoreOrderPage() {
                   {order.shipTo.phone}
                 </a>
               )}
-              {order.shipTo.address && <CopyButton text={order.shipTo.address} />}
+              {order.shipTo.address && (
+                <CopyButton text={order.shipTo.address} label="Copy address" />
+              )}
               {order.buyerUsername && (
                 <Link
                   to="/messages"
@@ -622,6 +655,65 @@ function StoreOrderPage() {
   );
 }
 
+/** The rider link for whoever hands the order over (delivery-code.ts). Built
+ *  on this page's own host, so it opens wherever the seller is. Rendered only
+ *  after the order loads, in the browser. */
+function RiderLinkSection({ riderKey, order }: { riderKey: string; order: Detail }) {
+  const link = riderLink(window.location.origin, riderKey);
+  const canShare = typeof navigator.share === "function";
+  const byCourier = !order.selfDelivered && order.status === "shipped";
+  async function share() {
+    try {
+      await navigator.share({
+        title: `Delivery for ${orderRef(order.id)}`,
+        text: "Ask the buyer for their 6-digit delivery code and enter it here once it's in their hands:",
+        url: link,
+      });
+    } catch {
+      // Closed the share sheet: nothing to do.
+    }
+  }
+  return (
+    <Section title="Rider link">
+      <p className="text-[14px] leading-relaxed text-sd-ink">
+        Whoever hands this order over opens this link and types the 6-digit code the buyer reads
+        out. That confirms delivery and pays you at once. Only the buyer has the code.
+      </p>
+      {byCourier && (
+        <p className="mt-2 text-[12.5px] leading-relaxed text-sd-ink-muted">
+          It&apos;s in the courier&apos;s delivery note too. If you can reach their rider, send it
+          to them as well.
+        </p>
+      )}
+      <p className="mt-3 break-all rounded-xl bg-sd-soft px-3 py-2 text-[13px] text-sd-ink-muted">
+        {link.replace(/^https?:\/\//, "")}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <CopyButton text={link} label="Copy link" />
+        {canShare && (
+          <button
+            type="button"
+            onClick={() => void share()}
+            className="oak-tap flex h-10 items-center gap-1.5 rounded-full bg-sd-soft px-4 text-[13.5px] font-medium text-sd-ink"
+          >
+            <Share2 size={15} />
+            Share
+          </button>
+        )}
+        <a
+          href={link}
+          target="_blank"
+          rel="noreferrer"
+          className="oak-tap flex h-10 items-center gap-1.5 rounded-full bg-sd-soft px-4 text-[13.5px] font-medium text-sd-ink"
+        >
+          <ExternalLink size={15} />
+          Open
+        </a>
+      </div>
+    </Section>
+  );
+}
+
 function paymentLine(order: Detail): string {
   const p = order.payment;
   if (!p) return "No payment on record.";
@@ -656,7 +748,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   // Clipboard access can be refused (permissions, an in-app browser); only
   // claim "Copied" when it actually worked.
@@ -676,7 +768,7 @@ function CopyButton({ text }: { text: string }) {
       className="oak-tap flex h-10 items-center gap-1.5 rounded-full bg-sd-soft px-4 text-[13.5px] font-medium text-sd-ink"
     >
       <Copy size={15} />
-      {copied ? "Copied" : "Copy address"}
+      {copied ? "Copied" : label}
     </button>
   );
 }

@@ -51,10 +51,17 @@ ledger in `payout_ledger`, the row id is the transfer reference). Bank accounts 
 with Paystack on save (`api.store.payout.ts`: name filled in, status "verified"). Before going
 live: enable Transfers on the Paystack account, turn off OTP for API transfers, keep a balance
 to pay from, and point the Paystack webhook at `/api/paystack/webhook` (it also receives the
-transfer results). Delivery is confirmed three ways (`lib/delivery-release.server.ts`): Shipbubble's
-"completed" webhook, the buyer's "I've received it", or the daily auto-release cron
+transfer results). Delivery is confirmed four ways (`lib/delivery-release.server.ts`): the rider
+types the buyer's 6-digit delivery code into the rider link `/d/<key>` (`lib/delivery-code.ts`,
+added 2026-12-08), the buyer's "I've received it", Shipbubble's "completed" webhook (which holds
+the payout 48 hours for the buyer to report a problem), or the daily auto-release cron
 (`api.cron.release-payouts`, in `vercel.json`) -- so seller-delivered, pickup and flat-rate
 orders release too. Open: failed transfers stay "owed" with a note and need a manual retry.
+Also open: **settling a reported problem has no staff tool.** A report (`api.orders.$orderId.problem`)
+records a `disputed` order event, pushes the seller, and -- for a buyer with an account -- posts
+into the support inbox; the payout then waits until the buyer taps "It's sorted, pay the seller".
+Refunding or releasing a disputed order otherwise means doing it by hand (Paystack + SQL), and a
+guest's report reaches only the seller. Wanted: a disputes list in `/staff` with Release and Refund.
 
 ### 1.4 Direct messages · applied, follow-ups open
 

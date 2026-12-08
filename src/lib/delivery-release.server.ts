@@ -3,31 +3,43 @@ import { payOutOrder } from "@/lib/payouts.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
 import { notifyCourierCancelled, withTimeout } from "@/lib/push.server";
 
-// How an order becomes "delivered", and with it the seller's payout. Three
+// How an order becomes "delivered", and with it the seller's payout. Four
 // ways, the norm for a marketplace that holds the money until delivery:
 //
-//   1. Shipbubble says the courier completed it (api.shipbubble.webhook).
-//   2. The buyer taps "I've received it" (api.orders.$orderId.received).
-//   3. Nobody said anything: AUTO_RELEASE_DAYS after it was on its way, it's
+//   1. The rider types the buyer's delivery code into the rider link
+//      (delivery-code.server.ts): delivered and paid at once.
+//   2. The buyer taps "I've received it" (api.orders.$orderId.received): the same.
+//   3. Shipbubble says the courier completed it (api.shipbubble.webhook) and no
+//      code confirmed it: delivered, but the payout is held REPORT_WINDOW_HOURS
+//      (delivery-code.ts) for the buyer to report a problem. Then
+//      releaseHeldPayouts (api.cron.release-payouts) pays it, unless they did.
+//   4. Nobody said anything: AUTO_RELEASE_DAYS after it was on its way, it's
 //      released (api.cron.release-payouts, daily). For a courier order "on its
 //      way" means the courier collected it (markCollected), not that a label
 //      was bought: a seller who books and never hands it over isn't paid. If
-//      no pickup is ever reported, the money waits for the courier's delivery
-//      or the buyer's "I've received it".
+//      no pickup is ever reported, the money waits for one of the others.
 //
 // Every path goes through markDelivered, and only the call that actually
-// moves shipped -> delivered pays out, so two of them racing can't pay twice.
+// moves shipped -> delivered pays out, so two of them racing can't pay twice;
+// a held payout is paid by payOutOrder, which writes one ledger row per order.
 // A courier cancelling (markCourierCancelled) takes the order back to paid,
 // so nothing releases it until it is on its way again.
 
 import { AUTO_RELEASE_DAYS, autoReleaseDue, isSelfDelivered } from "@/lib/self-delivery";
+import { heldPayoutDue, REPORT_WINDOW_HOURS, reportDeadline } from "@/lib/delivery-code";
 
 // Defined beside the self-delivery rules so the seller's screens can say it.
 export { AUTO_RELEASE_DAYS };
 
 /** Moves one shipped order to delivered and pays the seller. False when the
- *  order wasn't "shipped" (already delivered, declined, or never shipped). */
-export async function markDelivered(orderId: string, note: string): Promise<boolean> {
+ *  order wasn't "shipped" (already delivered, declined, or never shipped).
+ *  `pay: false` holds the payout instead (a courier's delivery nobody
+ *  confirmed): releaseHeldPayout or the cron pays it later. */
+export async function markDelivered(
+  orderId: string,
+  note: string,
+  { pay = true }: { pay?: boolean } = {},
+): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("orders")
     .update({ status: "delivered", updated_at: new Date().toISOString() })
@@ -40,8 +52,65 @@ export async function markDelivered(orderId: string, note: string): Promise<bool
   }
   if (!data?.length) return false;
   await recordOrderEvent(orderId, "delivered", note);
-  await payOutOrder(orderId);
+  if (pay) await payOutOrder(orderId);
   return true;
+}
+
+async function sellerPaid(orderId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("payout_ledger")
+    .select("id")
+    .eq("order_id", orderId)
+    .eq("kind", "seller")
+    .limit(1);
+  return !!data?.length;
+}
+
+/** Pays a delivered order whose payout was held: the buyer confirmed, the
+ *  rider entered the code, or the window passed. False when it isn't
+ *  delivered or was already paid. Records a "released" event when it pays. */
+export async function releaseHeldPayout(orderId: string, note: string): Promise<boolean> {
+  const { data: order } = await supabaseAdmin
+    .from("orders")
+    .select("status")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (order?.status !== "delivered" || (await sellerPaid(orderId))) return false;
+  await payOutOrder(orderId);
+  if (!(await sellerPaid(orderId))) return false;
+  await recordOrderEvent(orderId, "released", note);
+  return true;
+}
+
+export type PayoutHold = {
+  /** Delivered by the courier, no code or buyer confirmation, not paid yet. */
+  held: boolean;
+  /** When the buyer's window to report a problem closes (held orders). */
+  reportUntil: string | null;
+  /** The buyer's report, if they made one: the payout waits for support. */
+  dispute: { note: string | null; at: string } | null;
+};
+
+/** Where a delivered order's payout stands, for the buyer's and seller's
+ *  screens. Only a courier order can be held: every other way of delivering
+ *  pays at once. */
+export async function loadPayoutHold(order: {
+  id: string;
+  status: string;
+  delivery_method: string | null;
+  updated_at: string;
+  events: { kind: string; note: string | null; at: string }[];
+}): Promise<PayoutHold> {
+  const none: PayoutHold = { held: false, reportUntil: null, dispute: null };
+  if (order.status !== "delivered" || isSelfDelivered(order.delivery_method)) return none;
+  if (await sellerPaid(order.id)) return none;
+  const deliveredAt = order.events.find((e) => e.kind === "delivered")?.at ?? order.updated_at;
+  const disputed = [...order.events].reverse().find((e) => e.kind === "disputed");
+  return {
+    held: true,
+    reportUntil: reportDeadline(deliveredAt),
+    dispute: disputed ? { note: disputed.note, at: disputed.at } : null,
+  };
 }
 
 /** The courier has collected the parcel (Shipbubble picked_up, or in_transit
@@ -147,6 +216,64 @@ export async function releaseOverdueOrders(now = new Date()): Promise<number> {
       ? `Released automatically ${AUTO_RELEASE_DAYS} days after it was sent`
       : `Released automatically ${AUTO_RELEASE_DAYS} days after the courier collected it`;
     if (await markDelivered(o.id, note)) released++;
+  }
+  return released;
+}
+
+/** Pays every courier-delivered order whose report window has passed with no
+ *  problem reported (heldPayoutDue). An order's updated_at last moved when it
+ *  was delivered. Looks back two weeks: the cron runs daily, and anything
+ *  older that's still unpaid was disputed or needs a person anyway. Returns
+ *  how many were paid. */
+export async function releaseHeldPayouts(now = new Date()): Promise<number> {
+  const hour = 60 * 60 * 1000;
+  const { data, error } = await supabaseAdmin
+    .from("orders")
+    .select("id, delivery_method, updated_at")
+    .eq("status", "delivered")
+    .lt("updated_at", new Date(now.getTime() - REPORT_WINDOW_HOURS * hour).toISOString())
+    .gt("updated_at", new Date(now.getTime() - 14 * 24 * hour).toISOString())
+    .order("updated_at", { ascending: false })
+    .limit(500);
+  if (error) {
+    console.error("releaseHeldPayouts: lookup failed", error);
+    return 0;
+  }
+  const orders = (data ?? []).filter((o) => !isSelfDelivered(o.delivery_method));
+  if (orders.length === 0) return 0;
+  const ids = orders.map((o) => o.id);
+  const [{ data: paid, error: paidErr }, { data: events, error: eventsErr }] = await Promise.all([
+    supabaseAdmin.from("payout_ledger").select("order_id").in("order_id", ids).eq("kind", "seller"),
+    supabaseAdmin
+      .from("order_events")
+      .select("order_id, kind, created_at")
+      .in("order_id", ids)
+      .in("kind", ["delivered", "disputed"]),
+  ]);
+  if (paidErr || eventsErr) {
+    // Without both, a disputed or already-paid order can't be told apart.
+    console.error("releaseHeldPayouts: lookup failed", paidErr ?? eventsErr);
+    return 0;
+  }
+  const paidIds = new Set((paid ?? []).map((p) => p.order_id));
+  const disputed = new Set(
+    (events ?? []).filter((e) => e.kind === "disputed").map((e) => e.order_id),
+  );
+  const deliveredAt = new Map<string, string>();
+  for (const e of events ?? []) {
+    if (e.kind === "delivered") deliveredAt.set(e.order_id, e.created_at);
+  }
+
+  let released = 0;
+  for (const o of orders) {
+    if (paidIds.has(o.id)) continue;
+    const due = heldPayoutDue(
+      { deliveredAt: deliveredAt.get(o.id) ?? o.updated_at, disputed: disputed.has(o.id) },
+      now,
+    );
+    if (!due) continue;
+    const note = `Paid ${REPORT_WINDOW_HOURS} hours after the courier delivered it`;
+    if (await releaseHeldPayout(o.id, note)) released++;
   }
   return released;
 }

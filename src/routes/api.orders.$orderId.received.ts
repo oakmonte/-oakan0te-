@@ -2,10 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { getRequestUser } from "@/lib/server-auth";
 import { isOrderId } from "@/lib/order-status";
-import { markDelivered } from "@/lib/delivery-release.server";
+import { markDelivered, releaseHeldPayout } from "@/lib/delivery-release.server";
 
 // The buyer's "I've received it": marks a shipped order delivered, which
-// releases the seller's payout (delivery-release.server.ts). Same access rule
+// releases the seller's payout (delivery-release.server.ts). On an order the
+// courier already delivered, whose payout is held for the buyer's report
+// window, it's "Everything's fine": pays the seller now -- even after a problem
+// report, since it's the buyer taking it back. Same access rule
 // as the order page -- the signed-in buyer, or a guest holding the order's
 // guest_token -- and anyone else gets a 404, never a 403, so ids can't be probed.
 const NO_STORE = { "Cache-Control": "no-store, private", Vary: "Authorization" } as const;
@@ -31,7 +34,11 @@ export const Route = createFileRoute("/api/orders/$orderId/received")({
         const hasToken = !!order && !!token && token === order.guest_token;
         if (!order || (!isOwner && !hasToken)) return json({ error: "Not found" }, 404);
 
-        if (order.status === "delivered") return json({ ok: true });
+        if (order.status === "delivered") {
+          // Already paid, or paid now: either way, done.
+          await releaseHeldPayout(order.id, "Confirmed by the buyer");
+          return json({ ok: true });
+        }
         if (order.status !== "shipped") {
           return json({ error: "This order hasn't been sent yet." }, 409);
         }

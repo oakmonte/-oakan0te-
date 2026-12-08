@@ -267,6 +267,34 @@ export async function notifyCourierCancelled(orderId: string): Promise<void> {
   }
 }
 
+/** The seller hears when the buyer reports a problem after delivery: the
+ *  payout waits until it's sorted out. */
+export async function notifyProblemReported(orderId: string): Promise<void> {
+  try {
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("store_id")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (!order?.store_id) return;
+    const { data: store } = await supabaseAdmin
+      .from("stores")
+      .select("owner_id")
+      .eq("id", order.store_id)
+      .maybeSingle();
+    if (!store?.owner_id) return;
+    await sendToUser(store.owner_id, {
+      title: "Problem reported",
+      body: "The buyer reported a problem with their order. Your payout waits until it's sorted.",
+      url: `/store/orders/${orderId}`,
+      kind: "order",
+      channel: "orders",
+    });
+  } catch (err) {
+    console.error("push: problem reported notification failed", err);
+  }
+}
+
 /** Everyone else in the chat hears about a new message, unless they muted it. */
 export async function notifyNewMessage(input: {
   conversationId: string;

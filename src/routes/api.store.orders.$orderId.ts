@@ -7,6 +7,8 @@ import { paystackConfigured } from "@/lib/paystack.server";
 import { planRefund } from "@/lib/refunds.server";
 import { loadTopUp } from "@/lib/delivery-topup.server";
 import { isSelfDelivered } from "@/lib/self-delivery";
+import { codeIsLive, ensureDeliveryCode } from "@/lib/delivery-code.server";
+import { loadPayoutHold } from "@/lib/delivery-release.server";
 
 // One of the caller's own store's orders, with everything the seller's order
 // screen shows: items, who it goes to, delivery, money, the timeline and which
@@ -79,6 +81,13 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
             .select("seller_delivery_kobo")
             .eq("id", order.id)
             .maybeSingle(),
+        ]);
+        // The rider link (never the code: that's the buyer's alone, and would
+        // let a seller "deliver" what they never handed over), and where a
+        // courier delivery's payout stands.
+        const [code, hold] = await Promise.all([
+          codeIsLive(order.status) ? ensureDeliveryCode(order.id) : Promise.resolve(null),
+          loadPayoutHold({ ...order, events }),
         ]);
         const selfItemIds = new Set((selfRows ?? []).map((r) => r.id));
         const selfDelivered = isSelfDelivered(order.delivery_method);
@@ -155,6 +164,8 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
           // How a decline would return the money, so the confirm sheet can say
           // so before the seller commits rather than after.
           declineRefund: open ? planRefund(payment, paystackConfigured()).kind : null,
+          riderKey: code && !code.confirmed_at ? code.rider_key : null,
+          payoutHold: hold.held ? { reportUntil: hold.reportUntil, dispute: hold.dispute } : null,
         });
       },
     },

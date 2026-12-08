@@ -19,6 +19,11 @@ export type OrderEventKind =
   /** The courier's shipment was cancelled; the order went back to paid. */
   | "courier_cancelled"
   | "delivered"
+  /** The buyer reported a problem in the window after a courier delivery
+   *  (delivery-code.ts); the held payout waits for Oakmonte support. */
+  | "disputed"
+  /** A held payout was paid: code, buyer confirmation, or the window passed. */
+  | "released"
   | "declined"
   | "cancelled"
   | "refund_started"
@@ -26,11 +31,13 @@ export type OrderEventKind =
 
 export type OrderEvent = { kind: OrderEventKind; note: string | null; at: string };
 
+/** Never throws. True when the row was written, for the one caller whose
+ *  event is the action itself (a buyer's problem report holds the payout). */
 export async function recordOrderEvent(
   orderId: string,
   kind: OrderEventKind,
   note: string | null = null,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { error } = await supabaseAdmin.from("order_events").insert({
       order_id: orderId,
@@ -38,8 +45,10 @@ export async function recordOrderEvent(
       note: note ? note.slice(0, 1000) : null,
     });
     if (error) console.error("order event not recorded", orderId, kind, error.message);
+    return !error;
   } catch (err) {
     console.error("order event not recorded", orderId, kind, err);
+    return false;
   }
 }
 

@@ -10,6 +10,7 @@ import { authedFetch } from "@/lib/authed-fetch";
 import { buyerAuthClient } from "@/lib/buyer-session";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-status";
+import { formatDeliveryCode } from "@/lib/delivery-code";
 
 export const Route = createFileRoute("/order/$orderId")({
   validateSearch: (s: Record<string, unknown>): { t?: string } => ({
@@ -49,6 +50,12 @@ type OrderView = {
   /** The store's website (/shop/<store>), where its shoppers' Messages and
    *  orders live. */
   storeUsername: string | null;
+  /** The 6-digit code the buyer gives at the door (delivery-code.ts), while
+   *  the order is on its way to them. */
+  deliveryCode: string | null;
+  /** Delivered by the courier, no code entered: the seller is paid once the
+   *  report window closes, unless the buyer reports a problem. */
+  payoutHold: { reportUntil: string | null; reported: boolean; canReport: boolean } | null;
 };
 
 const STATUS: Record<string, { title: string; note: string }> = {
@@ -66,7 +73,7 @@ const STATUS: Record<string, { title: string; note: string }> = {
   },
   shipped: {
     title: "On its way",
-    note: "Your order is with the courier. Once it reaches you, tap I've received it below.",
+    note: "Your order is with the courier. When it's in your hands, give the rider your delivery code.",
   },
   delivered: { title: "Delivered", note: "Your order has arrived. Enjoy it." },
   declined: { title: "Declined", note: "The seller couldn't fulfil this order." },
@@ -77,7 +84,7 @@ const STATUS: Record<string, { title: string; note: string }> = {
 const SELF_DELIVERY_NOTE: Record<string, string> = {
   paid: "The seller is getting your order ready and will deliver it themselves.",
   shipped:
-    "The seller is delivering this themselves. Once it reaches you, tap I've received it below.",
+    "The seller is delivering this themselves. When it's in your hands, give them your delivery code.",
 };
 
 function OrderPage() {
@@ -149,10 +156,13 @@ function OrderPage() {
   const shopStore = order?.storeUsername && (storeHost || !user) ? order.storeUsername : null;
 
   const baseStatus = order ? (STATUS[order.status] ?? { title: order.status, note: "" }) : null;
+  const hold = order?.status === "delivered" ? order.payoutHold : null;
   const status =
-    order && baseStatus && order.selfDelivered && SELF_DELIVERY_NOTE[order.status]
-      ? { ...baseStatus, note: SELF_DELIVERY_NOTE[order.status] }
-      : baseStatus;
+    order && baseStatus && hold
+      ? { ...baseStatus, note: holdNote(hold) }
+      : order && baseStatus && order.selfDelivered && SELF_DELIVERY_NOTE[order.status]
+        ? { ...baseStatus, note: SELF_DELIVERY_NOTE[order.status] }
+        : baseStatus;
 
   // The extra delivery fee a self-delivering seller asked for: off to
   // Paystack, back to this page, which settles it on load.
@@ -207,6 +217,39 @@ function OrderPage() {
       setConfirmError(err instanceof Error ? err.message : "Couldn't update your order.");
     } finally {
       setConfirming(false);
+    }
+  }
+
+  // "Report a problem", in the window after a courier delivery nobody
+  // confirmed with the code: holds the seller's payout (delivery-code.ts).
+  const [reporting, setReporting] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [sendingProblem, setSendingProblem] = useState(false);
+  const [problemError, setProblemError] = useState<string | null>(null);
+  async function sendProblem() {
+    setSendingProblem(true);
+    setProblemError(null);
+    try {
+      const res = await authedFetch(
+        `/api/orders/${orderId}/problem${t ? `?t=${encodeURIComponent(t)}` : ""}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: problem }),
+        },
+        sender,
+      );
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? "Couldn't send your report. Try again.");
+      }
+      setReporting(false);
+      setProblem("");
+      setAttempt((a) => a + 1);
+    } catch (err) {
+      setProblemError(err instanceof Error ? err.message : "Couldn't send your report.");
+    } finally {
+      setSendingProblem(false);
     }
   }
 
@@ -338,7 +381,82 @@ function OrderPage() {
                     )}
                   </>
                 )}
+                {hold && (hold.canReport || hold.reported) && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void confirmReceived()}
+                      disabled={confirming}
+                      className="mt-4 flex h-11 w-full items-center justify-center rounded-full bg-chat-text text-[15px] font-semibold text-chat-inverse active:scale-[0.98] disabled:opacity-50"
+                    >
+                      {confirming
+                        ? "Updating…"
+                        : hold.reported
+                          ? "It's sorted, pay the seller"
+                          : "Everything's fine"}
+                    </button>
+                    {confirmError && (
+                      <p className="mt-2 text-center text-[13px] text-chat-muted">{confirmError}</p>
+                    )}
+                    {hold.canReport && !reporting && (
+                      <button
+                        type="button"
+                        onClick={() => setReporting(true)}
+                        className="mt-2 flex h-11 w-full items-center justify-center rounded-full border border-chat-border text-[15px] font-semibold active:scale-[0.98]"
+                      >
+                        Report a problem
+                      </button>
+                    )}
+                    {hold.canReport && reporting && (
+                      <div className="mt-3 flex flex-col gap-2">
+                        <textarea
+                          value={problem}
+                          onChange={(e) => setProblem(e.target.value.slice(0, 1000))}
+                          rows={4}
+                          autoFocus
+                          placeholder="What's wrong? For example: it never arrived, it's damaged, or it's not what I ordered."
+                          className="w-full resize-none rounded-2xl border border-chat-border bg-chat-bg p-3 text-[16px] leading-snug outline-none placeholder:text-chat-faint focus:border-chat-text"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReporting(false);
+                              setProblemError(null);
+                            }}
+                            className="flex h-11 flex-1 items-center justify-center rounded-full bg-chat-soft text-[15px] font-semibold active:scale-[0.98]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void sendProblem()}
+                            disabled={sendingProblem || problem.trim().length < 3}
+                            className="flex h-11 flex-1 items-center justify-center rounded-full bg-chat-text text-[15px] font-semibold text-chat-inverse active:scale-[0.98] disabled:opacity-40"
+                          >
+                            {sendingProblem ? "Sending…" : "Send report"}
+                          </button>
+                        </div>
+                        {problemError && (
+                          <p className="text-center text-[13px] text-chat-muted">{problemError}</p>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
               </Card>
+
+              {order.deliveryCode && (
+                <Card title="Your delivery code">
+                  <p className="text-[34px] font-bold leading-none tracking-[0.18em] tabular-nums">
+                    {formatDeliveryCode(order.deliveryCode)}
+                  </p>
+                  <p className="mt-3 text-[14px] leading-relaxed text-chat-muted">
+                    Give it to whoever hands you your order, once it&apos;s in your hands, never
+                    before. It confirms the delivery and releases the seller&apos;s payment.
+                  </p>
+                </Card>
+              )}
 
               {order.deliveryTopUp?.status === "pending" && order.canPayTopUp && (
                 <Card title="Extra delivery fee">
@@ -514,6 +632,17 @@ function OrderPage() {
       </div>
     </div>
   );
+}
+
+/** The delivered note while the seller's payment waits on the buyer. */
+function holdNote(hold: NonNullable<OrderView["payoutHold"]>): string {
+  if (hold.reported) {
+    return "You reported a problem, so the seller's payment is on hold until it's sorted. Message the seller below about it.";
+  }
+  if (hold.canReport && hold.reportUntil) {
+    return `The courier says it's been delivered. If anything's wrong, report it by ${formatOrderTime(hold.reportUntil)}; after that the seller is paid.`;
+  }
+  return "Your order has arrived. Enjoy it.";
 }
 
 function Card({ title, children }: { title?: string; children: ReactNode }) {
