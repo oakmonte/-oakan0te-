@@ -124,3 +124,44 @@ export function shareableStoreUrl(handle?: string | null): string {
   if (STORE_SUBDOMAINS && shop?.[2]) return `${storefrontUrl(store)}${pathname}${search}`;
   return storefrontUrl(store);
 }
+
+/** Paths a store's own address (subdomain or custom domain) serves: the
+ *  store, and the buyer's way through it -- bag, checkout, order. Anything
+ *  else is the seller app (/home, /store, /create, /messages, /sign-in...),
+ *  which a shopper has no business landing in; on a store address those go
+ *  back to the store instead (server.ts for a page load, the root route's
+ *  beforeLoad for an in-app navigation). Files (a dot in the last segment),
+ *  /api, server functions and the analytics relay pass untouched. */
+const BUYER_PREFIXES = [
+  "/shop/",
+  "/checkout/",
+  "/order/",
+  "/api/",
+  "/assets/",
+  "/relay/",
+  "/.well-known/",
+  // TanStack Start's own endpoints (server functions: /_serverFn/...).
+  "/_",
+];
+const BUYER_PATHS = new Set([
+  "/",
+  "/cart",
+  "/orders",
+  "/privacy",
+  "/terms",
+  "/data-deletion",
+  "/auth/callback",
+]);
+
+export function isStorePath(pathname: string): boolean {
+  if (BUYER_PATHS.has(pathname)) return true;
+  if (BUYER_PREFIXES.some((p) => pathname.startsWith(p))) return true;
+  const last = pathname.slice(pathname.lastIndexOf("/") + 1);
+  return last.includes(".");
+}
+
+/** In the browser: the store this address belongs to, or null (Oakmonte's
+ *  own domain, a preview deploy, localhost, the server). */
+export function currentStoreHost(): string | null {
+  return typeof window === "undefined" ? null : storeFromHost(window.location.hostname);
+}

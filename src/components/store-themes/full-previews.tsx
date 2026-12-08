@@ -1191,8 +1191,12 @@ export function PublicStorefront({
   storeId,
   paintChrome = false,
   preview = false,
+  initialTab = "shop",
 }: {
   storeId: string;
+  /** The tab it opens on: a link can open Messages straight away (the
+   *  order page's "Message the seller" on a store's own address). */
+  initialTab?: StorefrontTab;
   /** The seller's own preview (Home tab): its bottom bar adds Back and Open
    *  website. The public website leaves this off. */
   preview?: boolean;
@@ -1204,7 +1208,7 @@ export function PublicStorefront({
   const { themeId, loading: themeLoading } = useStoreTheme(storeId);
   // The storefront (Shop) is what a visitor lands on; Home, the store's
   // content feed, is one tap away.
-  const [tab, setTab] = useState<StorefrontTab>("shop");
+  const [tab, setTab] = useState<StorefrontTab>(initialTab);
   // Product and collection pages open over the shop (see StorefrontPagesContext).
   const pageClosers = useRef(new Set<() => void>());
   const [openPages, setOpenPages] = useState(0);

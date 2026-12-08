@@ -3,6 +3,7 @@ import {
   rewriteStoreHostIn,
   rewriteStoreHostOut,
   storeFromHost,
+  isStorePath,
   storefrontUrl,
 } from "./store-host";
 
@@ -50,4 +51,42 @@ test("a custom domain is no store without the server's cookie", () => {
 
 test("a connected custom domain is the link to share", () => {
   expect(storefrontUrl("amaka", "https://oakmonte.store", "amaka.com")).toBe("https://amaka.com");
+});
+
+describe("isStorePath", () => {
+  test("the store and the buyer's way through it", () => {
+    for (const p of [
+      "/",
+      "/shop/reazy",
+      "/cart",
+      "/checkout/cart",
+      "/checkout/abc",
+      "/order/x",
+      "/orders",
+      "/api/orders",
+      "/relay/us/e/",
+      "/favicon.ico",
+      "/sw.js",
+      "/privacy",
+    ]) {
+      expect(isStorePath(p)).toBe(true);
+    }
+  });
+
+  test("never the seller app", () => {
+    for (const p of [
+      "/home",
+      "/store",
+      "/store/growth",
+      "/create",
+      "/messages",
+      "/sign-in",
+      "/welcome",
+      "/profile/x",
+      "/settings",
+      "/staff",
+    ]) {
+      expect(isStorePath(p)).toBe(false);
+    }
+  });
 });

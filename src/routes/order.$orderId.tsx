@@ -4,6 +4,7 @@ import { MessageCircle } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { OrderTimeline, StatusChip } from "@/components/orders/order-ui";
 import { useSession } from "@/hooks/use-session";
+import { currentStoreHost } from "@/lib/store-host";
 import { authedFetch } from "@/lib/authed-fetch";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-status";
@@ -78,6 +79,10 @@ function OrderPage() {
   const { orderId } = Route.useParams();
   const { t } = Route.useSearch();
   const { user, loading: sessionLoading } = useSession();
+  // The store whose own address this is (amaka.oakmonte.store), read after
+  // mount so the server's HTML and the first client render agree.
+  const [storeHost, setStoreHost] = useState<string | null>(null);
+  useEffect(() => setStoreHost(currentStoreHost()), []);
   // undefined = loading, null = not found (or not theirs).
   const [order, setOrder] = useState<OrderView | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
@@ -192,7 +197,9 @@ function OrderPage() {
           <div className="flex h-14 items-center gap-1 px-4">
             <BackButton
               // A signed-in buyer came from (or belongs in) their order list;
-              // a guest arriving from the checkout link goes to the feed.
+              // a guest arriving from the checkout link goes to the feed --
+              // or, on a store's own address, to the store (the root route
+              // sends the feed's /home there).
               to={order?.viewerIsBuyer ? { to: "/orders" } : undefined}
               className="-ml-2.5 grid h-11 w-11 place-items-center rounded-full active:bg-chat-text/10"
             />
@@ -230,7 +237,15 @@ function OrderPage() {
                   ? "It isn't on your account. If you checked out as a guest, open the link you were given at checkout."
                   : "Open the link you were given at checkout, or sign in if you placed it with your account."}
               </p>
-              {user ? (
+              {storeHost ? (
+                <Link
+                  to="/shop/$storeUsername"
+                  params={{ storeUsername: storeHost }}
+                  className="mt-6 flex h-12 items-center rounded-full bg-chat-text px-8 text-[16px] font-semibold text-chat-inverse"
+                >
+                  Back to the store
+                </Link>
+              ) : user ? (
                 <Link
                   to="/orders"
                   className="mt-6 flex h-12 items-center rounded-full bg-chat-text px-8 text-[16px] font-semibold text-chat-inverse"
@@ -396,7 +411,7 @@ function OrderPage() {
                 <p className="text-[14px] leading-relaxed text-chat-muted">
                   Message {order.storeName ?? "the seller"} and mention {orderRef(order.id)}.
                 </p>
-                {user && order.sellerUsername ? (
+                {user && order.sellerUsername && !storeHost ? (
                   <Link
                     to="/messages"
                     search={{ to: order.sellerUsername }}
@@ -405,13 +420,25 @@ function OrderPage() {
                     <MessageCircle size={17} />
                     Message the seller
                   </Link>
-                ) : user ? (
+                ) : user && !storeHost ? (
                   <Link
                     to="/messages"
                     className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-chat-soft text-[15px] font-semibold active:scale-[0.98]"
                   >
                     <MessageCircle size={17} />
                     Message Oakmonte
+                  </Link>
+                ) : storeHost ? (
+                  // On the store's own address: its Messages tab, which a
+                  // guest can use. Sign-in is the seller app's, not theirs.
+                  <Link
+                    to="/shop/$storeUsername"
+                    params={{ storeUsername: storeHost }}
+                    search={{ tab: "messages" }}
+                    className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-chat-soft text-[15px] font-semibold active:scale-[0.98]"
+                  >
+                    <MessageCircle size={17} />
+                    Message the seller
                   </Link>
                 ) : (
                   <Link

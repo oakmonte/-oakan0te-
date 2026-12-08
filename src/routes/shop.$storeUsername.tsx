@@ -47,6 +47,9 @@ function heroImage(data: StorefrontData): string {
 }
 
 export const Route = createFileRoute("/shop/$storeUsername")({
+  // ?tab=messages opens the store on its Messages tab.
+  validateSearch: (search: Record<string, unknown>): { tab?: "home" | "messages" } =>
+    search.tab === "messages" || search.tab === "home" ? { tab: search.tab } : {},
   loader: ({ params }) => getStorefront(params.storeUsername),
   // Matches the edge cache: going back to a store within a minute reuses it.
   staleTime: 60_000,
@@ -76,6 +79,7 @@ export const LAST_STORE_KEY = "oakmonte:last-store";
 function ShopPage() {
   const data = Route.useLoaderData();
   const { storeUsername } = Route.useParams();
+  const { tab } = Route.useSearch();
 
   useEffect(() => {
     if (!data) return;
@@ -109,7 +113,7 @@ function ShopPage() {
     <StorefrontDataContext.Provider value={data}>
       <div className="min-h-dvh">
         <TrackedStoreContext.Provider value={tracked}>
-          <PublicStorefront storeId={data.store.id} paintChrome />
+          <PublicStorefront storeId={data.store.id} paintChrome initialTab={tab} />
         </TrackedStoreContext.Provider>
       </div>
     </StorefrontDataContext.Provider>

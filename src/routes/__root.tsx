@@ -9,6 +9,7 @@ import {
   useRouterState,
   HeadContent,
   Scripts,
+  redirect,
 } from "@tanstack/react-router";
 import { useEffect, useMemo, type ReactNode } from "react";
 
@@ -33,6 +34,7 @@ import { jsonLdScript, organizationJsonLd } from "@/lib/seo";
 import { isHeldLight, surfaceForPathname } from "@/lib/surface";
 import { useDarkOverlayActive } from "@/lib/dark-overlay";
 import { identifyAnalytics, startAnalytics } from "@/lib/analytics";
+import { currentStoreHost, isStorePath } from "@/lib/store-host";
 
 function NotFoundComponent() {
   return (
@@ -105,6 +107,19 @@ function ErrorComponent({ error: thrown, reset }: { error: unknown; reset: () =>
 const LOAD_FAILURE_RELOAD = `(function(){function r(){try{var k="oak-load-reload",t=+sessionStorage.getItem(k)||0;if(Date.now()-t<30000)return false;sessionStorage.setItem(k,String(Date.now()))}catch(e){return false}location.reload();return true}document.addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="LINK"&&t.rel==="stylesheet")r()},true);window.addEventListener("vite:preloadError",function(e){if(r())e.preventDefault()})})();`;
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // On a store's own address, an in-app navigation into the seller app (a
+  // back button's "/home" fallback, a sign-in link) lands on the store
+  // instead. server.ts does the same for a page load. See isStorePath.
+  beforeLoad: ({ location }) => {
+    const store = currentStoreHost();
+    if (store && !isStorePath(location.pathname)) {
+      throw redirect({
+        to: "/shop/$storeUsername",
+        params: { storeUsername: store },
+        replace: true,
+      });
+    }
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },

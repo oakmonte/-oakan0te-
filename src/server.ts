@@ -2,7 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
-import { STORE_COOKIE } from "./lib/store-host";
+import { isStorePath, STORE_COOKIE, storeFromHost } from "./lib/store-host";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -105,11 +105,28 @@ function withStoreCookie(response: Response, handle: string): Response {
   });
 }
 
+// A store's own address shows the store and the buyer's way through it, never
+// the seller app: /home there is the Website tab's "sign in to see your store",
+// which is how a shopper pressing back on their order page ended up looking at
+// it. Such a page load goes to the store's home instead (store-host.ts says
+// which paths are the store's; the root route's beforeLoad covers in-app
+// navigation).
+function offStorePath(request: Request): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  const url = new URL(request.url);
+  return !!storeFromHost(url.hostname) && !isStorePath(url.pathname);
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const custom = await forCustomDomain(request).catch(() => null);
+      if (offStorePath(custom?.request ?? request)) {
+        let redirect = new Response(null, { status: 302, headers: { Location: "/" } });
+        if (custom) redirect = withStoreCookie(redirect, custom.handle);
+        return withSecurityHeaders(redirect);
+      }
       let response = await handler.fetch(custom?.request ?? request, env, ctx);
       if (custom) response = withStoreCookie(response, custom.handle);
       return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
