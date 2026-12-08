@@ -44,6 +44,8 @@ type Detail = {
   trackingUrl: string | null;
   declineReason: string | null;
   buyerUsername: string | null;
+  /** Placed from the seller's own account (trying their checkout). */
+  ownOrder?: boolean;
   isGuest: boolean;
   payment: {
     method: string;
@@ -503,6 +505,11 @@ function StoreOrderPage() {
                 </Link>
               )}
             </div>
+            {order.ownOrder && (
+              <p className="mt-3 text-[12.5px] text-sd-ink-muted">
+                You placed this order from your own account, so there&apos;s no buyer to message.
+              </p>
+            )}
             {order.isGuest && (
               <p className="mt-3 text-[12.5px] text-sd-ink-muted">
                 Checked out as a guest, so there's no Oakmonte account to message. Call or text the

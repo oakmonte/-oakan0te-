@@ -93,6 +93,7 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
         const selfDelivered = isSelfDelivered(order.delivery_method);
 
         const shipTo = (order.ship_to ?? {}) as { name?: string; phone?: string; address?: string };
+        const ownOrder = order.buyer_id === auth.value.user.id;
         const open = order.status === "paid" && !order.shipbubble_order_id;
         const hasCourier = Boolean(
           order.shipbubble_request_token && order.courier_service_code && order.courier_id,
@@ -120,7 +121,10 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
           shipbubbleOrderId: order.shipbubble_order_id,
           trackingUrl: order.tracking_url,
           declineReason: order.decline_reason,
-          buyerUsername: buyer?.personal_username ?? null,
+          // The seller's own test order: "Message buyer" would open a chat
+          // with themselves.
+          buyerUsername: ownOrder ? null : (buyer?.personal_username ?? null),
+          ownOrder,
           isGuest: !order.buyer_id,
           payment: payment
             ? {

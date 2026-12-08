@@ -328,6 +328,9 @@ export function MessagesView({
           report(`@${username} isn't on Oakmonte`);
           return;
         }
+        // A Message button never means "message yourself" (the seller's own
+        // test order linked here once); stay on the inbox.
+        if (person.id === me) return;
         const chat = await startWith(person);
         if (chat) {
           openSnapshot.current = chat;
