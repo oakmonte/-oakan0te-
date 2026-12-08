@@ -4,9 +4,15 @@
 -- type that code in. The right code marks the order delivered and pays the
 -- seller.
 --
+-- A courier order also gets a 4-digit pickup PIN only the seller sees. The
+-- seller gives it to the rider with the parcel (or writes it on it); the rider
+-- enters it on the same link at collection, which records the pickup and opens
+-- the delivery step.
+--
 -- Server-only, like payout_ledger: RLS on with no policies and no grants, so
 -- only the service role reads or writes it. The code must never reach the
--- seller, or a seller could "deliver" an order they never handed over.
+-- seller, or a seller could "deliver" an order they never handed over; the
+-- pickup PIN never reaches the buyer.
 
 create table public.order_delivery_codes (
   order_id uuid primary key references public.orders (id) on delete cascade,
@@ -16,6 +22,9 @@ create table public.order_delivery_codes (
   -- so a 1-in-a-million code can't be guessed.
   attempts integer not null default 0 check (attempts >= 0),
   confirmed_at timestamptz,
+  pickup_code text not null check (pickup_code ~ '^[0-9]{4}$'),
+  pickup_attempts integer not null default 0 check (pickup_attempts >= 0),
+  collected_at timestamptz,
   created_at timestamptz not null default now()
 );
 

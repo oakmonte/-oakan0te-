@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { RefundChip, StatusChip } from "@/components/orders/order-ui";
+import { DeliveryCodeLine, RefundChip, StatusChip } from "@/components/orders/order-ui";
 import { authedFetch } from "@/lib/authed-fetch";
 import { storefrontAuthClient, useStorefrontChat } from "@/lib/buyer-session";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
@@ -18,6 +18,8 @@ type BuyerOrder = {
   itemCount: number;
   firstItem: { title: string; variantLabel: string | null; imageUrl: string | null } | null;
   refund: RefundState;
+  /** What the buyer gives the rider at the door, while it's on its way. */
+  deliveryCode: string | null;
 };
 
 /** Messages -> Orders for a shopper on a store's website: the orders they've
@@ -120,6 +122,7 @@ export function BuyerOrdersList({ storeId }: { storeId?: string }) {
                   {formatOrderTime(o.createdAt)}
                 </span>
               </div>
+              {o.deliveryCode && <DeliveryCodeLine code={o.deliveryCode} />}
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <span className="text-[14.5px] font-semibold tabular-nums text-chat-text">

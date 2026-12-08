@@ -7,18 +7,31 @@
 //     the seller delivering it themselves (it's on their order screen).
 //   - At the door the buyer reads out the code; the rider types it into the
 //     link. The right code marks the order delivered and pays the seller.
+//   - A courier order also has a 4-digit pickup PIN that only the seller sees.
+//     They give it to the rider with the parcel (or write it on it), and the
+//     rider enters it on the same link when collecting: that records the
+//     pickup and opens the delivery step. It's how the rider knows which
+//     parcel is which order, and how Oakmonte knows the courier has it.
 //   - When the courier says delivered and nobody entered a code, the payout
 //     waits REPORT_WINDOW_HOURS for the buyer to report a problem.
 //
 // The code never reaches the seller (it would let them "deliver" what they
-// never handed over), and the rider key is random, not derived from the code
-// or the order. Pure helpers here; the database side is delivery-code.server.ts.
+// never handed over), the pickup PIN never reaches the buyer, and the rider
+// key is random, not derived from either or from the order. Pure helpers
+// here; the database side is delivery-code.server.ts.
 
 export const DELIVERY_CODE_LENGTH = 6;
 
 /** Tries a rider link takes, right or wrong, before it stops taking codes. A
  *  guesser gets five chances at a million. */
 export const MAX_CODE_ATTEMPTS = 5;
+
+export const PICKUP_CODE_LENGTH = 4;
+
+/** Tries at the pickup PIN. More than the buyer's code: guessing it gains
+ *  nothing but a "collected" line (the seller knows it anyway), and a typo at
+ *  the seller's door shouldn't lock the rider out of the delivery step. */
+export const MAX_PICKUP_ATTEMPTS = 10;
 
 /** How long the buyer has to report a problem after a courier delivery that no
  *  code confirmed, before the seller is paid anyway. */
@@ -49,6 +62,15 @@ export function newRiderKey(): string {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** A fresh 4-digit pickup PIN ("0381"). */
+export function newPickupCode(): string {
+  return String(randomBelow(10 ** PICKUP_CODE_LENGTH)).padStart(PICKUP_CODE_LENGTH, "0");
+}
+
+export function isPickupCode(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9]{4}$/.test(value);
 }
 
 export function isDeliveryCode(value: unknown): value is string {
@@ -99,10 +121,11 @@ export function riderLink(origin: string, riderKey: string): string {
   return `${origin.replace(/\/$/, "")}/d/${riderKey}`;
 }
 
-/** Shipbubble's delivery_instructions for the courier: asks the rider to
- *  collect the buyer's code. Best effort -- whether a rider reads it is up to
- *  the courier company. Short, since riders read it on a phone. */
+/** Shipbubble's delivery_instructions for the courier: the pickup PIN from
+ *  the seller, the buyer's code at the door, both on the link. Best effort --
+ *  whether a rider reads it is up to the courier company. Short, since riders
+ *  read it on a phone. */
 export function courierInstructions(link: string): string {
   const bare = link.replace(/^https?:\/\//, "");
-  return `On delivery, ask the buyer for their 6-digit Oakmonte delivery code and enter it at ${bare} to confirm.`;
+  return `Oakmonte order: enter the seller's 4-digit pickup PIN at ${bare} when you collect, and the buyer's 6-digit code there on delivery.`;
 }

@@ -53,7 +53,8 @@ live: enable Transfers on the Paystack account, turn off OTP for API transfers, 
 to pay from, and point the Paystack webhook at `/api/paystack/webhook` (it also receives the
 transfer results). Delivery is confirmed four ways (`lib/delivery-release.server.ts`): the rider
 types the buyer's 6-digit delivery code into the rider link `/d/<key>` (`lib/delivery-code.ts`,
-added 2026-12-08), the buyer's "I've received it", Shipbubble's "completed" webhook (which holds
+added 2026-12-08; a courier's rider first enters the seller's 4-digit pickup PIN there when
+collecting), the buyer's "I've received it", Shipbubble's "completed" webhook (which holds
 the payout 48 hours for the buyer to report a problem), or the daily auto-release cron
 (`api.cron.release-payouts`, in `vercel.json`) -- so seller-delivered, pickup and flat-rate
 orders release too. Open: failed transfers stay "owed" with a note and need a manual retry.

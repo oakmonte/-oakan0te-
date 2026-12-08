@@ -76,6 +76,8 @@ type Detail = {
   /** The rider link's key (delivery-code.ts) while there's a delivery to
    *  confirm. The code itself is the buyer's alone. */
   riderKey: string | null;
+  /** A courier order's pickup PIN for the rider, until they've entered it. */
+  pickup: { pin: string | null; collectedAt: string | null } | null;
   /** A courier delivery nobody confirmed with the code: paid once the buyer's
    *  report window closes, unless they report a problem. */
   payoutHold: {
@@ -98,7 +100,7 @@ const HEADLINE: Record<string, { title: string; note: (o: Detail) => string }> =
     title: "Ready to ship",
     note: (o) => {
       if (!o.selfDelivered) {
-        return "The buyer has paid. Book the courier, or deliver it yourself.";
+        return "The buyer has paid. Book the courier, or deliver it yourself. When the rider comes, give them the pickup PIN below with the parcel.";
       }
       const extra = o.deliveryTopUp ? nairaFromKobo(o.deliveryTopUp.amountKobo) : null;
       if (o.deliveryTopUp?.status === "pending") {
@@ -664,20 +666,41 @@ function RiderLinkSection({ riderKey, order }: { riderKey: string; order: Detail
   const byCourier = !order.selfDelivered && order.status === "shipped";
   async function share() {
     try {
+      const pin = order.pickup?.pin;
       await navigator.share({
         title: `Delivery for ${orderRef(order.id)}`,
-        text: "Ask the buyer for their 6-digit delivery code and enter it here once it's in their hands:",
+        text: pin
+          ? `Pickup PIN ${pin}: enter it on this link when you collect. At the door, ask the buyer for their 6-digit code and enter that too:`
+          : "Ask the buyer for their 6-digit delivery code and enter it here once it's in their hands:",
         url: link,
       });
     } catch {
       // Closed the share sheet: nothing to do.
     }
   }
+  const pickup = order.pickup;
   return (
-    <Section title="Rider link">
+    <Section title={pickup ? "Pickup PIN and rider link" : "Rider link"}>
+      {pickup?.pin && (
+        <div className="mb-4">
+          <p className="text-[34px] font-bold leading-none tracking-[0.2em] tabular-nums text-sd-ink">
+            {pickup.pin}
+          </p>
+          <p className="mt-2 text-[14px] leading-relaxed text-sd-ink">
+            Give the rider this PIN with the parcel, or write it on the package. They enter it on
+            the rider link when they collect, which tells Oakmonte (and the buyer) it&apos;s on its
+            way.
+          </p>
+        </div>
+      )}
+      {pickup?.collectedAt && (
+        <p className="mb-3 text-[14px] font-semibold text-sd-ink">
+          Collected by the rider · {formatOrderTime(pickup.collectedAt)}
+        </p>
+      )}
       <p className="text-[14px] leading-relaxed text-sd-ink">
-        Whoever hands this order over opens this link and types the 6-digit code the buyer reads
-        out. That confirms delivery and pays you at once. Only the buyer has the code.
+        At the door, the rider types the 6-digit code the buyer reads out on this link. That
+        confirms delivery and pays you at once. Only the buyer has the code.
       </p>
       {byCourier && (
         <p className="mt-2 text-[12.5px] leading-relaxed text-sd-ink-muted">

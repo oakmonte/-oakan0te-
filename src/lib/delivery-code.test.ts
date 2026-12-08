@@ -4,8 +4,10 @@ import {
   formatDeliveryCode,
   heldPayoutDue,
   isDeliveryCode,
+  isPickupCode,
   isRiderKey,
   newDeliveryCode,
+  newPickupCode,
   newRiderKey,
   readCodeInput,
   reportDeadline,
@@ -22,6 +24,17 @@ describe("newDeliveryCode", () => {
     const seen = new Set(Array.from({ length: 500 }, () => newDeliveryCode()));
     // 500 draws from a million: a repeat or two is possible, dozens isn't.
     expect(seen.size).toBeGreaterThan(490);
+  });
+});
+
+describe("newPickupCode", () => {
+  test("is always four digits, leading zeros kept", () => {
+    for (let i = 0; i < 2000; i++) expect(isPickupCode(newPickupCode())).toBe(true);
+  });
+
+  test("can't be mistaken for a delivery code", () => {
+    expect(isDeliveryCode(newPickupCode())).toBe(false);
+    expect(isPickupCode(newDeliveryCode())).toBe(false);
   });
 });
 
@@ -94,11 +107,12 @@ describe("rider link and courier note", () => {
     );
   });
 
-  test("the note carries the link, never a code, and stays short", () => {
-    const link = riderLink("https://oakmonte.store", newRiderKey());
+  test("the note carries the link, never a code or PIN, and stays short", () => {
+    // A fixed key: a random one could hold a run of digits by chance.
+    const link = riderLink("https://oakmonte.store", "k".repeat(22));
     const note = courierInstructions(link);
     expect(note).toContain(link.replace("https://", ""));
-    expect(note).not.toMatch(/\b\d{6}\b/);
+    expect(note).not.toMatch(/\b\d{4}\b|\b\d{6}\b/);
     expect(note.length).toBeLessThan(200);
   });
 });

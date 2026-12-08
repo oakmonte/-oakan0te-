@@ -7,7 +7,7 @@ import { paystackConfigured } from "@/lib/paystack.server";
 import { planRefund } from "@/lib/refunds.server";
 import { loadTopUp } from "@/lib/delivery-topup.server";
 import { isSelfDelivered } from "@/lib/self-delivery";
-import { codeIsLive, ensureDeliveryCode } from "@/lib/delivery-code.server";
+import { codeIsLive, ensureDeliveryCode, pickupForSeller } from "@/lib/delivery-code.server";
 import { loadPayoutHold } from "@/lib/delivery-release.server";
 
 // One of the caller's own store's orders, with everything the seller's order
@@ -165,6 +165,9 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
           // so before the seller commits rather than after.
           declineRefund: open ? planRefund(payment, paystackConfigured()).kind : null,
           riderKey: code && !code.confirmed_at ? code.rider_key : null,
+          // The 4-digit PIN the seller hands the courier's rider with the
+          // parcel, until the rider has entered it.
+          pickup: pickupForSeller(code, order),
           payoutHold: hold.held ? { reportUntil: hold.reportUntil, dispute: hold.dispute } : null,
         });
       },

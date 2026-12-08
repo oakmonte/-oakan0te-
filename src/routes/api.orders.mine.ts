@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { getRequestUser } from "@/lib/server-auth";
 import { loadPaymentStatuses } from "@/lib/order-events.server";
 import { parseBefore, refundStateFor } from "@/lib/order-status";
+import { codeIsLive, ensureDeliveryCode } from "@/lib/delivery-code.server";
 
 // The signed-in buyer's own orders, newest first (?before= for the next page).
 // buyer_id comes from the validated session, never the request. Guest orders
@@ -48,7 +49,7 @@ export const Route = createFileRoute("/api/orders/mine")({
         const storeIds = [
           ...new Set(rows.map((o) => o.store_id).filter((id): id is string => !!id)),
         ];
-        const [{ data: items }, { data: stores }, payments] = await Promise.all([
+        const [{ data: items }, { data: stores }, payments, codes] = await Promise.all([
           ids.length
             ? supabaseAdmin
                 .from("order_items")
@@ -59,7 +60,18 @@ export const Route = createFileRoute("/api/orders/mine")({
             ? supabaseAdmin.from("stores").select("id, brand_name").in("id", storeIds)
             : Promise.resolve({ data: [] as never[] }),
           loadPaymentStatuses(ids),
+          // The buyer's delivery code on every order still on its way, so
+          // Messages -> Orders has it to hand at the door. Few at once: only
+          // paid and shipped orders, a page at a time.
+          Promise.all(
+            rows
+              .filter((o) => codeIsLive(o.status))
+              .map(async (o) => [o.id, await ensureDeliveryCode(o.id)] as const),
+          ),
         ]);
+        const codeFor = new Map(
+          codes.map(([id, row]) => [id, row && !row.confirmed_at ? row.code : null]),
+        );
 
         return json({
           orders: rows.map((o) => {
@@ -85,6 +97,7 @@ export const Route = createFileRoute("/api/orders/mine")({
                   }
                 : null,
               refund: refundStateFor(o.status, payments.get(o.id) ?? null),
+              deliveryCode: codeFor.get(o.id) ?? null,
             };
           }),
           nextBefore: rows.length === PAGE ? rows[rows.length - 1].created_at : null,

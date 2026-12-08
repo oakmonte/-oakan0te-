@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight, Package } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
-import { RefundChip, StatusChip } from "@/components/orders/order-ui";
+import { DeliveryCodeLine, RefundChip, StatusChip } from "@/components/orders/order-ui";
 import { useSession } from "@/hooks/use-session";
 import { authedFetch } from "@/lib/authed-fetch";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
@@ -25,6 +25,8 @@ type MyOrder = {
   itemCount: number;
   firstItem: { title: string; variantLabel: string | null; imageUrl: string | null } | null;
   refund: RefundState;
+  /** What the buyer gives the rider at the door, while it's on its way. */
+  deliveryCode: string | null;
 };
 
 function OrdersPage() {
@@ -165,6 +167,7 @@ function OrdersPage() {
                           {formatOrderTime(o.createdAt)}
                         </span>
                       </div>
+                      {o.deliveryCode && <DeliveryCodeLine code={o.deliveryCode} />}
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <span className="text-[14.5px] font-semibold tabular-nums">

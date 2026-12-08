@@ -11,6 +11,7 @@ import {
   type TimelineStep,
 } from "@/lib/order-status";
 import { formatOrderTime } from "@/lib/order-format";
+import { formatDeliveryCode } from "@/lib/delivery-code";
 
 export type OrderSide = "seller" | "buyer";
 
@@ -47,6 +48,19 @@ function Chip({
     >
       {label}
     </span>
+  );
+}
+
+/** The buyer's delivery code on an order list row (delivery-code.ts): what
+ *  they give the rider once the order is in their hands. Buyer side only. */
+export function DeliveryCodeLine({ code }: { code: string }) {
+  return (
+    <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-chat-soft px-3 py-1 text-[12.5px] text-chat-muted">
+      Delivery code
+      <span className="text-[14px] font-bold tracking-[0.12em] tabular-nums text-chat-text">
+        {formatDeliveryCode(code)}
+      </span>
+    </p>
   );
 }
 
