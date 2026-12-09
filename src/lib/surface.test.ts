@@ -83,9 +83,9 @@ describe("surfaceForPathname", () => {
     expect(surfaceForPathname("/order")).toBe(null);
   });
 
-  test("the rider's delivery page follows the phone too", () => {
-    expect(surfaceForPathname("/rider/AbCdEfGhIjKlMnOpQrStUv")).toBe("social");
-    expect(surfaceForPathname("/d/AbCdEfGhIjKlMnOpQrStUv")).toBe("social");
+  test("the rider's delivery page is white like the landing page", () => {
+    expect(surfaceForPathname("/rider/AbCdEfGhIjKlMnOpQrStUv")).toBe("marketing");
+    expect(surfaceForPathname("/d/AbCdEfGhIjKlMnOpQrStUv")).toBe("marketing");
     expect(surfaceForPathname("/data-deletion")).toBe(null);
   });
 

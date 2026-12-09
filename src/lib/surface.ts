@@ -50,15 +50,16 @@ export function surfaceForPathname(pathname: string): Surface {
   // tokens). Exact "/orders", and "/order/" with its slash, so neither
   // sweeps in a future route that merely shares the letters.
   if (pathname === "/orders" || pathname.startsWith("/order/")) return "social";
-  // The rider's delivery page (/rider/<key>; /d/<key> is its old address,
-  // which redirects there), in the same tokens.
-  if (pathname.startsWith("/rider/") || pathname.startsWith("/d/")) return "social";
   // The marketing landing page and the seller pitch page: always white,
   // never phone-following. Each already declares #ffffff in its own head(),
   // but that alone only fixes the status-bar chrome -- the page background
   // black-at-the-edges bug (see --oak-edge below) needs data-surface too, or
   // iOS scroll-bounce and the true top/bottom edge still reveal body's black
   // default. Reported by Diadem on device, 2026-09-28.
+  // The rider's delivery page (/rider/<key>; /d/<key> is its old address,
+  // which redirects there) is dressed like the landing page (Diadem,
+  // 2026-12-09), so it's white the same way.
+  if (pathname.startsWith("/rider/") || pathname.startsWith("/d/")) return "marketing";
   if (
     pathname === "/" ||
     pathname === "/sellers" ||
