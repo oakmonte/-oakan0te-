@@ -62,6 +62,7 @@ describe("isStorePath", () => {
       "/checkout/cart",
       "/checkout/abc",
       "/order/x",
+      "/rider/AbCdEfGhIjKlMnOpQrStUv",
       "/d/AbCdEfGhIjKlMnOpQrStUv",
       "/orders",
       "/api/orders",

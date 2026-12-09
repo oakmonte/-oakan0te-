@@ -84,6 +84,7 @@ describe("surfaceForPathname", () => {
   });
 
   test("the rider's delivery page follows the phone too", () => {
+    expect(surfaceForPathname("/rider/AbCdEfGhIjKlMnOpQrStUv")).toBe("social");
     expect(surfaceForPathname("/d/AbCdEfGhIjKlMnOpQrStUv")).toBe("social");
     expect(surfaceForPathname("/data-deletion")).toBe(null);
   });

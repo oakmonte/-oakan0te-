@@ -118,7 +118,7 @@ export function heldPayoutDue(
 
 /** The rider link, on whichever host the caller is on. */
 export function riderLink(origin: string, riderKey: string): string {
-  return `${origin.replace(/\/$/, "")}/d/${riderKey}`;
+  return `${origin.replace(/\/$/, "")}/rider/${riderKey}`;
 }
 
 /** Shipbubble's delivery_instructions for the courier: the pickup PIN from

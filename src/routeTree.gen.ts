@@ -74,6 +74,7 @@ import { Route as LearnSlugRouteImport } from './routes/learn.$slug'
 import { Route as MessagesChatIdRouteImport } from './routes/messages_.$chatId'
 import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
 import { Route as ProfileUsernameRouteImport } from './routes/profile.$username'
+import { Route as RiderKeyRouteImport } from './routes/rider.$key'
 import { Route as ShopStoreUsernameRouteImport } from './routes/shop.$storeUsername'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StaffDisputesRouteImport } from './routes/staff.disputes'
@@ -497,6 +498,11 @@ const OrderOrderIdRoute = OrderOrderIdRouteImport.update({
 const ProfileUsernameRoute = ProfileUsernameRouteImport.update({
   id: '/profile/$username',
   path: '/profile/$username',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RiderKeyRoute = RiderKeyRouteImport.update({
+  id: '/rider/$key',
+  path: '/rider/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShopStoreUsernameRoute = ShopStoreUsernameRouteImport.update({
@@ -1064,6 +1070,7 @@ export interface FileRoutesByFullPath {
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
+  '/rider/$key': typeof RiderKeyRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
@@ -1225,6 +1232,7 @@ export interface FileRoutesByTo {
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
+  '/rider/$key': typeof RiderKeyRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
@@ -1391,6 +1399,7 @@ export interface FileRoutesById {
   '/messages_/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
+  '/rider/$key': typeof RiderKeyRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
@@ -1558,6 +1567,7 @@ export interface FileRouteTypes {
     | '/messages/$chatId'
     | '/order/$orderId'
     | '/profile/$username'
+    | '/rider/$key'
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
@@ -1719,6 +1729,7 @@ export interface FileRouteTypes {
     | '/messages/$chatId'
     | '/order/$orderId'
     | '/profile/$username'
+    | '/rider/$key'
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
@@ -1884,6 +1895,7 @@ export interface FileRouteTypes {
     | '/messages_/$chatId'
     | '/order/$orderId'
     | '/profile/$username'
+    | '/rider/$key'
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
@@ -2044,6 +2056,7 @@ export interface RootRouteChildren {
   MessagesChatIdRoute: typeof MessagesChatIdRoute
   OrderOrderIdRoute: typeof OrderOrderIdRoute
   ProfileUsernameRoute: typeof ProfileUsernameRoute
+  RiderKeyRoute: typeof RiderKeyRoute
   ShopStoreUsernameRoute: typeof ShopStoreUsernameRoute
   StoreProfileStoreUsernameRoute: typeof StoreProfileStoreUsernameRoute
   LearnIndexRoute: typeof LearnIndexRoute
@@ -2554,6 +2567,13 @@ declare module '@tanstack/react-router' {
       path: '/profile/$username'
       fullPath: '/profile/$username'
       preLoaderRoute: typeof ProfileUsernameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rider/$key': {
+      id: '/rider/$key'
+      path: '/rider/$key'
+      fullPath: '/rider/$key'
+      preLoaderRoute: typeof RiderKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shop/$storeUsername': {
@@ -3524,6 +3544,7 @@ const rootRouteChildren: RootRouteChildren = {
   MessagesChatIdRoute: MessagesChatIdRoute,
   OrderOrderIdRoute: OrderOrderIdRoute,
   ProfileUsernameRoute: ProfileUsernameRoute,
+  RiderKeyRoute: RiderKeyRoute,
   ShopStoreUsernameRoute: ShopStoreUsernameRoute,
   StoreProfileStoreUsernameRoute: StoreProfileStoreUsernameRoute,
   LearnIndexRoute: LearnIndexRoute,

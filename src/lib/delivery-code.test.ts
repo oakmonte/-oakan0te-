@@ -100,10 +100,10 @@ describe("the report window", () => {
 describe("rider link and courier note", () => {
   test("the link is on the caller's host", () => {
     expect(riderLink("https://oakmonte.store", "k".repeat(22))).toBe(
-      `https://oakmonte.store/d/${"k".repeat(22)}`,
+      `https://oakmonte.store/rider/${"k".repeat(22)}`,
     );
     expect(riderLink("https://reazy.oakmonte.store/", "k".repeat(22))).toBe(
-      `https://reazy.oakmonte.store/d/${"k".repeat(22)}`,
+      `https://reazy.oakmonte.store/rider/${"k".repeat(22)}`,
     );
   });
 
