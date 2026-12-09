@@ -28,6 +28,8 @@ import {
   Search,
   Share2,
   ShoppingBag,
+  Square,
+  SquareDashed,
   Type as TypeIcon,
 } from "lucide-react";
 import productPlaceholder from "@/assets/Store theme placeholder images/Products and collection image placeholder.jpg";
@@ -370,9 +372,13 @@ export function CatalogTile({
   onTap,
   onOpen,
   onMenu,
+  plain = false,
 }: {
   tile: PreviewTile;
   mode: "collections" | "products";
+  /** No card around the tile, and a bigger name and price (the seller's
+   *  "plain tiles" choice -- see ThemeEditState.plainTiles). */
+  plain?: boolean;
   /** Collections: opens the collection's own page (the glass button). */
   onOpen?: () => void;
   /** Products: the glass button opens the tile menu (Add to cart / See related
@@ -491,9 +497,12 @@ export function CatalogTile({
   const variantNumber = (photos[index]?.variant ?? 0) + 1;
 
   return (
-    <div className="rounded-xl p-1 text-left" style={{ background: tileBg }}>
+    <div
+      className={plain ? "text-left" : "rounded-xl p-1 text-left"}
+      style={plain ? undefined : { background: tileBg }}
+    >
       <div
-        className="relative mb-2 aspect-[4/5] w-full overflow-hidden rounded-lg"
+        className={`relative aspect-[4/5] w-full overflow-hidden rounded-lg ${plain ? "mb-2.5" : "mb-2"}`}
         style={{ background: `${accent}22` }}
       >
         <div
@@ -558,25 +567,40 @@ export function CatalogTile({
         )}
       </div>
 
-      <div className="flex items-end justify-between gap-1.5">
+      <div className={`flex items-end justify-between gap-1.5 ${plain ? "px-0.5" : ""}`}>
         <button type="button" onClick={onTap} className="min-w-0 flex-1 text-left">
+          {/* Without the card the words carry the tile, so they're bigger,
+              and the price is in the text colour and bold, like most shops. */}
           <p
-            className="truncate text-[13px] font-medium @3xl:text-[15px]"
+            className={
+              plain
+                ? "line-clamp-2 text-[15px] font-medium leading-snug @3xl:text-[17px]"
+                : "truncate text-[13px] font-medium @3xl:text-[15px]"
+            }
             style={{ color: textColor }}
           >
             {tile.title}
           </p>
           {mode === "products" && tile.price != null && (
             <p
-              className="flex items-baseline gap-1 text-[11px] @3xl:text-[13px]"
-              style={{ color: mutedColor }}
+              className={
+                plain
+                  ? "mt-1 flex flex-wrap items-baseline gap-x-1.5 text-[15px] font-semibold @3xl:text-[17px]"
+                  : "flex items-baseline gap-1 text-[11px] @3xl:text-[13px]"
+              }
+              style={{ color: plain ? textColor : mutedColor }}
             >
               <span>₦{tile.price.toLocaleString()}</span>
               {tile.compareAtPrice != null && tile.compareAtPrice > tile.price && (
                 // No extra fade: the strikethrough already says "old price",
                 // and opacity on top of the muted colour failed contrast on
                 // every theme.
-                <span className="text-[10px] line-through">
+                <span
+                  className={
+                    plain ? "text-[13px] font-normal line-through" : "text-[10px] line-through"
+                  }
+                  style={plain ? { color: mutedColor } : undefined}
+                >
                   ₦{tile.compareAtPrice.toLocaleString()}
                 </span>
               )}
@@ -1761,6 +1785,39 @@ function ColumnsToggle({
   );
 }
 
+/** Cards on / off for the catalogue tiles. One button that says what it
+ *  does, next to the columns toggle: a card around each tile is Oakmonte's
+ *  look, and plenty of shops want just the photo and the words. */
+function TileCardToggle({
+  plain,
+  accent,
+  textColor,
+  onChange,
+}: {
+  plain: boolean;
+  accent: string;
+  textColor: string;
+  onChange: (plain: boolean) => void;
+}) {
+  const Icon = plain ? SquareDashed : Square;
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!plain)}
+      aria-pressed={!plain}
+      aria-label={plain ? "Put cards back around products" : "Take the cards off products"}
+      className="flex h-12 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors duration-200 active:scale-[0.97]"
+      style={{
+        background: plain ? `${textColor}14` : `${accent}26`,
+        color: plain ? textColor : accent,
+      }}
+    >
+      <Icon size={16} />
+      {plain ? "No cards" : "Cards"}
+    </button>
+  );
+}
+
 export function CollectionsGrid({
   fallbackItems,
   fallbackProducts,
@@ -1789,6 +1846,7 @@ export function CollectionsGrid({
   const { catalog, loading } = useStorefrontCatalog(storeId);
   const searchQuery = useContext(StorefrontSearchContext)?.query ?? "";
   const columns = editing?.columns ?? 2;
+  const plain = editing?.plainTiles ?? false;
   // A collection opened as its own page, with the storefront's look read off
   // this grid at the moment it opened (see readStorefrontLook).
   const rootRef = useRef<HTMLDivElement>(null);
@@ -1861,12 +1919,20 @@ export function CollectionsGrid({
           {title}
         </span>
         {showToggle && editing ? (
-          <ColumnsToggle
-            columns={columns}
-            accent={accent}
-            textColor={textColor}
-            onChange={editing.onColumnsChange}
-          />
+          <div className="flex items-center gap-2">
+            <TileCardToggle
+              plain={plain}
+              accent={accent}
+              textColor={textColor}
+              onChange={editing.onPlainTilesChange}
+            />
+            <ColumnsToggle
+              columns={columns}
+              accent={accent}
+              textColor={textColor}
+              onChange={editing.onColumnsChange}
+            />
+          </div>
         ) : null}
       </div>
     );
@@ -1903,6 +1969,7 @@ export function CollectionsGrid({
               tileBg={tileBg}
               accent={accent}
               editing={editing}
+              plain={plain}
               onTap={kind === "collections" ? () => openCollection(tile) : () => openProduct(tile)}
               onOpen={kind === "collections" ? () => openCollection(tile) : undefined}
               onMenu={live ? tileMenu.open : undefined}
@@ -1931,6 +1998,7 @@ export function CollectionsGrid({
                 mutedColor={opened.look.mutedColor}
                 tileBg={opened.look.tileBg}
                 accent={opened.look.accent}
+                plain={plain}
                 onTap={() => openProduct(tile)}
                 onMenu={live ? tileMenu.open : undefined}
               />
@@ -1959,19 +2027,22 @@ export function CollectionsGrid({
               type="button"
               key={i}
               onClick={handleTileTap}
-              className="rounded-xl p-1 text-left"
-              style={{ background: tileBg }}
+              className={plain ? "text-left" : "rounded-xl p-1 text-left"}
+              style={plain ? undefined : { background: tileBg }}
             >
               <div
-                className="mb-2 aspect-[4/5] w-full overflow-hidden rounded-lg"
+                className={`aspect-[4/5] w-full overflow-hidden rounded-lg ${plain ? "mb-2.5" : "mb-2"}`}
                 style={{ background: `${accent}22` }}
               >
                 <img src={productPlaceholder} alt="" className="h-full w-full object-cover" />
               </div>
-              <p className="text-[13px] font-medium" style={{ color: textColor }}>
+              <p
+                className={plain ? "text-[15px] font-medium" : "text-[13px] font-medium"}
+                style={{ color: textColor }}
+              >
                 {it.label}
               </p>
-              <p className="text-[11px]" style={{ color: mutedColor }}>
+              <p className={plain ? "text-[13px]" : "text-[11px]"} style={{ color: mutedColor }}>
                 {it.count} items
               </p>
             </button>
@@ -1986,9 +2057,13 @@ export function CollectionsGrid({
               first upload would be judging a tile missing part of its real
               design. */}
           {fallbackProducts.map((p, i) => (
-            <div key={i} className="rounded-xl p-1 text-left" style={{ background: tileBg }}>
+            <div
+              key={i}
+              className={plain ? "text-left" : "rounded-xl p-1 text-left"}
+              style={plain ? undefined : { background: tileBg }}
+            >
               <div
-                className="relative mb-2 aspect-[4/5] w-full overflow-hidden rounded-lg"
+                className={`relative aspect-[4/5] w-full overflow-hidden rounded-lg ${plain ? "mb-2.5" : "mb-2"}`}
                 style={{ background: `${accent}22` }}
               >
                 <img src={productPlaceholder} alt="" className="h-full w-full object-cover" />
@@ -2003,10 +2078,20 @@ export function CollectionsGrid({
                 )}
               </div>
               <button type="button" onClick={handleTileTap} className="block w-full text-left">
-                <p className="truncate text-[13px] font-medium" style={{ color: textColor }}>
+                <p
+                  className={
+                    plain
+                      ? "line-clamp-2 text-[15px] font-medium leading-snug"
+                      : "truncate text-[13px] font-medium"
+                  }
+                  style={{ color: textColor }}
+                >
                   {p.name}
                 </p>
-                <p className="text-[11px]" style={{ color: mutedColor }}>
+                <p
+                  className={plain ? "mt-1 text-[15px] font-semibold" : "text-[11px]"}
+                  style={{ color: plain ? textColor : mutedColor }}
+                >
                   ₦{p.price.toLocaleString()}
                 </p>
               </button>

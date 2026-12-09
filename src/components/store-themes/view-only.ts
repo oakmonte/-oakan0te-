@@ -34,6 +34,8 @@ export function viewOnly(hero: DesktopHero): ThemeEditingProps {
     onLayoutChange: noop,
     columns: s.columns,
     onColumnsChange: noop,
+    plainTiles: s.plainTiles,
+    onPlainTilesChange: noop,
     onTileTapBlocked: noop,
     stickyBottom: s.stickyBottom,
     desktopHero: hero,

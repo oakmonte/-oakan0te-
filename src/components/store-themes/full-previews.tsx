@@ -1337,6 +1337,8 @@ export function PublicStorefront({
     onLayoutChange: noop,
     columns: state.columns,
     onColumnsChange: noop,
+    plainTiles: state.plainTiles,
+    onPlainTilesChange: noop,
     onTileTapBlocked: noop,
     stickyBottom: state.stickyBottom,
     desktopHero: state.desktopHero,
@@ -1901,6 +1903,10 @@ export function ThemePreviewSheet({
       columns: state.columns,
       onColumnsChange: (columns) => {
         mutate((s) => ({ ...s, columns }));
+      },
+      plainTiles: state.plainTiles,
+      onPlainTilesChange: (plainTiles) => {
+        mutate((s) => ({ ...s, plainTiles }));
       },
       onTileTapBlocked: () => {
         flashHint("Edit these from the Products page", 2500);
