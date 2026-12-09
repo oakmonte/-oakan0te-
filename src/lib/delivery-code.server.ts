@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
-import { markDelivered, releaseHeldPayout } from "@/lib/delivery-release.server";
+import {
+  collectedSinceCancel,
+  markDelivered,
+  releaseHeldPayout,
+} from "@/lib/delivery-release.server";
 import { isSelfDelivered, SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 import {
   MAX_CODE_ATTEMPTS,
@@ -274,7 +278,7 @@ export async function confirmPickup(riderKey: string, typed: string): Promise<Ri
     .update({ collected_at: new Date().toISOString() })
     .eq("order_id", row.order_id)
     .is("collected_at", null);
-  if (!(await hasEvent(order.id, "picked_up"))) {
+  if (!(await collectedSinceCancel(order.id))) {
     await recordOrderEvent(order.id, "picked_up", "Collected by the rider with the seller's PIN");
   }
   return { ok: true };

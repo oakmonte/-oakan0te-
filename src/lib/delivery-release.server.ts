@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { payOutOrder } from "@/lib/payouts.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
@@ -113,6 +114,33 @@ export async function loadPayoutHold(order: {
   };
 }
 
+/** When the current courier booking's parcel was collected: the first
+ *  pickup after the latest courier cancellation, or null. A pickup before a
+ *  cancel belongs to a shipment that went back to the seller, so it can't
+ *  start the auto-release clock for the rebooked one. */
+export function currentPickupAt(events: { kind: string; created_at: string }[]): string | null {
+  let cancelledAt = "";
+  for (const e of events) {
+    if (e.kind === "courier_cancelled" && e.created_at > cancelledAt) cancelledAt = e.created_at;
+  }
+  let first: string | null = null;
+  for (const e of events) {
+    if (e.kind !== "picked_up" || e.created_at <= cancelledAt) continue;
+    if (!first || e.created_at < first) first = e.created_at;
+  }
+  return first;
+}
+
+/** True when the current booking already has its pickup recorded. */
+export async function collectedSinceCancel(orderId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("order_events")
+    .select("kind, created_at")
+    .eq("order_id", orderId)
+    .in("kind", ["picked_up", "courier_cancelled"]);
+  return currentPickupAt(data ?? []) !== null;
+}
+
 /** The courier has collected the parcel (Shipbubble picked_up, or in_transit
  *  if that one never came). Recorded once per order; the first one starts the
  *  auto-release clock. */
@@ -123,13 +151,7 @@ export async function markCollected(shipbubbleOrderId: string): Promise<void> {
     .eq("shipbubble_order_id", shipbubbleOrderId)
     .eq("status", "shipped");
   for (const { id } of orders ?? []) {
-    const { data: seen } = await supabaseAdmin
-      .from("order_events")
-      .select("id")
-      .eq("order_id", id)
-      .eq("kind", "picked_up")
-      .limit(1);
-    if (seen?.length) continue;
+    if (await collectedSinceCancel(id)) continue;
     await recordOrderEvent(id, "picked_up", `Collected by the courier (${shipbubbleOrderId})`);
   }
 }
@@ -155,6 +177,12 @@ export async function markCourierCancelled(shipbubbleOrderId: string): Promise<v
     return;
   }
   for (const { id } of data ?? []) {
+    // The parcel is back with the seller: the next rider collects afresh.
+    const { error: resetErr } = await (supabaseAdmin as unknown as SupabaseClient)
+      .from("order_delivery_codes")
+      .update({ collected_at: null, pickup_attempts: 0 })
+      .eq("order_id", id);
+    if (resetErr) console.error("markCourierCancelled: pickup reset failed", id, resetErr);
     await recordOrderEvent(id, "courier_cancelled", `Shipbubble ${shipbubbleOrderId} cancelled`);
     await withTimeout(notifyCourierCancelled(id));
   }
@@ -185,17 +213,23 @@ export async function releaseOverdueOrders(now = new Date()): Promise<number> {
   if (courierIds.length > 0) {
     const { data: events, error: eventsErr } = await supabaseAdmin
       .from("order_events")
-      .select("order_id, created_at")
+      .select("order_id, kind, created_at")
       .in("order_id", courierIds)
-      .eq("kind", "picked_up");
+      .in("kind", ["picked_up", "courier_cancelled"]);
     if (eventsErr) {
       // Without pickups nothing courier-delivered can be judged; skip them
       // this run rather than guess.
       console.error("releaseOverdueOrders: pickup lookup failed", eventsErr);
     }
+    const byOrder = new Map<string, { kind: string; created_at: string }[]>();
     for (const e of events ?? []) {
-      const first = collectedAt.get(e.order_id);
-      if (!first || e.created_at < first) collectedAt.set(e.order_id, e.created_at);
+      const list = byOrder.get(e.order_id) ?? [];
+      list.push(e);
+      byOrder.set(e.order_id, list);
+    }
+    for (const [orderId, list] of byOrder) {
+      const at = currentPickupAt(list);
+      if (at) collectedAt.set(orderId, at);
     }
   }
 

@@ -84,6 +84,10 @@ export async function payOutOrder(orderId: string): Promise<void> {
       .select("id, amount_kobo")
       .single();
     if (error || !row) {
+      // Another release got there first: the unique index
+      // (20261209090000_one_seller_payout_per_order.sql) makes the row the
+      // claim, so only one transfer ever goes out for an order.
+      if (error?.code === "23505") return;
       console.error("payout: ledger insert failed", orderId, error);
       return;
     }
