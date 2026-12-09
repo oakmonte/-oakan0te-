@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bell, ChevronRight, ListPlus, Megaphone, PlayCircle, Plus, Wallet } from "lucide-react";
+import { Bell, ChevronRight, ListPlus, PlayCircle, Plus, Wallet } from "lucide-react";
 
 /** The landing page's blue-dot micro-label. Used ONCE on the page, inside the
  *  sales hero. It used to head every section, which made seven sections read as
@@ -55,13 +55,30 @@ export function QuietNote({ icon: Icon, children }: { icon: typeof Bell; childre
   );
 }
 
+/** What's new: the curated playlist for now (Diadem, 2026-12-09: it's
+ *  something to discover, not a task, so it moved here from Needs attention).
+ *  New features, payout changes and tips join it here. */
 export function WhatsNew() {
   return (
     <section aria-labelledby="sd-whats-new">
       <SectionTitle id="sd-whats-new">What&apos;s new</SectionTitle>
-      <QuietNote icon={Megaphone}>
-        New features, payout changes and tips for sellers will show up here.
-      </QuietNote>
+      <Link
+        to="/store/playlists"
+        className="oak-tap mt-3 flex items-center gap-3 rounded-2xl border border-sd-line bg-sd-surface p-4 text-left oak-motion-control active:scale-[0.98]"
+      >
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sd-soft">
+          <PlayCircle size={19} className="text-sd-ink-muted" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold leading-snug tracking-[-0.01em] text-sd-ink">
+            See our curated playlist
+          </span>
+          <span className="mt-0.5 block text-[13px] leading-relaxed text-sd-ink-muted">
+            Short videos on branding, sourcing and selling fashion.
+          </span>
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-sd-ink-faint" />
+      </Link>
     </section>
   );
 }
@@ -131,13 +148,6 @@ const NEXT_STEPS = [
     cta: "Create",
   },
   {
-    id: "playlist",
-    icon: PlayCircle,
-    title: "See our curated playlist",
-    body: "Short videos on branding, sourcing and selling fashion.",
-    cta: "Watch",
-  },
-  {
     id: "products",
     icon: ListPlus,
     title: "List more products",
@@ -146,7 +156,7 @@ const NEXT_STEPS = [
   },
 ] as const;
 
-/** The three standing next steps for a seller who cannot take orders yet. Sits
+/** The standing next steps for a seller who cannot take orders yet. Sits
  *  in Needs attention until real signals (an order to ship, low stock) feed that
  *  section, at which point they should join those rather than replace them. */
 export function NextSteps() {
@@ -164,18 +174,15 @@ export function NextSteps() {
       <span className="mt-3 inline-block text-[13px] font-bold text-sd-accent-ink">{s.cta} →</span>
     </>
   );
-  const [create, playlist, products] = NEXT_STEPS;
+  const [create, products] = NEXT_STEPS;
   return (
     <section aria-labelledby="sd-attention">
       <SectionTitle id="sd-attention">Needs attention</SectionTitle>
       <div className="mt-3">
-        {/* Wide screen: the three share the row, so nothing scrolls sideways. */}
-        <SnapRow className="md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+        {/* Wide screen: the two share the row, so nothing scrolls sideways. */}
+        <SnapRow className="md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0">
           <Link to="/create" className={cls}>
             {body(create)}
-          </Link>
-          <Link to="/store/playlists" className={cls}>
-            {body(playlist)}
           </Link>
           <Link to="/store/products" className={cls}>
             {body(products)}
