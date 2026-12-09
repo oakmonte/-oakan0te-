@@ -25,3 +25,7 @@ export const OFFERS_ENABLED = true;
  *  dot), the "stories"-style rail. Parked 2026-12-06 (Diadem: "we're not
  *  doing stories"); the chat list below works the same without it. */
 export const MESSAGES_PEOPLE_RAIL_ENABLED = false;
+
+/** The search button on a profile's top bar and the inline search box it
+ *  opens. Parked 2026-12-09 (Diadem). */
+export const PROFILE_SEARCH_ENABLED = false;

@@ -1,4 +1,5 @@
 import { PaperPlaneTilt, UserCheck, UserPlus } from "@/components/icons/phosphor";
+import { PROFILE_SEARCH_ENABLED } from "@/lib/features";
 import { createFileRoute, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -768,13 +769,15 @@ export function ProfileView({
             <button onClick={() => setShareOpen(true)} aria-label="Share profile">
               <Share2 size={20} />
             </button>
-            <button
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Search"
-              className="transition-transform duration-200 active:scale-90"
-            >
-              <Search size={22} className={searchOpen ? "text-[#FF7300]" : "text-chat-text"} />
-            </button>
+            {PROFILE_SEARCH_ENABLED && (
+              <button
+                onClick={() => setSearchOpen((v) => !v)}
+                aria-label="Search"
+                className="transition-transform duration-200 active:scale-90"
+              >
+                <Search size={22} className={searchOpen ? "text-[#FF7300]" : "text-chat-text"} />
+              </button>
+            )}
             {/* Owners switch identity here; visitors use the same button to go
                 and look at the seller's store profile (and the store profile
                 has the matching button back). One store skips the picker. */}
