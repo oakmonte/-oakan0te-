@@ -12,7 +12,7 @@ import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-statu
 import { DesktopPanel } from "@/components/store/DesktopPanel";
 import { useHideStoreNav } from "@/components/store/store-nav";
 import { AUTO_RELEASE_DAYS } from "@/lib/self-delivery";
-import { REPORT_WINDOW_HOURS, riderLink } from "@/lib/delivery-code";
+import { REPORT_WINDOW_HOURS, formatCode, riderPage } from "@/lib/delivery-code";
 
 // One order, from the seller's side: what to send, where, the money, what has
 // happened so far, and what they can still do while it's paid and unsent --
@@ -75,9 +75,8 @@ type Detail = {
   shipBlockedReason: string | null;
   canDecline: boolean;
   declineRefund: "paystack" | "manual" | "none" | null;
-  /** The rider link's key (delivery-code.ts) while there's a delivery to
-   *  confirm. The code itself is the buyer's alone. */
-  riderKey: string | null;
+  /** Delivery still to confirm: show where the rider does it. */
+  riderNeeded: boolean;
   /** A courier order's pickup PIN for the rider, until they've entered it. */
   pickup: { pin: string | null; collectedAt: string | null } | null;
   /** A courier delivery nobody confirmed with the code: paid once the buyer's
@@ -118,7 +117,7 @@ const HEADLINE: Record<string, { title: string; note: (o: Detail) => string }> =
     title: "On its way",
     note: (o) =>
       o.selfDelivered
-        ? `You're delivering it. Enter the buyer's delivery code on the rider link below and you're paid at once. Otherwise it's when they confirm they've got it, or automatically ${AUTO_RELEASE_DAYS} days after you sent it.`
+        ? `You're delivering it. Enter the buyer's delivery code at oakmonte.store/rider (tap Deliver) and you're paid at once. Otherwise it's when they confirm they've got it, or automatically ${AUTO_RELEASE_DAYS} days after you sent it.`
         : `Handed to ${o.courierName ?? "the courier"}. If their rider enters the buyer's code, you're paid at once; if not, ${REPORT_WINDOW_HOURS} hours after the courier confirms delivery, unless the buyer reports a problem.`,
   },
   delivered: {
@@ -395,7 +394,7 @@ function StoreOrderPage() {
             </Section>
           )}
 
-          {order.riderKey && <RiderLinkSection riderKey={order.riderKey} order={order} />}
+          {order.riderNeeded && <RiderSection order={order} />}
 
           {closed && (
             <Section title="Why it closed">
@@ -664,39 +663,40 @@ function StoreOrderPage() {
   );
 }
 
-/** The rider link for whoever hands the order over (delivery-code.ts). Built
- *  on this page's own host, so it opens wherever the seller is. Rendered only
- *  after the order loads, in the browser. */
-function RiderLinkSection({ riderKey, order }: { riderKey: string; order: Detail }) {
-  const link = riderLink(window.location.origin, riderKey);
+/** Where the rider confirms: one page for every order, oakmonte.store/rider
+ *  (delivery-code.ts), on this page's own host. A courier order also shows
+ *  the pickup PIN to hand over. Rendered only after the order loads, in the
+ *  browser. */
+function RiderSection({ order }: { order: Detail }) {
+  const page = riderPage(window.location.origin);
+  const bare = page.replace(/^https?:\/\//, "");
   const canShare = typeof navigator.share === "function";
   const byCourier = !order.selfDelivered && order.status === "shipped";
+  const pickup = order.pickup;
   async function share() {
     try {
-      const pin = order.pickup?.pin;
+      const pin = pickup?.pin;
       await navigator.share({
         title: `Delivery for ${orderRef(order.id)}`,
         text: pin
-          ? `Pickup PIN ${pin}: enter it on this link when you collect. At the door, ask the buyer for their 6-digit code and enter that too:`
-          : "Ask the buyer for their 6-digit delivery code and enter it here once it's in their hands:",
-        url: link,
+          ? `Pickup PIN ${formatCode(pin)}. Open this page, tap Collect and enter it when you collect. At the door, tap Deliver and enter the buyer's 10-digit code:`
+          : "At the buyer's door, open this page, tap Deliver and enter the 10-digit code the buyer reads out:",
+        url: page,
       });
     } catch {
       // Closed the share sheet: nothing to do.
     }
   }
-  const pickup = order.pickup;
   return (
-    <Section title={pickup ? "Pickup PIN and rider link" : "Rider link"}>
+    <Section title={pickup?.pin ? "Pickup PIN" : "Confirming delivery"}>
       {pickup?.pin && (
         <div className="mb-4">
-          <p className="text-[34px] font-bold leading-none tracking-[0.2em] tabular-nums text-sd-ink">
-            {pickup.pin}
+          <p className="text-[28px] font-bold leading-none tracking-[0.08em] tabular-nums text-sd-ink">
+            {formatCode(pickup.pin)}
           </p>
           <p className="mt-2 text-[14px] leading-relaxed text-sd-ink">
-            Give the rider this PIN with the parcel, or write it on the package. They enter it on
-            the rider link when they collect, which tells Oakmonte (and the buyer) it&apos;s on its
-            way.
+            Give the rider this PIN with the parcel, or write it on the package. They enter it at{" "}
+            {bare} under Collect, which tells Oakmonte (and the buyer) it&apos;s on its way.
           </p>
         </div>
       )}
@@ -706,8 +706,9 @@ function RiderLinkSection({ riderKey, order }: { riderKey: string; order: Detail
         </p>
       )}
       <p className="text-[14px] leading-relaxed text-sd-ink">
-        At the door, the rider types the 6-digit code the buyer reads out on this link. That
-        confirms delivery and pays you at once. Only the buyer has the code.
+        At the door, whoever hands it over opens {bare}, taps Deliver and types the 10-digit code
+        the buyer reads out. That confirms delivery and pays you at once. Only the buyer has the
+        code.
       </p>
       {byCourier && (
         <p className="mt-2 text-[12.5px] leading-relaxed text-sd-ink-muted">
@@ -715,11 +716,8 @@ function RiderLinkSection({ riderKey, order }: { riderKey: string; order: Detail
           to them as well.
         </p>
       )}
-      <p className="mt-3 break-all rounded-xl bg-sd-soft px-3 py-2 text-[13px] text-sd-ink-muted">
-        {link.replace(/^https?:\/\//, "")}
-      </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <CopyButton text={link} label="Copy link" />
+        <CopyButton text={page} label="Copy page" />
         {canShare && (
           <button
             type="button"
@@ -731,7 +729,7 @@ function RiderLinkSection({ riderKey, order }: { riderKey: string; order: Detail
           </button>
         )}
         <a
-          href={link}
+          href={page}
           target="_blank"
           rel="noreferrer"
           className="oak-tap flex h-10 items-center gap-1.5 rounded-full bg-sd-soft px-4 text-[13.5px] font-medium text-sd-ink"

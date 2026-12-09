@@ -55,7 +55,7 @@ import { Route as ApiOrdersRouteImport } from './routes/api.orders'
 import { Route as ApiPostMediaRouteImport } from './routes/api.post-media'
 import { Route as ApiPostVideoRouteImport } from './routes/api.post-video'
 import { Route as ApiPostsRouteImport } from './routes/api.posts'
-import { Route as ApiRiderLookupRouteImport } from './routes/api.rider-lookup'
+import { Route as ApiRiderRouteImport } from './routes/api.rider'
 import { Route as ApiSoundFileRouteImport } from './routes/api.sound-file'
 import { Route as ApiSoundsRouteImport } from './routes/api.sounds'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
@@ -69,14 +69,12 @@ import { Route as CreatePhotoEditorRouteImport } from './routes/create.photo-edi
 import { Route as CreateStorePieceRouteImport } from './routes/create.store-piece'
 import { Route as CreateStudioRouteImport } from './routes/create.studio'
 import { Route as CreateVideoEditorRouteImport } from './routes/create.video-editor'
-import { Route as DKeyRouteImport } from './routes/d.$key'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
 import { Route as LearnSlugRouteImport } from './routes/learn.$slug'
 import { Route as MessagesChatIdRouteImport } from './routes/messages_.$chatId'
 import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
 import { Route as ProfileUsernameRouteImport } from './routes/profile.$username'
 import { Route as RiderIndexRouteImport } from './routes/rider.index'
-import { Route as RiderKeyRouteImport } from './routes/rider.$key'
 import { Route as ShopStoreUsernameRouteImport } from './routes/shop.$storeUsername'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StaffDisputesRouteImport } from './routes/staff.disputes'
@@ -102,7 +100,6 @@ import { Route as ApiChatInboxRouteImport } from './routes/api.chat.inbox'
 import { Route as ApiChatMessagesRouteImport } from './routes/api.chat.messages'
 import { Route as ApiCheckoutStatusRouteImport } from './routes/api.checkout.status'
 import { Route as ApiCronReleasePayoutsRouteImport } from './routes/api.cron.release-payouts'
-import { Route as ApiDeliveryKeyRouteImport } from './routes/api.delivery.$key'
 import { Route as ApiImportCsvRouteImport } from './routes/api.import.csv'
 import { Route as ApiImportStartRouteImport } from './routes/api.import.start'
 import { Route as ApiImportStatusRouteImport } from './routes/api.import.status'
@@ -407,9 +404,9 @@ const ApiPostsRoute = ApiPostsRouteImport.update({
   path: '/api/posts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiRiderLookupRoute = ApiRiderLookupRouteImport.update({
-  id: '/api/rider-lookup',
-  path: '/api/rider-lookup',
+const ApiRiderRoute = ApiRiderRouteImport.update({
+  id: '/api/rider',
+  path: '/api/rider',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSoundFileRoute = ApiSoundFileRouteImport.update({
@@ -477,11 +474,6 @@ const CreateVideoEditorRoute = CreateVideoEditorRouteImport.update({
   path: '/video-editor',
   getParentRoute: () => CreateRoute,
 } as any)
-const DKeyRoute = DKeyRouteImport.update({
-  id: '/d/$key',
-  path: '/d/$key',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LearnIndexRoute = LearnIndexRouteImport.update({
   id: '/learn/',
   path: '/learn/',
@@ -510,11 +502,6 @@ const ProfileUsernameRoute = ProfileUsernameRouteImport.update({
 const RiderIndexRoute = RiderIndexRouteImport.update({
   id: '/rider/',
   path: '/rider/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RiderKeyRoute = RiderKeyRouteImport.update({
-  id: '/rider/$key',
-  path: '/rider/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShopStoreUsernameRoute = ShopStoreUsernameRouteImport.update({
@@ -641,11 +628,6 @@ const ApiCheckoutStatusRoute = ApiCheckoutStatusRouteImport.update({
 const ApiCronReleasePayoutsRoute = ApiCronReleasePayoutsRouteImport.update({
   id: '/api/cron/release-payouts',
   path: '/api/cron/release-payouts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiDeliveryKeyRoute = ApiDeliveryKeyRouteImport.update({
-  id: '/api/delivery/$key',
-  path: '/api/delivery/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiImportCsvRoute = ApiImportCsvRouteImport.update({
@@ -1065,7 +1047,7 @@ export interface FileRoutesByFullPath {
   '/api/post-media': typeof ApiPostMediaRoute
   '/api/post-video': typeof ApiPostVideoRoute
   '/api/posts': typeof ApiPostsRoute
-  '/api/rider-lookup': typeof ApiRiderLookupRoute
+  '/api/rider': typeof ApiRiderRoute
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -1078,12 +1060,10 @@ export interface FileRoutesByFullPath {
   '/create/store-piece': typeof CreateStorePieceRoute
   '/create/studio': typeof CreateStudioRoute
   '/create/video-editor': typeof CreateVideoEditorRoute
-  '/d/$key': typeof DKeyRoute
   '/learn/$slug': typeof LearnSlugRoute
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
-  '/rider/$key': typeof RiderKeyRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
@@ -1112,7 +1092,6 @@ export interface FileRoutesByFullPath {
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
   '/api/cron/release-payouts': typeof ApiCronReleasePayoutsRoute
-  '/api/delivery/$key': typeof ApiDeliveryKeyRoute
   '/api/import/csv': typeof ApiImportCsvRoute
   '/api/import/start': typeof ApiImportStartRoute
   '/api/import/status': typeof ApiImportStatusRoute
@@ -1230,7 +1209,7 @@ export interface FileRoutesByTo {
   '/api/post-media': typeof ApiPostMediaRoute
   '/api/post-video': typeof ApiPostVideoRoute
   '/api/posts': typeof ApiPostsRoute
-  '/api/rider-lookup': typeof ApiRiderLookupRoute
+  '/api/rider': typeof ApiRiderRoute
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -1242,12 +1221,10 @@ export interface FileRoutesByTo {
   '/create/store-piece': typeof CreateStorePieceRoute
   '/create/studio': typeof CreateStudioRoute
   '/create/video-editor': typeof CreateVideoEditorRoute
-  '/d/$key': typeof DKeyRoute
   '/learn/$slug': typeof LearnSlugRoute
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
-  '/rider/$key': typeof RiderKeyRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
@@ -1276,7 +1253,6 @@ export interface FileRoutesByTo {
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
   '/api/cron/release-payouts': typeof ApiCronReleasePayoutsRoute
-  '/api/delivery/$key': typeof ApiDeliveryKeyRoute
   '/api/import/csv': typeof ApiImportCsvRoute
   '/api/import/start': typeof ApiImportStartRoute
   '/api/import/status': typeof ApiImportStatusRoute
@@ -1398,7 +1374,7 @@ export interface FileRoutesById {
   '/api/post-media': typeof ApiPostMediaRoute
   '/api/post-video': typeof ApiPostVideoRoute
   '/api/posts': typeof ApiPostsRoute
-  '/api/rider-lookup': typeof ApiRiderLookupRoute
+  '/api/rider': typeof ApiRiderRoute
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -1411,12 +1387,10 @@ export interface FileRoutesById {
   '/create/store-piece': typeof CreateStorePieceRoute
   '/create/studio': typeof CreateStudioRoute
   '/create/video-editor': typeof CreateVideoEditorRoute
-  '/d/$key': typeof DKeyRoute
   '/learn/$slug': typeof LearnSlugRoute
   '/messages_/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
-  '/rider/$key': typeof RiderKeyRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
@@ -1445,7 +1419,6 @@ export interface FileRoutesById {
   '/api/chat/messages': typeof ApiChatMessagesRoute
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
   '/api/cron/release-payouts': typeof ApiCronReleasePayoutsRoute
-  '/api/delivery/$key': typeof ApiDeliveryKeyRoute
   '/api/import/csv': typeof ApiImportCsvRoute
   '/api/import/start': typeof ApiImportStartRoute
   '/api/import/status': typeof ApiImportStatusRoute
@@ -1568,7 +1541,7 @@ export interface FileRouteTypes {
     | '/api/post-media'
     | '/api/post-video'
     | '/api/posts'
-    | '/api/rider-lookup'
+    | '/api/rider'
     | '/api/sound-file'
     | '/api/sounds'
     | '/auth/callback'
@@ -1581,12 +1554,10 @@ export interface FileRouteTypes {
     | '/create/store-piece'
     | '/create/studio'
     | '/create/video-editor'
-    | '/d/$key'
     | '/learn/$slug'
     | '/messages/$chatId'
     | '/order/$orderId'
     | '/profile/$username'
-    | '/rider/$key'
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
@@ -1615,7 +1586,6 @@ export interface FileRouteTypes {
     | '/api/chat/messages'
     | '/api/checkout/status'
     | '/api/cron/release-payouts'
-    | '/api/delivery/$key'
     | '/api/import/csv'
     | '/api/import/start'
     | '/api/import/status'
@@ -1733,7 +1703,7 @@ export interface FileRouteTypes {
     | '/api/post-media'
     | '/api/post-video'
     | '/api/posts'
-    | '/api/rider-lookup'
+    | '/api/rider'
     | '/api/sound-file'
     | '/api/sounds'
     | '/auth/callback'
@@ -1745,12 +1715,10 @@ export interface FileRouteTypes {
     | '/create/store-piece'
     | '/create/studio'
     | '/create/video-editor'
-    | '/d/$key'
     | '/learn/$slug'
     | '/messages/$chatId'
     | '/order/$orderId'
     | '/profile/$username'
-    | '/rider/$key'
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
@@ -1779,7 +1747,6 @@ export interface FileRouteTypes {
     | '/api/chat/messages'
     | '/api/checkout/status'
     | '/api/cron/release-payouts'
-    | '/api/delivery/$key'
     | '/api/import/csv'
     | '/api/import/start'
     | '/api/import/status'
@@ -1900,7 +1867,7 @@ export interface FileRouteTypes {
     | '/api/post-media'
     | '/api/post-video'
     | '/api/posts'
-    | '/api/rider-lookup'
+    | '/api/rider'
     | '/api/sound-file'
     | '/api/sounds'
     | '/auth/callback'
@@ -1913,12 +1880,10 @@ export interface FileRouteTypes {
     | '/create/store-piece'
     | '/create/studio'
     | '/create/video-editor'
-    | '/d/$key'
     | '/learn/$slug'
     | '/messages_/$chatId'
     | '/order/$orderId'
     | '/profile/$username'
-    | '/rider/$key'
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
@@ -1947,7 +1912,6 @@ export interface FileRouteTypes {
     | '/api/chat/messages'
     | '/api/checkout/status'
     | '/api/cron/release-payouts'
-    | '/api/delivery/$key'
     | '/api/import/csv'
     | '/api/import/start'
     | '/api/import/status'
@@ -2069,19 +2033,17 @@ export interface RootRouteChildren {
   ApiPostMediaRoute: typeof ApiPostMediaRoute
   ApiPostVideoRoute: typeof ApiPostVideoRoute
   ApiPostsRoute: typeof ApiPostsRoute
-  ApiRiderLookupRoute: typeof ApiRiderLookupRoute
+  ApiRiderRoute: typeof ApiRiderRoute
   ApiSoundFileRoute: typeof ApiSoundFileRoute
   ApiSoundsRoute: typeof ApiSoundsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CheckoutProductIdRoute: typeof CheckoutProductIdRoute
   CheckoutCartRoute: typeof CheckoutCartRoute
   ConnectProviderRoute: typeof ConnectProviderRoute
-  DKeyRoute: typeof DKeyRoute
   LearnSlugRoute: typeof LearnSlugRoute
   MessagesChatIdRoute: typeof MessagesChatIdRoute
   OrderOrderIdRoute: typeof OrderOrderIdRoute
   ProfileUsernameRoute: typeof ProfileUsernameRoute
-  RiderKeyRoute: typeof RiderKeyRoute
   ShopStoreUsernameRoute: typeof ShopStoreUsernameRoute
   StoreProfileStoreUsernameRoute: typeof StoreProfileStoreUsernameRoute
   LearnIndexRoute: typeof LearnIndexRoute
@@ -2094,7 +2056,6 @@ export interface RootRouteChildren {
   ApiChatMessagesRoute: typeof ApiChatMessagesRoute
   ApiCheckoutStatusRoute: typeof ApiCheckoutStatusRoute
   ApiCronReleasePayoutsRoute: typeof ApiCronReleasePayoutsRoute
-  ApiDeliveryKeyRoute: typeof ApiDeliveryKeyRoute
   ApiImportCsvRoute: typeof ApiImportCsvRoute
   ApiImportStartRoute: typeof ApiImportStartRoute
   ApiImportStatusRoute: typeof ApiImportStatusRoute
@@ -2462,11 +2423,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPostsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/rider-lookup': {
-      id: '/api/rider-lookup'
-      path: '/api/rider-lookup'
-      fullPath: '/api/rider-lookup'
-      preLoaderRoute: typeof ApiRiderLookupRouteImport
+    '/api/rider': {
+      id: '/api/rider'
+      path: '/api/rider'
+      fullPath: '/api/rider'
+      preLoaderRoute: typeof ApiRiderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/sound-file': {
@@ -2560,13 +2521,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreateVideoEditorRouteImport
       parentRoute: typeof CreateRoute
     }
-    '/d/$key': {
-      id: '/d/$key'
-      path: '/d/$key'
-      fullPath: '/d/$key'
-      preLoaderRoute: typeof DKeyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/learn/': {
       id: '/learn/'
       path: '/learn'
@@ -2607,13 +2561,6 @@ declare module '@tanstack/react-router' {
       path: '/rider'
       fullPath: '/rider/'
       preLoaderRoute: typeof RiderIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/rider/$key': {
-      id: '/rider/$key'
-      path: '/rider/$key'
-      fullPath: '/rider/$key'
-      preLoaderRoute: typeof RiderKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shop/$storeUsername': {
@@ -2789,13 +2736,6 @@ declare module '@tanstack/react-router' {
       path: '/api/cron/release-payouts'
       fullPath: '/api/cron/release-payouts'
       preLoaderRoute: typeof ApiCronReleasePayoutsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/delivery/$key': {
-      id: '/api/delivery/$key'
-      path: '/api/delivery/$key'
-      fullPath: '/api/delivery/$key'
-      preLoaderRoute: typeof ApiDeliveryKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/import/csv': {
@@ -3573,19 +3513,17 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPostMediaRoute: ApiPostMediaRoute,
   ApiPostVideoRoute: ApiPostVideoRoute,
   ApiPostsRoute: ApiPostsRoute,
-  ApiRiderLookupRoute: ApiRiderLookupRoute,
+  ApiRiderRoute: ApiRiderRoute,
   ApiSoundFileRoute: ApiSoundFileRoute,
   ApiSoundsRoute: ApiSoundsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CheckoutProductIdRoute: CheckoutProductIdRoute,
   CheckoutCartRoute: CheckoutCartRoute,
   ConnectProviderRoute: ConnectProviderRoute,
-  DKeyRoute: DKeyRoute,
   LearnSlugRoute: LearnSlugRoute,
   MessagesChatIdRoute: MessagesChatIdRoute,
   OrderOrderIdRoute: OrderOrderIdRoute,
   ProfileUsernameRoute: ProfileUsernameRoute,
-  RiderKeyRoute: RiderKeyRoute,
   ShopStoreUsernameRoute: ShopStoreUsernameRoute,
   StoreProfileStoreUsernameRoute: StoreProfileStoreUsernameRoute,
   LearnIndexRoute: LearnIndexRoute,
@@ -3598,7 +3536,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatMessagesRoute: ApiChatMessagesRoute,
   ApiCheckoutStatusRoute: ApiCheckoutStatusRoute,
   ApiCronReleasePayoutsRoute: ApiCronReleasePayoutsRoute,
-  ApiDeliveryKeyRoute: ApiDeliveryKeyRoute,
   ApiImportCsvRoute: ApiImportCsvRoute,
   ApiImportStartRoute: ApiImportStartRoute,
   ApiImportStatusRoute: ApiImportStatusRoute,

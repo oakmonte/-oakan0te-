@@ -1,4 +1,4 @@
-// The rider pages' look (/rider and /rider/<key>), shared by both.
+// The rider page's look (oakmonte.store/rider).
 
 /** Head for a rider page: never indexed, white status bar like the landing
  *  page (surface.ts), and the landing's fonts. */
@@ -36,6 +36,13 @@ export const RIDER_CSS = `
 .oak-rider-mark{display:flex;align-items:baseline}
 .oak-rider-mark img{height:34px;width:auto;transform:translateY(3px)}
 .oak-rider-word{font-family:'Inter',ui-sans-serif,system-ui,sans-serif;font-size:21px;letter-spacing:-.01em;line-height:1}
+.oak-rider-steps{margin:28px 0 0;padding:4px;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:4px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.82);backdrop-filter:blur(12px)}
+.oak-rider-step{border:0;background:transparent;cursor:pointer;transition:background .25s cubic-bezier(.22,1,.36,1),color .25s cubic-bezier(.22,1,.36,1);display:flex;align-items:center;justify-content:center;gap:8px;height:40px;border-radius:999px;font-size:14px;font-weight:700;color:var(--faint)}
+.oak-rider-step-dot{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;font:500 11px 'DM Mono',monospace}
+.oak-rider-step.is-on{background:var(--blue);color:#fff}
+.oak-rider-step.is-done{color:var(--blue)}
+.oak-rider-step.is-done .oak-rider-step-dot{background:var(--blue);border-color:var(--blue);color:#fff}
+.oak-rider-steps + .oak-rider-title{margin-top:26px}
 .oak-rider-title{margin:48px 0 26px;font-size:clamp(46px,14vw,72px);line-height:.9;letter-spacing:-.07em;word-spacing:.1em;font-weight:600}
 .oak-rider-title em{font-family:Georgia,serif;font-weight:400;color:var(--blue)}
 .oak-rider-card{border:1px solid var(--line);border-radius:22px;background:rgba(255,255,255,.82);backdrop-filter:blur(12px);padding:16px 18px}
@@ -49,7 +56,7 @@ export const RIDER_CSS = `
 .oak-rider-code{height:68px;width:100%;border:1px solid var(--line);border-radius:20px;background:#fff;text-align:center;
   font:600 30px 'Manrope',sans-serif;letter-spacing:.3em;font-variant-numeric:tabular-nums;color:var(--ink);outline:none;
   transition:border-color .25s cubic-bezier(.22,1,.36,1),box-shadow .25s cubic-bezier(.22,1,.36,1)}
-.oak-rider-code-order{font-size:24px;letter-spacing:.14em}
+.oak-rider-code-long{font-size:26px;letter-spacing:.08em}
 .oak-rider-code::placeholder{color:#c5ccd8}
 .oak-rider-code:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(33,81,245,.12)}
 .oak-rider-error{font-size:14px;color:#b42318}

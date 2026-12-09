@@ -1,69 +1,59 @@
 import { describe, expect, test } from "bun:test";
 import {
+  CODE_LENGTH,
   courierInstructions,
-  formatDeliveryCode,
+  formatCode,
   heldPayoutDue,
-  isDeliveryCode,
-  isPickupCode,
-  isRiderKey,
-  newDeliveryCode,
-  newPickupCode,
+  isCode,
+  newCode,
   newRiderKey,
   readCodeInput,
   reportDeadline,
-  riderLink,
+  riderPage,
   sameCode,
-  readOrderNumber,
 } from "./delivery-code";
 
-describe("newDeliveryCode", () => {
-  test("is always six digits, leading zeros kept", () => {
-    for (let i = 0; i < 2000; i++) expect(isDeliveryCode(newDeliveryCode())).toBe(true);
+describe("newCode", () => {
+  test("is always ten digits, leading zeros kept", () => {
+    for (let i = 0; i < 200; i++) expect(newCode()).toMatch(/^[0-9]{10}$/);
+    expect(CODE_LENGTH).toBe(10);
   });
 
-  test("spreads across the range", () => {
-    const seen = new Set(Array.from({ length: 500 }, () => newDeliveryCode()));
-    // 500 draws from a million: a repeat or two is possible, dozens isn't.
-    expect(seen.size).toBeGreaterThan(490);
-  });
-});
-
-describe("newPickupCode", () => {
-  test("is always four digits, leading zeros kept", () => {
-    for (let i = 0; i < 2000; i++) expect(isPickupCode(newPickupCode())).toBe(true);
+  test("doesn't repeat", () => {
+    // Ten billion possibilities: 2,000 draws shouldn't collide at all.
+    const seen = new Set(Array.from({ length: 2000 }, () => newCode()));
+    expect(seen.size).toBe(2000);
   });
 
-  test("can't be mistaken for a delivery code", () => {
-    expect(isDeliveryCode(newPickupCode())).toBe(false);
-    expect(isPickupCode(newDeliveryCode())).toBe(false);
+  test("every digit turns up in every place", () => {
+    const codes = Array.from({ length: 2000 }, () => newCode());
+    for (let place = 0; place < CODE_LENGTH; place++) {
+      const digits = new Set(codes.map((c) => c[place]));
+      expect(digits.size).toBe(10);
+    }
   });
 });
 
 describe("newRiderKey", () => {
   test("is 22 url-safe characters", () => {
-    for (let i = 0; i < 500; i++) expect(isRiderKey(newRiderKey())).toBe(true);
-  });
-
-  test("is random, not tied to anything", () => {
-    expect(newRiderKey()).not.toBe(newRiderKey());
+    expect(newRiderKey()).toMatch(/^[A-Za-z0-9_-]{22}$/);
   });
 });
 
-describe("isDeliveryCode / isRiderKey", () => {
-  test("refuse anything else", () => {
-    for (const bad of ["", "12345", "1234567", "12345a", " 123456", null, 123456]) {
-      expect(isDeliveryCode(bad)).toBe(false);
-    }
-    for (const bad of ["", "short", "a".repeat(23), "a".repeat(21) + "/", null]) {
-      expect(isRiderKey(bad)).toBe(false);
-    }
+describe("isCode", () => {
+  test("takes only ten digits", () => {
+    expect(isCode("0429175538")).toBe(true);
+    expect(isCode("042917")).toBe(false);
+    expect(isCode("04291755389")).toBe(false);
+    expect(isCode("042 917 5538")).toBe(false);
+    expect(isCode(429175538)).toBe(false);
   });
 });
 
 describe("readCodeInput", () => {
   test("keeps only the digits a rider typed", () => {
-    expect(readCodeInput("042 917")).toBe("042917");
-    expect(readCodeInput("042-917")).toBe("042917");
+    expect(readCodeInput("042 917 5538")).toBe("0429175538");
+    expect(readCodeInput("042-917-5538")).toBe("0429175538");
     expect(readCodeInput(42917)).toBe("");
     expect(readCodeInput(undefined)).toBe("");
   });
@@ -78,8 +68,9 @@ describe("sameCode", () => {
   });
 });
 
-test("formatDeliveryCode splits it for reading out", () => {
-  expect(formatDeliveryCode("042917")).toBe("042 917");
+test("formatCode splits it for reading out", () => {
+  expect(formatCode("0429175538")).toBe("042 917 5538");
+  expect(formatCode("04291")).toBe("04291");
 });
 
 describe("the report window", () => {
@@ -98,36 +89,17 @@ describe("the report window", () => {
   });
 });
 
-describe("rider link and courier note", () => {
-  test("the link is on the caller's host", () => {
-    expect(riderLink("https://oakmonte.store", "k".repeat(22))).toBe(
-      `https://oakmonte.store/rider/${"k".repeat(22)}`,
-    );
-    expect(riderLink("https://reazy.oakmonte.store/", "k".repeat(22))).toBe(
-      `https://reazy.oakmonte.store/rider/${"k".repeat(22)}`,
-    );
+describe("rider page and courier note", () => {
+  test("the page is on the caller's host", () => {
+    expect(riderPage("https://oakmonte.store")).toBe("https://oakmonte.store/rider");
+    expect(riderPage("https://reazy.oakmonte.store/")).toBe("https://reazy.oakmonte.store/rider");
   });
 
-  test("the note carries the link, never a code or PIN, and stays short", () => {
-    // A fixed key: a random one could hold a run of digits by chance.
-    const link = riderLink("https://oakmonte.store", "k".repeat(22));
-    const note = courierInstructions(link);
-    expect(note).toContain(link.replace("https://", ""));
-    expect(note).not.toMatch(/\b\d{4}\b|\b\d{6}\b/);
+  test("the note names the page, never a code or PIN, and stays short", () => {
+    const page = riderPage("https://oakmonte.store");
+    const note = courierInstructions(page);
+    expect(note).toContain("oakmonte.store/rider");
+    expect(note).not.toMatch(/\d{4,}/);
     expect(note.length).toBeLessThan(200);
-  });
-});
-
-describe("order number typed on /rider", () => {
-  test("takes it with or without # and spaces, any case", () => {
-    expect(readOrderNumber("#6A4F81D5")).toBe("6A4F81D5");
-    expect(readOrderNumber("6a4f 81d5")).toBe("6A4F81D5");
-    expect(readOrderNumber(" 6a4f-81d5 ")).toBe("6A4F81D5");
-  });
-  test("refuses anything that can't be one", () => {
-    expect(readOrderNumber("6A4F81D")).toBe(null);
-    expect(readOrderNumber("6A4F81D5X")).toBe(null);
-    expect(readOrderNumber("GHIJKLMN")).toBe(null);
-    expect(readOrderNumber(42)).toBe(null);
   });
 });

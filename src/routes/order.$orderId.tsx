@@ -10,7 +10,7 @@ import { authedFetch } from "@/lib/authed-fetch";
 import { buyerAuthClient } from "@/lib/buyer-session";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-status";
-import { formatDeliveryCode } from "@/lib/delivery-code";
+import { formatCode } from "@/lib/delivery-code";
 
 export const Route = createFileRoute("/order/$orderId")({
   validateSearch: (s: Record<string, unknown>): { t?: string } => ({
@@ -50,7 +50,7 @@ type OrderView = {
   /** The store's website (/shop/<store>), where its shoppers' Messages and
    *  orders live. */
   storeUsername: string | null;
-  /** The 6-digit code the buyer gives at the door (delivery-code.ts), while
+  /** The 10-digit code the buyer gives at the door (delivery-code.ts), while
    *  the order is on its way to them. */
   deliveryCode: string | null;
   /** Delivered by the courier, no code entered: the seller is paid once the
@@ -449,7 +449,7 @@ function OrderPage() {
               {order.deliveryCode && (
                 <Card title="Your delivery code">
                   <p className="text-[34px] font-bold leading-none tracking-[0.18em] tabular-nums">
-                    {formatDeliveryCode(order.deliveryCode)}
+                    {formatCode(order.deliveryCode)}
                   </p>
                   <p className="mt-3 text-[14px] leading-relaxed text-chat-muted">
                     Give it to whoever hands you your order, once it&apos;s in your hands, never

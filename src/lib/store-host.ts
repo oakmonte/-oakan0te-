@@ -136,10 +136,6 @@ const BUYER_PREFIXES = [
   "/shop/",
   "/checkout/",
   "/order/",
-  // The rider's delivery page, linked from the courier note and the seller.
-  // /d/ is its old address, still redirecting for links already sent.
-  "/rider/",
-  "/d/",
   "/api/",
   "/assets/",
   "/relay/",
@@ -155,8 +151,9 @@ const BUYER_PATHS = new Set([
   "/terms",
   "/data-deletion",
   "/auth/callback",
-  // The rider's start page (order number in, rider page out).
+  // The rider page, named in the courier note and on the seller's order.
   "/rider",
+  "/rider/",
 ]);
 
 export function isStorePath(pathname: string): boolean {

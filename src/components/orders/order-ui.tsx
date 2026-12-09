@@ -11,7 +11,7 @@ import {
   type TimelineStep,
 } from "@/lib/order-status";
 import { formatOrderTime } from "@/lib/order-format";
-import { formatDeliveryCode } from "@/lib/delivery-code";
+import { formatCode } from "@/lib/delivery-code";
 
 export type OrderSide = "seller" | "buyer";
 
@@ -58,7 +58,7 @@ export function DeliveryCodeLine({ code }: { code: string }) {
     <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-chat-soft px-3 py-1 text-[12.5px] text-chat-muted">
       Delivery code
       <span className="text-[14px] font-bold tracking-[0.12em] tabular-nums text-chat-text">
-        {formatDeliveryCode(code)}
+        {formatCode(code)}
       </span>
     </p>
   );

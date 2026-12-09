@@ -7,7 +7,7 @@ import { notifyCourierCancelled, withTimeout } from "@/lib/push.server";
 // How an order becomes "delivered", and with it the seller's payout. Four
 // ways, the norm for a marketplace that holds the money until delivery:
 //
-//   1. The rider types the buyer's delivery code into the rider link
+//   1. The rider types the buyer's delivery code on oakmonte.store/rider
 //      (delivery-code.server.ts): delivered and paid at once.
 //   2. The buyer taps "I've received it" (api.orders.$orderId.received): the same.
 //   3. Shipbubble says the courier completed it (api.shipbubble.webhook) and no

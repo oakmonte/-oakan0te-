@@ -82,7 +82,7 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
             .eq("id", order.id)
             .maybeSingle(),
         ]);
-        // The rider link (never the code: that's the buyer's alone, and would
+        // The pickup PIN (never the buyer's code: that's theirs alone, and would
         // let a seller "deliver" what they never handed over), and where a
         // courier delivery's payout stands.
         const [code, hold] = await Promise.all([
@@ -168,8 +168,8 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
           // How a decline would return the money, so the confirm sheet can say
           // so before the seller commits rather than after.
           declineRefund: open ? planRefund(payment, paystackConfigured()).kind : null,
-          riderKey: code && !code.confirmed_at ? code.rider_key : null,
-          // The 4-digit PIN the seller hands the courier's rider with the
+          riderNeeded: !!code && !code.confirmed_at,
+          // The 10-digit PIN the seller hands the courier's rider with the
           // parcel, until the rider has entered it.
           pickup: pickupForSeller(code, order),
           payoutHold: hold.held ? { reportUntil: hold.reportUntil, dispute: hold.dispute } : null,

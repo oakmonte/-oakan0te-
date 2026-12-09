@@ -8,7 +8,7 @@ import { verifyAddressPlace } from "@/lib/address-place.server";
 import { initializeTransaction, orderReference, paystackConfigured } from "@/lib/paystack.server";
 import { itemsTotalKobo, parseOrderLines, stockProblem, unitKobo } from "@/lib/order-lines";
 import { SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
-import { courierInstructions, newRiderKey, riderLink } from "@/lib/delivery-code";
+import { courierInstructions, riderPage } from "@/lib/delivery-code";
 import { ensureDeliveryCode } from "@/lib/delivery-code.server";
 
 // Creates an order and starts its Paystack payment. Open to guests: a guest is
@@ -97,11 +97,10 @@ export const Route = createFileRoute("/api/orders")({
         try {
           // Signed by /api/shipping/address (address-place.server.ts).
           const place = await verifyAddressPlace(body.placeToken, addressCode);
-          // The rider link exists before the order does: the courier's note
-          // (delivery_instructions) is fixed with the rates the label is
-          // bought from. The code itself is made with the order, below.
+          // The courier's note (delivery_instructions) is fixed with the
+          // rates the label is bought from: it points the rider at the rider
+          // page. The codes themselves are made with the order, below.
           const origin = new URL(request.url).origin;
-          const riderKey = newRiderKey();
           const {
             items,
             storeId,
@@ -115,7 +114,7 @@ export const Route = createFileRoute("/api/orders")({
             legacy: parsed.legacy,
             addressCode,
             shipTo: place ?? undefined,
-            deliveryInstructions: courierInstructions(riderLink(origin, riderKey)),
+            deliveryInstructions: courierInstructions(riderPage(origin)),
           });
           const courier = couriers.find((c) => c.serviceCode === serviceCode);
           if (!courier) return json({ error: "That delivery option is no longer available." }, 409);
@@ -237,11 +236,10 @@ export const Route = createFileRoute("/api/orders")({
             }
           }
 
-          // The buyer's delivery code and the rider link in the courier's
-          // note. A failure here doesn't fail the order: the order page makes
-          // a code on first view (with a new link), and the buyer can still
-          // confirm delivery themselves.
-          if (!(await ensureDeliveryCode(order.id, riderKey))) {
+          // The buyer's delivery code and the seller's pickup PIN. A failure
+          // here doesn't fail the order: the order page makes them on first
+          // view, and the buyer can still confirm delivery themselves.
+          if (!(await ensureDeliveryCode(order.id))) {
             console.error("order created without a delivery code", order.id);
           }
 
