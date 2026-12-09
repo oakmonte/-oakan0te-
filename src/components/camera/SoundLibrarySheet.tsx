@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Pause, Play, Search } from "lucide-react";
 import CameraPanel from "@/components/camera/CameraPanel";
+import { ChipRow, Pill } from "@/components/studio/controls";
 import { authedFetch } from "@/lib/authed-fetch";
 import {
   type LibraryTrack,
@@ -177,8 +178,8 @@ export default function SoundLibrarySheet({
                   role="tab"
                   aria-selected={kind === id}
                   onClick={() => setKind(id)}
-                  className={`flex-1 rounded-full py-2 text-[14px] font-semibold transition-colors ${
-                    kind === id ? "bg-white text-black" : "text-white/70"
+                  className={`oak-motion-control h-11 flex-1 rounded-full text-[15px] font-semibold active:scale-[0.98] ${
+                    kind === id ? "bg-white text-black" : "text-white/85"
                   }`}
                 >
                   {label}
@@ -188,8 +189,8 @@ export default function SoundLibrarySheet({
           )}
           <div className="relative mb-3">
             <Search
-              size={17}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/35"
+              size={18}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/70"
             />
             <input
               value={text}
@@ -197,39 +198,32 @@ export default function SoundLibrarySheet({
               placeholder={kind === "sfx" ? "Search for an effect" : "Search for a sound"}
               aria-label={kind === "sfx" ? "Search for an effect" : "Search for a sound"}
               enterKeyHint="search"
-              className="w-full rounded-xl bg-white/[0.08] py-3 pl-11 pr-3.5 text-[15px] text-white outline-none placeholder:text-white/35 focus:bg-white/[0.12]"
+              // 16px: anything smaller and iOS zooms the page in on focus.
+              className="h-12 w-full rounded-xl bg-white/[0.10] pl-11 pr-3.5 text-[16px] text-white outline-none placeholder:text-white/60 focus:bg-white/[0.14]"
             />
           </div>
 
           {/* Genres rather than only a search box. Nobody knows what to type into
               a catalogue they have never seen, and the honest answer to "what is
               in here" is a row of things to tap. */}
-          <div className="no-scrollbar -mx-6 mb-3 flex gap-2 overflow-x-auto px-6 pb-1">
+          <ChipRow className="no-scrollbar">
             {chips.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => setGenre(g.id)}
-                aria-pressed={genre === g.id}
-                className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors active:scale-95 ${
-                  genre === g.id ? "bg-white text-black" : "bg-white/[0.10] text-white/75"
-                }`}
-              >
+              <Pill key={g.id} active={genre === g.id} onClick={() => setGenre(g.id)}>
                 {g.label}
-              </button>
+              </Pill>
             ))}
-          </div>
+          </ChipRow>
         </>
       }
     >
-      {error && <p className="px-1 pb-2 text-[13px] leading-snug text-red-300">{error}</p>}
+      {error && <p className="px-1 pb-2 pt-1 text-[15px] leading-snug text-[#FF8A8A]">{error}</p>}
 
       {loading && tracks.length === 0 ? (
         <div className="flex justify-center py-10">
-          <Loader2 size={24} className="animate-spin text-white/40" />
+          <Loader2 size={26} className="animate-spin text-white/70" />
         </div>
       ) : tracks.length === 0 ? (
-        <p className="px-2 py-10 text-center text-[14px] leading-snug text-white/40">
+        <p className="px-2 py-10 text-center text-[15px] leading-snug text-white/80">
           {text.trim() ? `Nothing here for "${text.trim()}".` : "No sounds in this one yet."}
         </p>
       ) : (
@@ -237,27 +231,30 @@ export default function SoundLibrarySheet({
           {tracks.map((track) => {
             const playing = playingId === track.id;
             return (
-              <li key={track.id} className="flex items-center gap-3.5 py-3">
+              <li key={track.id} className="flex items-center gap-3 py-2.5">
                 <button
                   type="button"
                   onClick={() => togglePreview(track)}
                   aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.12] active:scale-90"
+                  className="oak-motion-control flex h-12 w-12 shrink-0 items-center justify-center rounded-full active:scale-90"
+                  style={{ background: playing ? "#fff" : "rgba(255,255,255,0.12)" }}
                 >
                   {playing ? (
-                    <Pause size={18} fill="white" strokeWidth={0} />
+                    <Pause size={19} fill="black" strokeWidth={0} />
                   ) : (
-                    <Play size={18} className="ml-[3px]" fill="white" strokeWidth={0} />
+                    <Play size={19} className="ml-[3px]" fill="white" strokeWidth={0} />
                   )}
                 </button>
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] leading-snug text-white">{track.title}</p>
+                  <p className="truncate text-[15px] font-semibold leading-snug text-white">
+                    {track.title}
+                  </p>
                   {/* Artist and licence are shown before the track is picked,
                       not after. For a CC BY track the credit is a condition of
                       using it at all, so a seller is entitled to see whose name
                       is about to go under their post. */}
-                  <p className="truncate pt-0.5 text-[12.5px] leading-snug text-white/45">
+                  <p className="truncate pt-0.5 text-[14px] leading-snug text-white/70">
                     {[track.artist, formatDuration(track.durationSeconds), track.licence.name]
                       .filter(Boolean)
                       .join(" · ")}
@@ -267,7 +264,8 @@ export default function SoundLibrarySheet({
                 <button
                   type="button"
                   onClick={() => choose(track)}
-                  className="shrink-0 rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-black active:scale-95"
+                  aria-label={`Use ${track.title}`}
+                  className="oak-motion-control flex h-11 shrink-0 items-center rounded-full bg-white px-5 text-[15px] font-semibold text-black active:scale-95"
                 >
                   Use
                 </button>

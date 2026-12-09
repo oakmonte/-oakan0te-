@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
+import { Heart } from "lucide-react";
 import CameraPanel from "./CameraPanel";
 import LayoutCard from "./LayoutCard";
 import { CAMERA_LAYOUTS, LAYOUT_CATEGORIES, type LayoutCategory } from "./layout-data";
+import { ChipRow, Pill } from "@/components/studio/controls";
 
 type LayoutPanelProps = {
   open: boolean;
@@ -17,7 +19,7 @@ const CATEGORY_LABELS: Record<LayoutCategory, string> = {
   fashion: "Fashion",
   classic: "Classic",
   magazine: "Magazine",
-  saved: "❤ Saved",
+  saved: "Saved",
 };
 
 const PANEL_HEIGHT = 600;
@@ -49,42 +51,33 @@ export default function LayoutPanel({
   };
 
   return (
-    <CameraPanel open={open} onClose={onClose} title="Layout" height={PANEL_HEIGHT}>
-      <div
-        className="flex gap-2 overflow-x-auto pb-4 -mx-6 px-6"
-        style={{ scrollbarWidth: "none" }}
-      >
-        {LAYOUT_CATEGORIES.map((cat) => {
-          const selected = cat === category;
-          return (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className="shrink-0 rounded-full transition-all duration-200"
-              style={{
-                padding: "8px 16px",
-                fontSize: 13,
-                fontWeight: 600,
-                background: selected ? "#fff" : "rgba(255,255,255,0.08)",
-                color: selected ? "#000" : "#fff",
-                border: selected ? "1px solid transparent" : "1px solid rgba(255,255,255,0.1)",
-              }}
-            >
+    <CameraPanel
+      open={open}
+      onClose={onClose}
+      title="Layout"
+      height={PANEL_HEIGHT}
+      // Pinned, so the tabs stay put while the cards scroll under them.
+      toolbar={
+        <ChipRow>
+          {LAYOUT_CATEGORIES.map((cat) => (
+            <Pill key={cat} active={cat === category} onClick={() => setCategory(cat)}>
+              {cat === "saved" && (
+                <Heart size={16} fill={savedIds.size > 0 ? "currentColor" : "none"} />
+              )}
               {CATEGORY_LABELS[cat]}
-            </button>
-          );
-        })}
-      </div>
-
+            </Pill>
+          ))}
+        </ChipRow>
+      }
+    >
       {visibleLayouts.length === 0 ? (
-        <div className="flex items-center justify-center py-16 text-sm opacity-50 text-center px-6">
+        <p className="px-6 py-14 text-center text-[15px] leading-snug text-white/80">
           {category === "saved"
-            ? "Tap the heart on any layout to save it here."
-            : "No layouts in this category yet."}
-        </div>
+            ? "Nothing saved yet. Tap the heart on a layout to keep it here."
+            : "No layouts here yet."}
+        </p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 pb-6">
+        <div className="grid grid-cols-2 gap-3 pb-3 pt-1">
           {visibleLayouts.map((layout) => (
             <LayoutCard
               key={layout.id}

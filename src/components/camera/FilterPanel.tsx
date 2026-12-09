@@ -1,13 +1,15 @@
-import { useState, useEffect, useRef } from "react";
-import { Heart, Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Heart, RotateCcw } from "lucide-react";
 import CameraPanel from "./CameraPanel";
 import {
   CAMERA_FILTERS,
   FILTER_CATEGORIES,
+  isNoopFilter,
   type FilterCategory,
   type CameraFilter,
 } from "./filter-data";
 import { useFilterThumbnail } from "@/lib/filter-thumbnail";
+import { ChipRow, Pill, StudioSlider } from "@/components/studio/controls";
 
 type FilterPanelProps = {
   open: boolean;
@@ -24,7 +26,7 @@ type FilterPanelProps = {
 };
 
 const CATEGORY_LABELS: Record<FilterCategory, string> = {
-  favorites: "★ Favorites",
+  favorites: "Favorites",
   style: "Style",
   portrait: "Portrait",
   mood: "Mood",
@@ -40,47 +42,80 @@ const CATEGORY_LABELS: Record<FilterCategory, string> = {
 };
 
 // Exported so callers that need to reserve preview space above this sheet
-// (create.after-shot.index.tsx) size against the same number instead of
-// guessing their own — CameraPanel clamps its rendered height to
-// `min(PANEL_HEIGHT, 78dvh)`, so reserving PANEL_HEIGHT is always enough.
-export const PANEL_HEIGHT = 350;
+// (create.after-shot.index.tsx, create.photo-editor.tsx, create.video-editor.tsx)
+// size against the same number instead of guessing their own — CameraPanel
+// clamps its rendered height to `min(PANEL_HEIGHT, 78dvh)`, so reserving
+// PANEL_HEIGHT is always enough. It is the header (56) + category chips (56) +
+// filter strip (100) + strength row (80), plus the home-indicator inset (34 on
+// an iPhone app) — keep it in step if a row is added.
+export const PANEL_HEIGHT = 330;
+
+// "natural" is every editor's "no filter" (the after-shot context, the photo
+// carousel and the camera all default to it) and isn't in CAMERA_FILTERS; the
+// two "Natural" tiles (Style, Portrait) are real entries that do nothing. All
+// three mean "no filter" here, and picking any of them commits "natural".
+const NO_FILTER = "natural";
+// What a "no filter" PREVIEW is sent as: a real entry that does nothing. The
+// photo and video editors look a preview id up in CAMERA_FILTERS and, not
+// finding "natural" there, carried on showing the old filter.
+const NO_FILTER_PREVIEW = "natural-style";
+
+const findFilter = (id: string) => CAMERA_FILTERS.find((f) => f.id === id);
+const isNone = (id: string) => {
+  const f = findFilter(id);
+  return !f || isNoopFilter(f, f.intensity);
+};
+
+/** The tab that shows what's already on: the favorites if it's one of them,
+ *  otherwise its own category, so the pick is right there, highlighted. */
+function openingCategory(id: string, favoriteIds: Set<string>): FilterCategory {
+  if (favoriteIds.has(id)) return "favorites";
+  const f = findFilter(id);
+  if (f && !isNone(id)) return f.category;
+  return favoriteIds.size > 0 ? "favorites" : "style";
+}
 
 /** A real baked preview of the filter's actual grade, not a CSS-filtered
  *  static image — see filter-thumbnail.ts. Shows the swatch color as a
  *  skeleton until the bake resolves. Always shown at the filter's own
  *  default intensity — this is for browsing/picking, not a live readout of
- *  the intensity slider below. */
-function FilterThumb({ filter, active }: { filter: CameraFilter; active?: boolean }) {
+ *  the strength slider below. */
+function FilterThumb({
+  filter,
+  active,
+  favorite,
+}: {
+  filter: CameraFilter;
+  active: boolean;
+  favorite: boolean;
+}) {
   const thumb = useFilterThumbnail(filter);
-  const size = active ? 72 : 56;
-  const margin = active ? 16 : 8;
-  const scale = active ? 1.1 : 1;
-
   return (
-    <div className="relative flex-shrink-0" style={{ margin: `${margin}px` }}>
-      <div
-        className="w-[56px] h-[56px] overflow-hidden bg-cover bg-center transition-all duration-200"
-        style={{
-          backgroundColor: filter.thumbnailColor,
-          backgroundImage: thumb ? `url(${thumb})` : undefined,
-          transform: `scale(${scale})`,
-          opacity: active ? 1 : 0.8,
-          border: active ? "2px solid #fff" : "1px solid rgba(255,255,255,0.2)",
-          borderRadius: "14px",
-          boxShadow: active ? "0 4px 12px rgba(0,0,0,0.3)" : "0 2px 8px rgba(0,0,0,0.2)",
-        }}
-      >
-        {active && (
-          <div
-            className="absolute top-2 right-2 flex items-center justify-center"
-            style={{ width: 24, height: 24, background: "rgba(0,0,0,0.5)", borderRadius: "50%" }}
-          >
-            <Check size={16} strokeWidth={2} color="#fff" />
-          </div>
-        )}
-      </div>
-      <div className="mt-1 text-xs text-center text-white/80">{filter.name}</div>
-    </div>
+    <span
+      className="relative block h-16 w-16 rounded-xl bg-cover bg-center transition-shadow duration-200"
+      style={{
+        backgroundColor: filter.thumbnailColor,
+        backgroundImage: thumb ? `url(${thumb})` : undefined,
+        boxShadow: active ? "0 0 0 2.5px #fff" : "inset 0 0 0 1px rgba(255,255,255,0.15)",
+      }}
+    >
+      {active && (
+        <span className="oak-motion-pop absolute inset-0 flex items-center justify-center">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/45">
+            <Check size={17} strokeWidth={2.75} color="#fff" />
+          </span>
+        </span>
+      )}
+      {favorite && (
+        <span
+          aria-hidden
+          className="absolute -right-1 -top-1 flex h-[18px] w-[18px] items-center justify-center rounded-full"
+          style={{ background: "#FF3B5C", boxShadow: "0 0 0 2px #0E0E0F" }}
+        >
+          <Heart size={10} fill="#fff" strokeWidth={0} />
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -94,56 +129,67 @@ export default function FilterPanel({
   onApply,
   onToggleFavorite,
 }: FilterPanelProps) {
-  const [category, setCategory] = useState<FilterCategory>("favorites");
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [activeFilterId, setActiveFilterId] = useState<string>(selectedId);
+  const [category, setCategory] = useState<FilterCategory>("style");
+  const stripRef = useRef<HTMLDivElement | null>(null);
 
   // null means "no local override" — activeId/activeIntensity fall back to
-  // the committed props, exactly like previewId already did before
-  // intensity existed.
+  // the committed props.
   const [preview, setPreview] = useState<{ id: string; intensity: number } | null>(null);
 
   // Snapshot the committed filter+intensity on open, so closing without
-  // Apply (backdrop tap, swipe-down) can revert the live preview cleanly.
+  // Done (backdrop tap, back gesture, swipe down) can revert the live
+  // preview cleanly.
   const committedOnOpenRef = useRef({ id: selectedId, intensity });
 
+  // On OPEN only. The camera page feeds every preview straight back in as
+  // `selectedId`; re-running this on that change re-took the snapshot (so
+  // backing out no longer undid anything) and threw the strip back to the
+  // first tab after every pick outside it.
   useEffect(() => {
     if (!open) return;
     committedOnOpenRef.current = { id: selectedId, intensity };
     setPreview(null);
-    setActiveFilterId(selectedId);
-    setCategory(favoriteIds.size > 0 ? "favorites" : "style");
-    // Scroll to active filter
-    if (scrollRef.current) {
-      const activeElement = scrollRef.current.querySelector(
-        `[data-filter-id="${selectedId}"]`,
-      ) as HTMLElement;
-      if (activeElement) {
-        activeElement.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-      }
-    }
+    setCategory(openingCategory(selectedId, favoriteIds));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, selectedId]);
+  }, [open]);
 
-  const activeId = preview?.id ?? activeFilterId;
+  const activeId = preview?.id ?? selectedId;
   const activeIntensity = preview?.intensity ?? intensity;
-  const activeFilter = CAMERA_FILTERS.find((f) => f.id === activeId);
+  const activeFilter = isNone(activeId) ? undefined : findFilter(activeId);
+  const favorited = !!activeFilter && favoriteIds.has(activeFilter.id);
 
-  const getVisibleFilters = (cat: FilterCategory) => {
-    return cat === "favorites"
+  // Bring the pick into view when the sheet opens or the tab changes.
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const strip = stripRef.current;
+      const tile = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!strip) return;
+      strip.scrollLeft = tile ? tile.offsetLeft - (strip.clientWidth - tile.offsetWidth) / 2 : 0;
+    });
+    return () => cancelAnimationFrame(frame);
+    // Deliberately not on every pick: a tap mustn't yank the strip sideways.
+  }, [open, category]);
+
+  const visibleFilters =
+    category === "favorites"
       ? CAMERA_FILTERS.filter((f) => favoriteIds.has(f.id))
-      : CAMERA_FILTERS.filter((f) => f.category === cat);
-  };
+      : CAMERA_FILTERS.filter((f) => f.category === category);
 
-  const handleFilterSelect = (filter: CameraFilter) => {
-    setActiveFilterId(filter.id);
+  const choose = (filter: CameraFilter | null) => {
+    if (!filter || isNoopFilter(filter, filter.intensity)) {
+      setPreview({ id: NO_FILTER, intensity: 100 });
+      onPreview(NO_FILTER_PREVIEW, 100);
+      return;
+    }
     const next = { id: filter.id, intensity: filter.intensity };
     setPreview(next);
     onPreview(next.id, next.intensity);
   };
 
-  const handleIntensityDrag = (value: number) => {
-    const next = { id: activeId, intensity: value };
+  const handleIntensity = (value: number) => {
+    if (!activeFilter) return;
+    const next = { id: activeFilter.id, intensity: value };
     setPreview(next);
     onPreview(next.id, next.intensity);
   };
@@ -151,162 +197,141 @@ export default function FilterPanel({
   const handleDiscardAndClose = () => {
     const committed = committedOnOpenRef.current;
     if (preview && (preview.id !== committed.id || preview.intensity !== committed.intensity)) {
-      onPreview(committed.id, committed.intensity);
+      // Put back what was there. Through onApply rather than onPreview: every
+      // host clears its preview state in onApply, and a preview left set to
+      // the old filter followed the seller onto the next photo in a carousel,
+      // showing a look that photo didn't have and wouldn't export with.
+      onApply(committed.id, committed.intensity);
     }
     onClose();
   };
 
   const handleApply = () => {
-    onApply(activeId, activeIntensity);
+    onApply(isNone(activeId) ? NO_FILTER : activeId, activeIntensity);
     onClose();
   };
 
   return (
-    <CameraPanel open={open} onClose={handleDiscardAndClose} title="Filters" height={PANEL_HEIGHT}>
-      {/* Category Tabs */}
-      <div
-        className="flex gap-2 overflow-x-auto pb-4 -mx-4 px-4"
-        style={{ scrollbarWidth: "none" }}
-      >
-        {FILTER_CATEGORIES.map((cat) => {
-          const selected = cat === category;
-          return (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => {
-                setCategory(cat);
-                // Only change which filters are displayed — do NOT auto-select
-                // the first filter in the category. Auto-selecting called
-                // onPreview which replaced whatever the user had already picked,
-                // so merely browsing categories looked like filters weren't
-                // sticking or were being overridden.
-              }}
-              className="shrink-0 rounded-full transition-all duration-200"
-              style={{
-                padding: "6px 12px",
-                fontSize: 12,
-                fontWeight: 600,
-                background: selected ? "rgba(255,255,255,0.2)" : "transparent",
-                color: selected ? "#fff" : "#fff8",
-                border: selected ? "1px solid rgba(255,255,255,0.3)" : "1px solid transparent",
-              }}
-            >
-              {CATEGORY_LABELS[cat]}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Horizontal Filter Carousel */}
-      <div
-        className="relative"
-        ref={scrollRef}
-        style={{
-          padding: "0 16px",
-          overflowX: "hidden",
-          touchAction: "pan-y",
-          WebkitOverflowScrolling: "touch",
-        }}
-      >
-        <div
-          className="flex gap-4 overflow-x-auto pb-6"
-          style={{ scrollbarWidth: "none", margin: "-8px 0" }}
-        >
-          {getVisibleFilters(category).length === 0 ? (
-            <div className="flex items-center justify-center py-12 text-sm opacity-50 text-center">
-              {category === "favorites"
-                ? "Tap the heart on any filter to pin it here."
-                : "No filters in this category yet."}
-            </div>
-          ) : (
-            <>
-              {getVisibleFilters(category).map((f) => {
-                const selected = f.id === activeId;
-                const favorited = favoriteIds.has(f.id);
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    data-filter-id={f.id}
-                    onClick={() => handleFilterSelect(f)}
-                    className="relative"
-                  >
-                    <FilterThumb filter={f} active={selected} />
-
-                    {/* Favorite heart badge */}
-                    {favorited && (
-                      <div
-                        className="absolute top-2 right-2 flex items-center justify-center"
-                        style={{
-                          width: 20,
-                          height: 20,
-                          background: "#ff3b30",
-                          borderRadius: "50%",
-                        }}
-                      >
-                        <Heart size={12} strokeWidth={1.5} color="#fff" />
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-              <div className="w-16" /> {/* Spacer for end */}
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Controls */}
-      <div
-        className="sticky bottom-0 left-0 right-0 -mx-4 px-4 pt-2 pb-4"
-        style={{ background: "linear-gradient(to top, #111 60%, rgba(17,17,17,0))" }}
-      >
-        {activeId !== "natural" && (
-          <div className="mb-3">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-white/60 uppercase tracking-wide">
-                Intensity
-              </span>
-              <span className="text-xs font-semibold tabular-nums">
-                {Math.round(activeIntensity)}%
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={activeIntensity}
-              onChange={(e) => handleIntensityDrag(Number(e.target.value))}
-              aria-label={`${activeFilter?.name ?? "Filter"} intensity`}
-              className="w-full"
-            />
-          </div>
-        )}
-
-        <div className="flex justify-between items-center">
+    <CameraPanel
+      open={open}
+      onClose={handleDiscardAndClose}
+      title="Filters"
+      height={PANEL_HEIGHT}
+      actions={
+        <>
           <button
             type="button"
-            onClick={handleDiscardAndClose}
-            // A 16px-tall text link was the whole hit area; 44px is the
-            // usual minimum for a thumb, and white/60 on the sheet was below
-            // comfortable contrast for 12px type.
-            className="-ml-3 h-11 px-3 text-sm font-medium text-white/80 hover:text-white transition-colors"
+            onClick={() => choose(null)}
+            disabled={isNone(activeId)}
+            className="oak-motion-control flex h-11 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium text-white/85 active:scale-95 disabled:opacity-30"
           >
-            Cancel
+            <RotateCcw size={16} /> Reset
           </button>
-
           <button
             type="button"
             onClick={handleApply}
-            className="flex items-center justify-center gap-2 rounded-full font-bold text-sm uppercase tracking-wide py-2 px-4 active:scale-[0.98]"
-            style={{ background: "#fff", color: "#000" }}
+            className="oak-motion-control flex h-11 items-center gap-1.5 rounded-full bg-white pl-3.5 pr-4 text-[15px] font-semibold text-black active:scale-95"
           >
-            Apply
+            <Check size={17} strokeWidth={2.5} /> Done
+          </button>
+        </>
+      }
+    >
+      <ChipRow>
+        {FILTER_CATEGORIES.map((cat) => (
+          <Pill
+            key={cat}
+            active={cat === category}
+            // Only changes which filters are shown. Picking the first one in
+            // the tab as well replaced whatever was already picked, so merely
+            // browsing looked like filters weren't sticking.
+            onClick={() => setCategory(cat)}
+          >
+            {cat === "favorites" && (
+              <Heart size={16} fill={favoriteIds.size > 0 ? "currentColor" : "none"} />
+            )}
+            {CATEGORY_LABELS[cat]}
+          </Pill>
+        ))}
+      </ChipRow>
+
+      <div
+        ref={stripRef}
+        className="relative -mx-4 flex h-[100px] gap-2 overflow-x-auto px-4 pb-3 [&::-webkit-scrollbar]:hidden"
+        style={{ scrollbarWidth: "none" }}
+      >
+        {visibleFilters.length === 0 ? (
+          <p className="flex w-full items-center justify-center px-4 text-center text-[15px] leading-snug text-white/80">
+            {category === "favorites"
+              ? "No favorites yet. Pick a filter, then tap the heart to keep it here."
+              : "No filters here yet."}
+          </p>
+        ) : (
+          visibleFilters.map((f) => {
+            const selected = f.id === activeId || (isNone(activeId) && isNone(f.id));
+            return (
+              <button
+                key={f.id}
+                type="button"
+                data-filter-id={f.id}
+                aria-pressed={selected}
+                onClick={() => choose(f)}
+                className="oak-motion-control flex w-[72px] shrink-0 flex-col items-center gap-1.5 pt-1 active:scale-95"
+              >
+                <FilterThumb filter={f} active={selected} favorite={favoriteIds.has(f.id)} />
+                <span
+                  className={`w-full truncate text-center text-[14px] leading-tight ${
+                    selected ? "font-semibold text-white" : "text-white/85"
+                  }`}
+                >
+                  {f.name}
+                </span>
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      {activeFilter ? (
+        <div className="flex items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <StudioSlider
+              label={activeFilter.name}
+              value={activeIntensity}
+              min={0}
+              max={100}
+              format={(v) => `${Math.round(v)}%`}
+              resetTo={activeFilter.intensity}
+              onChange={handleIntensity}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => onToggleFavorite(activeFilter.id)}
+            aria-pressed={favorited}
+            aria-label={
+              favorited
+                ? `Remove ${activeFilter.name} from favorites`
+                : `Add ${activeFilter.name} to favorites`
+            }
+            className="oak-motion-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:scale-90"
+            style={{ background: "rgba(255,255,255,0.10)" }}
+          >
+            <Heart
+              // Re-keyed so the heart pops each time it's turned on.
+              key={favorited ? "on" : "off"}
+              size={21}
+              className={favorited ? "oak-motion-pop" : undefined}
+              color={favorited ? "#FF3B5C" : "#fff"}
+              fill={favorited ? "#FF3B5C" : "none"}
+            />
           </button>
         </div>
-      </div>
+      ) : (
+        <p className="flex h-20 items-center justify-center text-center text-[15px] text-white/80">
+          Tap a filter to try it.
+        </p>
+      )}
     </CameraPanel>
   );
 }

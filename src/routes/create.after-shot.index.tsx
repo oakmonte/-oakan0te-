@@ -19,7 +19,9 @@ import { NO_EDITS, useAfterShotContext } from "@/lib/after-shot-context";
 import SoundLibrarySheet from "@/components/camera/SoundLibrarySheet";
 import { type LibraryTrack, creditFor } from "@/lib/sound-library";
 import TextPanel from "@/components/camera/aftershot/TextPanel";
-import CropPanel from "@/components/camera/aftershot/CropPanel";
+import CropPanel, {
+  PANEL_HEIGHT as CROP_PANEL_HEIGHT,
+} from "@/components/camera/aftershot/CropPanel";
 import DrawPanel from "@/components/camera/aftershot/DrawPanel";
 import FilterPanel, { PANEL_HEIGHT as FILTER_PANEL_HEIGHT } from "@/components/camera/FilterPanel";
 import PhotoAdjustPanel from "@/components/create/PhotoAdjustPanel";
@@ -429,7 +431,9 @@ function AfterShotIndexPage() {
               ? FILTER_PANEL_HEIGHT
               : activeTool === "adjust"
                 ? adjustPanelHeight
-                : 0,
+                : activeTool === "crop"
+                  ? CROP_PANEL_HEIGHT
+                  : 0,
         }}
       >
         <div
