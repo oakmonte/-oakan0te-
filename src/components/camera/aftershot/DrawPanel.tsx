@@ -1,59 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { X, Check, Undo2, Redo2 } from "lucide-react";
+import { X, Check, Undo2, Redo2, PenLine, Sparkles, Eraser, Trash2 } from "lucide-react";
 import { useAfterShotLayers, type DrawStroke, type DrawLayer } from "@/lib/after-shot-layers";
 import { StrokeShape } from "./StrokeShape";
-import { GLASS_RIM, glassClear } from "@/lib/liquid-glass";
+import { GLASS_RIM, glassClear, glassDark } from "@/lib/liquid-glass";
+import { useArmed } from "@/components/studio/use-armed";
+import { useOverlayHistory } from "@/hooks/use-overlay-history";
 
-// Stops for the vertical color slider — white at top through the hue
-// spectrum down to black at bottom, matching the Snapchat-style reference.
-// Kept as a JS array (not just a CSS gradient string) because the same
-// stops are used twice: once to paint the track's linear-gradient, and
-// once to interpolate an actual hex value at the thumb's fractional
-// position — a CSS gradient alone can't be sampled back into a color.
-const GRADIENT_STOPS = [
-  "#ffffff", // white
-  "#ff3b30", // red
-  "#ff9500", // orange
-  "#ffcc00", // yellow
-  "#34c759", // green
-  "#0a9396", // teal
-  "#0a84ff", // blue
-  "#5e5ce6", // indigo
-  "#af52de", // purple
-  "#ff2d78", // magenta
-  "#000000", // black
+// Big, fixed swatches rather than the old thin gradient strip: a 6px rainbow
+// down the edge of the photo was hard to see and harder to land a thumb on, and
+// the colour you'd picked only showed in a small knob. White and black first —
+// the two people reach for most over a busy photo.
+const SWATCHES = [
+  { hex: "#ffffff", name: "White" },
+  { hex: "#000000", name: "Black" },
+  { hex: "#ff3b30", name: "Red" },
+  { hex: "#ff9500", name: "Orange" },
+  { hex: "#ffcc00", name: "Yellow" },
+  { hex: "#34c759", name: "Green" },
+  { hex: "#0a84ff", name: "Blue" },
+  { hex: "#5e5ce6", name: "Indigo" },
+  { hex: "#af52de", name: "Purple" },
+  { hex: "#ff2d78", name: "Pink" },
+  { hex: "#a2845e", name: "Tan" },
 ];
-const GRADIENT_CSS = `linear-gradient(to bottom, ${GRADIENT_STOPS.join(", ")})`;
-
-function hexToRgb(hex: string) {
-  const v = parseInt(hex.slice(1), 16);
-  return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
-}
-function rgbToHex(r: number, g: number, b: number) {
-  return (
-    "#" +
-    [r, g, b]
-      .map((x) =>
-        Math.round(Math.min(255, Math.max(0, x)))
-          .toString(16)
-          .padStart(2, "0"),
-      )
-      .join("")
-  );
-}
-// Linearly interpolates between the two GRADIENT_STOPS the fraction falls
-// between, so dragging the slider yields a continuous color, not just a
-// jump between the 11 named stops.
-function colorAtFraction(fraction: number): string {
-  const clamped = Math.min(1, Math.max(0, fraction));
-  const scaled = clamped * (GRADIENT_STOPS.length - 1);
-  const idx = Math.floor(scaled);
-  const t = scaled - idx;
-  const c1 = hexToRgb(GRADIENT_STOPS[idx]);
-  const c2 = hexToRgb(GRADIENT_STOPS[Math.min(idx + 1, GRADIENT_STOPS.length - 1)]);
-  return rgbToHex(c1.r + (c2.r - c1.r) * t, c1.g + (c2.g - c1.g) * t, c1.b + (c2.b - c1.b) * t);
-}
 
 const BRUSH_WIDTHS = [
   { id: "thin", label: "Thin", value: 0.006 },
@@ -61,10 +31,15 @@ const BRUSH_WIDTHS = [
   { id: "thick", label: "Thick", value: 0.028 },
 ];
 
+// Dot diameters for the size buttons, in the same 1 : 2.3 : 4.7 ratio as the
+// widths themselves. The true on-screen widths (1-6px on a phone-sized photo)
+// would all look like the same speck; this shows how they compare.
+const SIZE_DOT_PX: Record<string, number> = { thin: 6, medium: 12, thick: 24 };
+
 const BRUSH_STYLES = [
-  { id: "pen", label: "Pen" },
-  { id: "neon", label: "Neon" },
-  { id: "eraser", label: "Eraser" },
+  { id: "pen", label: "Pen", Icon: PenLine },
+  { id: "neon", label: "Neon", Icon: Sparkles },
+  { id: "eraser", label: "Eraser", Icon: Eraser },
 ] as const;
 type BrushStyleId = (typeof BRUSH_STYLES)[number]["id"];
 
@@ -106,10 +81,7 @@ type DrawPanelProps = {
 export default function DrawPanel({ open, containerRef, onClose }: DrawPanelProps) {
   const { addLayer } = useAfterShotLayers();
 
-  // 0 = white (top of gradient), 1 = black (bottom) — matches the default
-  // white that COLORS[0] used to give before the swap to a continuous picker.
-  const [colorFraction, setColorFraction] = useState(0);
-  const selectedColor = useMemo(() => colorAtFraction(colorFraction), [colorFraction]);
+  const [selectedColor, setSelectedColor] = useState(SWATCHES[0].hex);
 
   const [selectedWidthId, setSelectedWidthId] = useState(BRUSH_WIDTHS[1].id);
   const [brushStyle, setBrushStyle] = useState<BrushStyleId>("pen");
@@ -125,51 +97,38 @@ export default function DrawPanel({ open, containerRef, onClose }: DrawPanelProp
 
   const activeWidth = BRUSH_WIDTHS.find((w) => w.id === selectedWidthId) ?? BRUSH_WIDTHS[1];
 
-  // Live pixel size of the media box. The stroke overlay renders in raw px (no
-  // viewBox scaling), which is the only way the line under your finger is
-  // exactly the line that gets stored.
-  const [boxSize, setBoxSize] = useState({ w: 0, h: 0 });
+  // Live pixel size of the media box, and where it sits inside this panel. The
+  // stroke overlay renders in raw px (no viewBox scaling), which is the only way
+  // the line under your finger is exactly the line that gets stored. The panel
+  // is not always the media box: the photo editor mounts it over the whole
+  // screen, so the overlay is placed ON the box — drawn at the panel's corner
+  // instead, every live stroke showed up offset by the box's own left/top.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ left: 0, top: 0, w: 0, h: 0 });
   useEffect(() => {
     if (!open) return;
     const el = containerRef.current;
     if (!el) return;
-    const update = () => setBoxSize({ w: el.clientWidth, h: el.clientHeight });
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      const root = rootRef.current?.getBoundingClientRect();
+      setBox({
+        left: root ? r.left - root.left : 0,
+        top: root ? r.top - root.top : 0,
+        w: el.clientWidth,
+        h: el.clientHeight,
+      });
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [open, containerRef]);
-
-  // ---- color slider drag (same trackRef/window-listener pattern as
-  // TextPanel's font-size slider, for consistency) ----
-  const sliderTrackRef = useRef<HTMLDivElement>(null);
-  const draggingSliderRef = useRef(false);
-
-  const setFractionFromClientY = useCallback((clientY: number) => {
-    const track = sliderTrackRef.current;
-    if (!track) return;
-    const rect = track.getBoundingClientRect();
-    const fraction = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
-    setColorFraction(fraction);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    const onMove = (e: PointerEvent) => {
-      if (draggingSliderRef.current) setFractionFromClientY(e.clientY);
-    };
-    const onUp = () => {
-      draggingSliderRef.current = false;
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+    if (rootRef.current) ro.observe(rootRef.current);
+    window.addEventListener("resize", update);
     return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
+      ro.disconnect();
+      window.removeEventListener("resize", update);
     };
-  }, [open, setFractionFromClientY]);
+  }, [open, containerRef]);
 
   // Both axes are measured against the box WIDTH, not width-then-height. Storing
   // y against height would make a circle come out an ellipse the moment the
@@ -268,7 +227,7 @@ export default function DrawPanel({ open, containerRef, onClose }: DrawPanelProp
 
   const buildLayerFromStrokes = useCallback(
     (allStrokes: DrawStroke[]): DrawLayer | null => {
-      if (allStrokes.length === 0 || boxSize.w === 0 || boxSize.h === 0) return null;
+      if (allStrokes.length === 0 || box.w === 0 || box.h === 0) return null;
       const allPoints = allStrokes.flatMap((s) => s.points);
       const xs = allPoints.map((p) => p[0]);
       const ys = allPoints.map((p) => p[1]);
@@ -286,14 +245,14 @@ export default function DrawPanel({ open, containerRef, onClose }: DrawPanelProp
         x: centerX,
         // Stroke coords are in width-units; BaseLayer.y is a fraction of HEIGHT
         // (LayerOverlay positions with top: y%), so convert on the way out.
-        y: (centerY * boxSize.w) / boxSize.h,
+        y: (centerY * box.w) / box.h,
         scale: 1,
         rotation: 0,
         zIndex: 0,
         strokes: localStrokes,
       };
     },
-    [boxSize],
+    [box],
   );
 
   const reset = useCallback(() => {
@@ -316,25 +275,36 @@ export default function DrawPanel({ open, containerRef, onClose }: DrawPanelProp
     onClose();
   }, [strokes, buildLayerFromStrokes, addLayer, reset, onClose]);
 
+  // Clear all is undoable (it's one history step), but still takes two taps.
+  const handleClearAll = useCallback(() => {
+    if (strokes.length === 0) return;
+    pushHistory();
+    setStrokes([]);
+  }, [strokes.length, pushHistory]);
+
+  // The back gesture keeps the drawing, like Done: a stray swipe must never be
+  // what throws strokes away.
+  useOverlayHistory(open, handleConfirm);
+
+  const [clearArmed, setClearArmed] = useArmed();
+  const [discardArmed, setDiscardArmed] = useArmed();
+
   const renderedStrokes = activeStroke ? [...strokes, activeStroke] : strokes;
 
   if (!open) return null;
 
   const isEraser = brushStyle === "eraser";
+  const hasStrokes = strokes.length > 0;
 
   return (
     <div
+      ref={rootRef}
       className="oak-motion-fade absolute inset-0 z-40"
       style={{ fontFamily: "'SF Pro', system-ui, sans-serif" }}
     >
-      {/* Pointer capture surface is absolute inset-0 — pixel-for-pixel the SAME
-          box pointFromEvent measures against (containerRef). It used to be a
-          flex-1 child sitting BELOW a document-flow header row, so its own
-          coordinate origin was the header's height lower than where
-          pointFromEvent's fractions were computed from. Every stroke rendered
-          exactly that many pixels below the finger that drew it — this is why
-          strokes formed below the actual touch point. Header and toolbar now
-          float on top of this full-bleed surface instead of pushing it down. */}
+      {/* Pointer capture surface: the whole panel, so a stroke can start right
+          at the photo's edge. pointFromEvent measures against containerRef, and
+          the SVG below is placed exactly on that box, so both agree. */}
       <div
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -342,176 +312,206 @@ export default function DrawPanel({ open, containerRef, onClose }: DrawPanelProp
         onPointerCancel={commitActiveStroke}
         onPointerLeave={commitActiveStroke}
         className="absolute inset-0"
-        style={{ touchAction: "none" }}
+        style={{ touchAction: "none", cursor: "crosshair" }}
       >
         {/* Raw px user units — no viewBox. The previous version scaled a 0-1
             viewBox to the box AND set vector-effect="non-scaling-stroke", which
             together meant stroke-width 0.014 was read as 0.014 SCREEN px: every
             stroke painted zero visible pixels. */}
-        <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
+        <svg
+          data-draw-surface=""
+          className="absolute pointer-events-none overflow-visible"
+          style={{ left: box.left, top: box.top, width: box.w, height: box.h }}
+        >
           {renderedStrokes.map((stroke, i) => (
-            <StrokeShape key={i} stroke={stroke} scale={boxSize.w} />
+            <StrokeShape key={i} stroke={stroke} scale={box.w} />
           ))}
         </svg>
-
-        {/* Vertical color gradient slider — replaces the discrete swatch
-            row. Track paints GRADIENT_CSS directly; the draggable thumb's
-            own background is set to the live interpolated color, so the
-            thumb itself previews the current pick, same as the reference. */}
-        {/* Touch area wider than the 6px track it holds. Only the thumb used
-            to take touches, so a tap on the strip itself fell through to the
-            canvas and painted a dot instead of picking that colour. */}
-        <div
-          className="absolute right-0 top-1/4 bottom-1/4 flex justify-center"
-          style={{ width: 30, touchAction: "none" }}
-          onMouseDown={(e) => e.preventDefault()}
-          onPointerDown={(e) => {
-            e.stopPropagation(); // don't let this also register as a draw stroke
-            draggingSliderRef.current = true;
-            setFractionFromClientY(e.clientY);
-          }}
-        >
-          <div
-            ref={sliderTrackRef}
-            className="relative h-full rounded-full"
-            style={{
-              width: 6,
-              background: GRADIENT_CSS,
-              boxShadow: "0 0 0 1px rgba(255,255,255,0.25)",
-              opacity: isEraser ? 0.35 : 1,
-            }}
-          >
-            <div
-              className="absolute rounded-full"
-              style={{
-                width: 26,
-                height: 26,
-                left: "50%",
-                top: `${colorFraction * 100}%`,
-                transform: "translate(-50%, -50%)",
-                background: selectedColor,
-                border: "3px solid #fff",
-                boxShadow: "0 1px 6px rgba(0,0,0,0.4)",
-                touchAction: "none",
-                cursor: "grab",
-              }}
-            />
-          </div>
-        </div>
       </div>
 
-      {/* Header floats ON TOP of the full-bleed touch surface instead of
-          pushing it down. pointerEvents:none on the row and :auto on just the
-          three button groups means the empty space between them still lets
-          you draw right up to the top edge — nothing about the header steals
-          touches from the canvas underneath. */}
+      {/* Top bar floats over the canvas; the row itself lets touches through
+          so you can still draw between its buttons. Leaving and wiping are
+          up here, away from the controls used mid-drawing, and both take two
+          taps once there's something to lose. */}
       <div
-        className="oak-motion-enter absolute top-0 left-0 right-0 flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+12px)]"
+        className="oak-motion-enter absolute top-0 left-0 right-0 flex items-center justify-between gap-2 px-3 pt-[calc(env(safe-area-inset-top)+10px)]"
         style={{ pointerEvents: "none" }}
       >
         <button
-          onClick={handleCancel}
-          aria-label="Cancel draw"
-          className={`relative oak-motion-control flex items-center justify-center w-10 h-10 rounded-full active:scale-90 ${GLASS_RIM}`}
+          type="button"
+          onClick={() => {
+            if (!hasStrokes) return handleCancel();
+            if (!discardArmed) return setDiscardArmed(true);
+            setDiscardArmed(false);
+            handleCancel();
+          }}
+          aria-label={discardArmed ? "Tap again to discard drawing" : "Cancel draw"}
+          className={`relative oak-motion-control flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-[15px] font-semibold text-white active:scale-95 ${discardArmed ? "" : GLASS_RIM}`}
           style={{
-            ...glassClear,
+            ...(discardArmed ? { background: "#E5484D" } : glassClear),
             pointerEvents: "auto",
           }}
         >
-          <X size={20} color="#fff" />
+          <X size={20} />
+          {discardArmed && <span className="pr-1">Discard?</span>}
         </button>
 
-        <div className="flex items-center gap-2" style={{ pointerEvents: "auto" }}>
-          <button
-            onClick={handleUndo}
-            aria-label="Undo"
-            disabled={undoStack.length === 0}
-            className={`relative oak-motion-control flex items-center justify-center w-10 h-10 rounded-full disabled:opacity-40 active:scale-90 ${GLASS_RIM}`}
-            style={glassClear}
-          >
-            <Undo2 size={18} color="#fff" />
-          </button>
-          <button
-            onClick={handleRedo}
-            aria-label="Redo"
-            disabled={redoStack.length === 0}
-            className={`relative oak-motion-control flex items-center justify-center w-10 h-10 rounded-full disabled:opacity-40 active:scale-90 ${GLASS_RIM}`}
-            style={glassClear}
-          >
-            <Redo2 size={18} color="#fff" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (!clearArmed) return setClearArmed(true);
+            setClearArmed(false);
+            handleClearAll();
+          }}
+          disabled={!hasStrokes}
+          aria-label={clearArmed ? "Tap again to clear all" : "Clear all"}
+          className={`relative oak-motion-control flex h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold active:scale-95 disabled:opacity-40 ${clearArmed ? "" : GLASS_RIM}`}
+          style={{
+            ...(clearArmed ? { background: "#E5484D" } : glassClear),
+            color: clearArmed ? "#fff" : "#FF8A8A",
+            pointerEvents: "auto",
+          }}
+        >
+          <Trash2 size={17} />
+          {clearArmed ? "Clear all?" : "Clear"}
+        </button>
 
         <button
+          type="button"
           onClick={handleConfirm}
-          aria-label="Confirm drawing"
-          disabled={strokes.length === 0}
-          className="oak-motion-control flex items-center justify-center w-10 h-10 rounded-full disabled:opacity-40 active:scale-90"
-          style={{ background: "#fff", color: "#000", pointerEvents: "auto" }}
+          className="oak-motion-control flex h-11 items-center gap-1.5 rounded-full bg-white pl-3.5 pr-4 text-[15px] font-semibold text-black active:scale-95"
+          style={{ pointerEvents: "auto", boxShadow: "0 4px 14px rgba(0,0,0,0.3)" }}
         >
-          <Check size={20} />
+          <Check size={17} strokeWidth={2.5} /> Done
         </button>
       </div>
 
-      {/* Same floating treatment for the bottom toolbar. */}
+      {/* Bottom dock, in thumb reach: colour, brush, then size and Undo on the
+          lowest row — the two things touched between almost every stroke. */}
       <div
-        className="oak-motion-enter absolute left-0 right-0 bottom-0 px-5 z-30"
-        style={{
-          paddingBottom: "calc(env(safe-area-inset-bottom) + 20px)",
-          pointerEvents: "none",
-        }}
+        className="oak-motion-enter absolute left-0 right-0 bottom-0 z-30 px-3"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 10px)", pointerEvents: "none" }}
       >
-        <div className="flex items-center justify-between gap-3">
-          {/* Size pills render an actual dot at the real brush size instead of
-              the words Thin/Medium/Thick — you can see what you're about to
-              draw with before committing a stroke to find out. */}
-          <div className="flex items-center gap-2" style={{ pointerEvents: "auto" }}>
-            {BRUSH_WIDTHS.map((w) => {
-              const selected = selectedWidthId === w.id;
-              const dot = Math.max(4, Math.round(w.value * (boxSize.w || 375)));
+        <div
+          className={`relative rounded-[26px] px-3 pt-2.5 pb-3 text-white ${GLASS_RIM}`}
+          style={{ ...glassDark, pointerEvents: "auto" }}
+        >
+          {/* Swatches. Picking one while erasing goes back to the pen — that's
+              what anyone tapping a colour means. */}
+          <div
+            role="radiogroup"
+            aria-label="Colour"
+            className="-mx-3 flex gap-2.5 overflow-x-auto px-3 py-1.5 [&::-webkit-scrollbar]:hidden"
+            style={{ opacity: isEraser ? 0.45 : 1 }}
+          >
+            {SWATCHES.map((c) => {
+              const selected = !isEraser && selectedColor === c.hex;
               return (
                 <button
-                  key={w.id}
-                  onClick={() => setSelectedWidthId(w.id)}
-                  aria-label={`${w.label} brush`}
-                  aria-pressed={selected}
-                  className="oak-motion-control shrink-0 flex items-center justify-center rounded-full active:scale-90"
+                  key={c.hex}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={c.name}
+                  onClick={() => {
+                    setSelectedColor(c.hex);
+                    if (isEraser) setBrushStyle("pen");
+                  }}
+                  className="oak-motion-control h-11 w-11 shrink-0 rounded-full active:scale-90"
                   style={{
-                    width: 38,
-                    height: 38,
-                    background: selected ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.08)",
-                    border: selected ? "1.5px solid #fff" : "1.5px solid transparent",
+                    background: c.hex,
+                    boxShadow: selected
+                      ? "0 0 0 3px rgba(14,14,15,0.9), 0 0 0 6px #fff"
+                      : "inset 0 0 0 1.5px rgba(255,255,255,0.35)",
+                    transform: selected ? "scale(0.86)" : undefined,
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          <div role="radiogroup" aria-label="Brush" className="mt-2 grid grid-cols-3 gap-2">
+            {BRUSH_STYLES.map(({ id, label, Icon }) => {
+              const selected = brushStyle === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setBrushStyle(id)}
+                  className="oak-motion-control flex h-11 items-center justify-center gap-1.5 rounded-full text-[15px] font-semibold active:scale-95"
+                  style={{
+                    background: selected ? "#fff" : "rgba(255,255,255,0.10)",
+                    color: selected ? "#000" : "#fff",
                   }}
                 >
-                  <span
-                    className="rounded-full"
-                    style={{
-                      width: Math.min(dot, 24),
-                      height: Math.min(dot, 24),
-                      background: isEraser ? "rgba(255,255,255,0.55)" : selectedColor,
-                      boxShadow: "0 0 0 1px rgba(0,0,0,0.25)",
-                    }}
-                  />
+                  <Icon size={17} />
+                  {label}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex items-center gap-2" style={{ pointerEvents: "auto" }}>
-            {BRUSH_STYLES.map((s) => (
+          <div className="mt-2.5 flex items-center gap-2">
+            <div role="radiogroup" aria-label="Brush size" className="flex items-center gap-1.5">
+              {BRUSH_WIDTHS.map((w) => {
+                const selected = selectedWidthId === w.id;
+                const dot = SIZE_DOT_PX[w.id] ?? 12;
+                const ink = isEraser ? "rgba(255,255,255,0.85)" : selectedColor;
+                return (
+                  <button
+                    key={w.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={`${w.label} brush`}
+                    onClick={() => setSelectedWidthId(w.id)}
+                    className="oak-motion-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:scale-90"
+                    style={{
+                      background: selected ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.06)",
+                      boxShadow: selected ? "inset 0 0 0 2px #fff" : undefined,
+                    }}
+                  >
+                    {/* The dot is the brush: its size, your colour, and the
+                        neon glow when neon is on. */}
+                    <span
+                      className="rounded-full"
+                      style={{
+                        width: dot,
+                        height: dot,
+                        background: isEraser ? "transparent" : ink,
+                        border: isEraser ? "2px dashed rgba(255,255,255,0.85)" : undefined,
+                        boxShadow:
+                          brushStyle === "neon"
+                            ? `0 0 ${dot * 0.6 + 4}px ${ink}`
+                            : "0 0 0 1px rgba(255,255,255,0.4)",
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
               <button
-                key={s.id}
-                onClick={() => setBrushStyle(s.id)}
-                aria-pressed={brushStyle === s.id}
-                className="oak-motion-control shrink-0 px-4 py-2 rounded-full text-xs font-medium active:scale-95"
-                style={{
-                  background: brushStyle === s.id ? "#fff" : "rgba(255,255,255,0.10)",
-                  color: brushStyle === s.id ? "#000" : "#fff",
-                }}
+                type="button"
+                onClick={handleRedo}
+                aria-label="Redo"
+                disabled={redoStack.length === 0}
+                className="oak-motion-control flex h-11 w-11 items-center justify-center rounded-full bg-white/10 active:scale-90 disabled:opacity-30"
               >
-                {s.label}
+                <Redo2 size={19} />
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                className="oak-motion-control flex h-11 items-center gap-1.5 rounded-full bg-white/15 pl-3.5 pr-4 text-[15px] font-semibold active:scale-95 disabled:opacity-30"
+              >
+                <Undo2 size={18} /> Undo
+              </button>
+            </div>
           </div>
         </div>
       </div>
