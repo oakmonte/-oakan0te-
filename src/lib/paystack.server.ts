@@ -185,3 +185,28 @@ export async function initiateTransfer(input: {
   });
   return { status: String(data.status), transferCode: String(data.transfer_code ?? "") };
 }
+
+/** What Paystack knows about a transfer reference (GET /transfer/verify).
+ *  `found: false` only when Paystack says it has no such transfer; anything
+ *  else it can't answer throws, so a caller never mistakes "couldn't ask" for
+ *  "never sent". */
+export async function lookupTransfer(
+  reference: string,
+): Promise<{ found: false } | { found: true; status: string }> {
+  const res = await fetch(`${BASE}/transfer/verify/${encodeURIComponent(reference)}`, {
+    headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
+  });
+  const payload = (await res.json().catch(() => null)) as {
+    status?: boolean;
+    message?: string;
+    data?: { status?: unknown };
+  } | null;
+  if (res.ok && payload?.status && payload.data) {
+    return { found: true, status: String(payload.data.status ?? "unknown") };
+  }
+  if (res.status === 404 || (res.status === 400 && /not found/i.test(payload?.message ?? ""))) {
+    return { found: false };
+  }
+  console.error("Paystack transfer verify", reference, res.status, payload?.message);
+  throw new Error(payload?.message ?? `Paystack ${res.status}`);
+}

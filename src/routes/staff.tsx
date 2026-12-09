@@ -19,6 +19,7 @@ type Me = { email: string | null; role: "admin" | "support" };
 const TABS = [
   { to: "/staff", label: "Inbox", exact: true },
   { to: "/staff/users", label: "Lookup", exact: false },
+  { to: "/staff/disputes", label: "Disputes & payouts", exact: false },
   { to: "/staff/new-store", label: "New store", exact: false },
 ] as const;
 

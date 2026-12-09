@@ -179,6 +179,43 @@ function plainUser(id: string) {
   };
 }
 
+const demoDisputes = {
+  canAct: true,
+  disputes: [
+    {
+      orderId: "9a8b7c6d-1111-4222-8333-444455556666",
+      store: { id: "s", name: "Kemi Wears", handle: "kemi-wears" },
+      buyer: { name: "Adaeze Okafor", email: "adaeze@example.com", guest: false },
+      status: "delivered",
+      itemsKobo: 2_000_000,
+      deliveryKobo: 150_000,
+      totalKobo: 2_150_000,
+      sellerShareKobo: 1_910_000,
+      paymentStatus: "confirmed",
+      deliveryMethod: "courier",
+      courierName: "GIG Logistics",
+      trackingUrl: null,
+      deliveredAt: ago(30),
+      reportedAt: ago(26),
+      report: "The dress came in a size 10, I ordered a 14. The seller isn't answering.",
+      hold: { held: true, reportUntil: ago(-18), dispute: { note: "Wrong size", at: ago(26) } },
+      payout: null,
+      actions: { release: true, refund: true, blocked: null },
+    },
+  ],
+  payouts: [
+    {
+      id: "0f8fad5b-d9cb-469f-a165-70867728950e",
+      orderId: "1a2b3c4d-5555-4666-8777-888899990000",
+      orderStatus: "delivered",
+      store: { id: "s", name: "Kemi Wears", handle: "kemi-wears" },
+      amountKobo: 955_000,
+      note: "Transfer failed; needs a manual retry",
+      createdAt: ago(50),
+    },
+  ],
+};
+
 export function demoResponse(path: string, init?: { method?: string; body?: unknown }): unknown {
   const url = new URL(path, "http://demo");
   const p = url.pathname;
@@ -248,6 +285,16 @@ export function demoResponse(path: string, init?: { method?: string; body?: unkn
         { id: "t4", name: "Snow", slug: "snow", preview_url: "" },
       ],
     };
+  }
+  if (p === "/api/staff/disputes") return demoDisputes;
+  if (p.startsWith("/api/staff/disputes/")) {
+    const action = (init?.body as { action?: string })?.action;
+    return action === "refund"
+      ? { ok: true, refund: { outcome: "refunded" }, totalKobo: 2_150_000 }
+      : { ok: true, payout: { status: "owed", amountKobo: 1_910_250, note: "Transfer pending" } };
+  }
+  if (p.startsWith("/api/staff/payouts/")) {
+    return { ok: true, outcome: "sent", note: "Transfer pending (TRF_demo)" };
   }
   if (p === "/api/staff/open-as")
     return { token_hash: "demo-token-not-real", email: "kemi@kemiwears.ng" };

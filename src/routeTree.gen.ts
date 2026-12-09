@@ -76,6 +76,7 @@ import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
 import { Route as ProfileUsernameRouteImport } from './routes/profile.$username'
 import { Route as ShopStoreUsernameRouteImport } from './routes/shop.$storeUsername'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
+import { Route as StaffDisputesRouteImport } from './routes/staff.disputes'
 import { Route as StaffNewStoreRouteImport } from './routes/staff.new-store'
 import { Route as StoreProfileStoreUsernameRouteImport } from './routes/store-profile.$storeUsername'
 import { Route as StoreIndexRouteImport } from './routes/store.index'
@@ -120,6 +121,7 @@ import { Route as ApiShippingReverseGeocodeRouteImport } from './routes/api.ship
 import { Route as ApiShopifyCallbackRouteImport } from './routes/api.shopify.callback'
 import { Route as ApiShopifyInstallRouteImport } from './routes/api.shopify.install'
 import { Route as ApiStaffDemoSplatRouteImport } from './routes/api.staff-demo.$'
+import { Route as ApiStaffDisputesRouteImport } from './routes/api.staff.disputes'
 import { Route as ApiStaffInboxRouteImport } from './routes/api.staff.inbox'
 import { Route as ApiStaffMeRouteImport } from './routes/api.staff.me'
 import { Route as ApiStaffOpenAsRouteImport } from './routes/api.staff.open-as'
@@ -160,11 +162,13 @@ import { Route as StoreProductsUploadRouteImport } from './routes/store.products
 import { Route as ApiOrdersOrderIdDeliveryFeeRouteImport } from './routes/api.orders.$orderId.delivery-fee'
 import { Route as ApiOrdersOrderIdProblemRouteImport } from './routes/api.orders.$orderId.problem'
 import { Route as ApiOrdersOrderIdReceivedRouteImport } from './routes/api.orders.$orderId.received'
+import { Route as ApiStaffDisputesOrderIdRouteImport } from './routes/api.staff.disputes.$orderId'
 import { Route as ApiStaffSupportUserIdRouteImport } from './routes/api.staff.support.$userId'
 import { Route as ApiStaffUsersUserIdRouteImport } from './routes/api.staff.users.$userId'
 import { Route as ApiStoreLocationsVerifyRouteImport } from './routes/api.store.locations.verify'
 import { Route as ApiStoreOffersOfferIdRouteImport } from './routes/api.store.offers.$offerId'
 import { Route as ApiStoreOrdersOrderIdRouteImport } from './routes/api.store.orders.$orderId'
+import { Route as ApiStaffPayoutsLedgerIdRetryRouteImport } from './routes/api.staff.payouts.$ledgerId.retry'
 import { Route as ApiStoreOrdersOrderIdDeclineRouteImport } from './routes/api.store.orders.$orderId.decline'
 import { Route as ApiStoreOrdersOrderIdSelfDeliverRouteImport } from './routes/api.store.orders.$orderId.self-deliver'
 import { Route as ApiStoreOrdersOrderIdShipRouteImport } from './routes/api.store.orders.$orderId.ship'
@@ -505,6 +509,11 @@ const StaffIndexRoute = StaffIndexRouteImport.update({
   path: '/',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffDisputesRoute = StaffDisputesRouteImport.update({
+  id: '/disputes',
+  path: '/disputes',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffNewStoreRoute = StaffNewStoreRouteImport.update({
   id: '/new-store',
   path: '/new-store',
@@ -727,6 +736,11 @@ const ApiStaffDemoSplatRoute = ApiStaffDemoSplatRouteImport.update({
   path: '/api/staff-demo/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStaffDisputesRoute = ApiStaffDisputesRouteImport.update({
+  id: '/api/staff/disputes',
+  path: '/api/staff/disputes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStaffInboxRoute = ApiStaffInboxRouteImport.update({
   id: '/api/staff/inbox',
   path: '/api/staff/inbox',
@@ -931,6 +945,11 @@ const ApiOrdersOrderIdReceivedRoute =
     path: '/received',
     getParentRoute: () => ApiOrdersOrderIdRoute,
   } as any)
+const ApiStaffDisputesOrderIdRoute = ApiStaffDisputesOrderIdRouteImport.update({
+  id: '/$orderId',
+  path: '/$orderId',
+  getParentRoute: () => ApiStaffDisputesRoute,
+} as any)
 const ApiStaffSupportUserIdRoute = ApiStaffSupportUserIdRouteImport.update({
   id: '/api/staff/support/$userId',
   path: '/api/staff/support/$userId',
@@ -956,6 +975,12 @@ const ApiStoreOrdersOrderIdRoute = ApiStoreOrdersOrderIdRouteImport.update({
   path: '/$orderId',
   getParentRoute: () => ApiStoreOrdersRoute,
 } as any)
+const ApiStaffPayoutsLedgerIdRetryRoute =
+  ApiStaffPayoutsLedgerIdRetryRouteImport.update({
+    id: '/api/staff/payouts/$ledgerId/retry',
+    path: '/api/staff/payouts/$ledgerId/retry',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiStoreOrdersOrderIdDeclineRoute =
   ApiStoreOrdersOrderIdDeclineRouteImport.update({
     id: '/decline',
@@ -1040,6 +1065,7 @@ export interface FileRoutesByFullPath {
   '/order/$orderId': typeof OrderOrderIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
+  '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
   '/store/collections': typeof StoreCollectionsRoute
@@ -1087,6 +1113,7 @@ export interface FileRoutesByFullPath {
   '/api/shopify/callback': typeof ApiShopifyCallbackRoute
   '/api/shopify/install': typeof ApiShopifyInstallRoute
   '/api/staff-demo/$': typeof ApiStaffDemoSplatRoute
+  '/api/staff/disputes': typeof ApiStaffDisputesRouteWithChildren
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
@@ -1127,11 +1154,13 @@ export interface FileRoutesByFullPath {
   '/api/orders/$orderId/delivery-fee': typeof ApiOrdersOrderIdDeliveryFeeRoute
   '/api/orders/$orderId/problem': typeof ApiOrdersOrderIdProblemRoute
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
+  '/api/staff/disputes/$orderId': typeof ApiStaffDisputesOrderIdRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
   '/api/store/locations/verify': typeof ApiStoreLocationsVerifyRoute
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
   '/api/store/orders/$orderId': typeof ApiStoreOrdersOrderIdRouteWithChildren
+  '/api/staff/payouts/$ledgerId/retry': typeof ApiStaffPayoutsLedgerIdRetryRoute
   '/api/store/orders/$orderId/decline': typeof ApiStoreOrdersOrderIdDeclineRoute
   '/api/store/orders/$orderId/self-deliver': typeof ApiStoreOrdersOrderIdSelfDeliverRoute
   '/api/store/orders/$orderId/ship': typeof ApiStoreOrdersOrderIdShipRoute
@@ -1197,6 +1226,7 @@ export interface FileRoutesByTo {
   '/order/$orderId': typeof OrderOrderIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
+  '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
   '/store/collections': typeof StoreCollectionsRoute
@@ -1244,6 +1274,7 @@ export interface FileRoutesByTo {
   '/api/shopify/callback': typeof ApiShopifyCallbackRoute
   '/api/shopify/install': typeof ApiShopifyInstallRoute
   '/api/staff-demo/$': typeof ApiStaffDemoSplatRoute
+  '/api/staff/disputes': typeof ApiStaffDisputesRouteWithChildren
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
@@ -1284,11 +1315,13 @@ export interface FileRoutesByTo {
   '/api/orders/$orderId/delivery-fee': typeof ApiOrdersOrderIdDeliveryFeeRoute
   '/api/orders/$orderId/problem': typeof ApiOrdersOrderIdProblemRoute
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
+  '/api/staff/disputes/$orderId': typeof ApiStaffDisputesOrderIdRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
   '/api/store/locations/verify': typeof ApiStoreLocationsVerifyRoute
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
   '/api/store/orders/$orderId': typeof ApiStoreOrdersOrderIdRouteWithChildren
+  '/api/staff/payouts/$ledgerId/retry': typeof ApiStaffPayoutsLedgerIdRetryRoute
   '/api/store/orders/$orderId/decline': typeof ApiStoreOrdersOrderIdDeclineRoute
   '/api/store/orders/$orderId/self-deliver': typeof ApiStoreOrdersOrderIdSelfDeliverRoute
   '/api/store/orders/$orderId/ship': typeof ApiStoreOrdersOrderIdShipRoute
@@ -1359,6 +1392,7 @@ export interface FileRoutesById {
   '/order/$orderId': typeof OrderOrderIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
+  '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
   '/store/collections': typeof StoreCollectionsRoute
@@ -1406,6 +1440,7 @@ export interface FileRoutesById {
   '/api/shopify/callback': typeof ApiShopifyCallbackRoute
   '/api/shopify/install': typeof ApiShopifyInstallRoute
   '/api/staff-demo/$': typeof ApiStaffDemoSplatRoute
+  '/api/staff/disputes': typeof ApiStaffDisputesRouteWithChildren
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
@@ -1446,11 +1481,13 @@ export interface FileRoutesById {
   '/api/orders/$orderId/delivery-fee': typeof ApiOrdersOrderIdDeliveryFeeRoute
   '/api/orders/$orderId/problem': typeof ApiOrdersOrderIdProblemRoute
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
+  '/api/staff/disputes/$orderId': typeof ApiStaffDisputesOrderIdRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
   '/api/store/locations/verify': typeof ApiStoreLocationsVerifyRoute
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
   '/api/store/orders/$orderId': typeof ApiStoreOrdersOrderIdRouteWithChildren
+  '/api/staff/payouts/$ledgerId/retry': typeof ApiStaffPayoutsLedgerIdRetryRoute
   '/api/store/orders/$orderId/decline': typeof ApiStoreOrdersOrderIdDeclineRoute
   '/api/store/orders/$orderId/self-deliver': typeof ApiStoreOrdersOrderIdSelfDeliverRoute
   '/api/store/orders/$orderId/ship': typeof ApiStoreOrdersOrderIdShipRoute
@@ -1522,6 +1559,7 @@ export interface FileRouteTypes {
     | '/order/$orderId'
     | '/profile/$username'
     | '/shop/$storeUsername'
+    | '/staff/disputes'
     | '/staff/new-store'
     | '/store-profile/$storeUsername'
     | '/store/collections'
@@ -1569,6 +1607,7 @@ export interface FileRouteTypes {
     | '/api/shopify/callback'
     | '/api/shopify/install'
     | '/api/staff-demo/$'
+    | '/api/staff/disputes'
     | '/api/staff/inbox'
     | '/api/staff/me'
     | '/api/staff/open-as'
@@ -1609,11 +1648,13 @@ export interface FileRouteTypes {
     | '/api/orders/$orderId/delivery-fee'
     | '/api/orders/$orderId/problem'
     | '/api/orders/$orderId/received'
+    | '/api/staff/disputes/$orderId'
     | '/api/staff/support/$userId'
     | '/api/staff/users/$userId'
     | '/api/store/locations/verify'
     | '/api/store/offers/$offerId'
     | '/api/store/orders/$orderId'
+    | '/api/staff/payouts/$ledgerId/retry'
     | '/api/store/orders/$orderId/decline'
     | '/api/store/orders/$orderId/self-deliver'
     | '/api/store/orders/$orderId/ship'
@@ -1679,6 +1720,7 @@ export interface FileRouteTypes {
     | '/order/$orderId'
     | '/profile/$username'
     | '/shop/$storeUsername'
+    | '/staff/disputes'
     | '/staff/new-store'
     | '/store-profile/$storeUsername'
     | '/store/collections'
@@ -1726,6 +1768,7 @@ export interface FileRouteTypes {
     | '/api/shopify/callback'
     | '/api/shopify/install'
     | '/api/staff-demo/$'
+    | '/api/staff/disputes'
     | '/api/staff/inbox'
     | '/api/staff/me'
     | '/api/staff/open-as'
@@ -1766,11 +1809,13 @@ export interface FileRouteTypes {
     | '/api/orders/$orderId/delivery-fee'
     | '/api/orders/$orderId/problem'
     | '/api/orders/$orderId/received'
+    | '/api/staff/disputes/$orderId'
     | '/api/staff/support/$userId'
     | '/api/staff/users/$userId'
     | '/api/store/locations/verify'
     | '/api/store/offers/$offerId'
     | '/api/store/orders/$orderId'
+    | '/api/staff/payouts/$ledgerId/retry'
     | '/api/store/orders/$orderId/decline'
     | '/api/store/orders/$orderId/self-deliver'
     | '/api/store/orders/$orderId/ship'
@@ -1840,6 +1885,7 @@ export interface FileRouteTypes {
     | '/order/$orderId'
     | '/profile/$username'
     | '/shop/$storeUsername'
+    | '/staff/disputes'
     | '/staff/new-store'
     | '/store-profile/$storeUsername'
     | '/store/collections'
@@ -1887,6 +1933,7 @@ export interface FileRouteTypes {
     | '/api/shopify/callback'
     | '/api/shopify/install'
     | '/api/staff-demo/$'
+    | '/api/staff/disputes'
     | '/api/staff/inbox'
     | '/api/staff/me'
     | '/api/staff/open-as'
@@ -1927,11 +1974,13 @@ export interface FileRouteTypes {
     | '/api/orders/$orderId/delivery-fee'
     | '/api/orders/$orderId/problem'
     | '/api/orders/$orderId/received'
+    | '/api/staff/disputes/$orderId'
     | '/api/staff/support/$userId'
     | '/api/staff/users/$userId'
     | '/api/store/locations/verify'
     | '/api/store/offers/$offerId'
     | '/api/store/orders/$orderId'
+    | '/api/staff/payouts/$ledgerId/retry'
     | '/api/store/orders/$orderId/decline'
     | '/api/store/orders/$orderId/self-deliver'
     | '/api/store/orders/$orderId/ship'
@@ -2025,6 +2074,7 @@ export interface RootRouteChildren {
   ApiShopifyCallbackRoute: typeof ApiShopifyCallbackRoute
   ApiShopifyInstallRoute: typeof ApiShopifyInstallRoute
   ApiStaffDemoSplatRoute: typeof ApiStaffDemoSplatRoute
+  ApiStaffDisputesRoute: typeof ApiStaffDisputesRouteWithChildren
   ApiStaffInboxRoute: typeof ApiStaffInboxRoute
   ApiStaffMeRoute: typeof ApiStaffMeRoute
   ApiStaffOpenAsRoute: typeof ApiStaffOpenAsRoute
@@ -2046,6 +2096,7 @@ export interface RootRouteChildren {
   ApiSupportMessagesStaffRoute: typeof ApiSupportMessagesStaffRoute
   ApiStaffSupportUserIdRoute: typeof ApiStaffSupportUserIdRoute
   ApiStoreLocationsVerifyRoute: typeof ApiStoreLocationsVerifyRoute
+  ApiStaffPayoutsLedgerIdRetryRoute: typeof ApiStaffPayoutsLedgerIdRetryRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2519,6 +2570,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffIndexRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/disputes': {
+      id: '/staff/disputes'
+      path: '/disputes'
+      fullPath: '/staff/disputes'
+      preLoaderRoute: typeof StaffDisputesRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/new-store': {
       id: '/staff/new-store'
       path: '/new-store'
@@ -2827,6 +2885,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStaffDemoSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/staff/disputes': {
+      id: '/api/staff/disputes'
+      path: '/api/staff/disputes'
+      fullPath: '/api/staff/disputes'
+      preLoaderRoute: typeof ApiStaffDisputesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/staff/inbox': {
       id: '/api/staff/inbox'
       path: '/api/staff/inbox'
@@ -3107,6 +3172,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOrdersOrderIdReceivedRouteImport
       parentRoute: typeof ApiOrdersOrderIdRoute
     }
+    '/api/staff/disputes/$orderId': {
+      id: '/api/staff/disputes/$orderId'
+      path: '/$orderId'
+      fullPath: '/api/staff/disputes/$orderId'
+      preLoaderRoute: typeof ApiStaffDisputesOrderIdRouteImport
+      parentRoute: typeof ApiStaffDisputesRoute
+    }
     '/api/staff/support/$userId': {
       id: '/api/staff/support/$userId'
       path: '/api/staff/support/$userId'
@@ -3141,6 +3213,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/store/orders/$orderId'
       preLoaderRoute: typeof ApiStoreOrdersOrderIdRouteImport
       parentRoute: typeof ApiStoreOrdersRoute
+    }
+    '/api/staff/payouts/$ledgerId/retry': {
+      id: '/api/staff/payouts/$ledgerId/retry'
+      path: '/api/staff/payouts/$ledgerId/retry'
+      fullPath: '/api/staff/payouts/$ledgerId/retry'
+      preLoaderRoute: typeof ApiStaffPayoutsLedgerIdRetryRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/store/orders/$orderId/decline': {
       id: '/api/store/orders/$orderId/decline'
@@ -3206,6 +3285,7 @@ const CreateRouteWithChildren =
   CreateRoute._addFileChildren(CreateRouteChildren)
 
 interface StaffRouteChildren {
+  StaffDisputesRoute: typeof StaffDisputesRoute
   StaffNewStoreRoute: typeof StaffNewStoreRoute
   StaffIndexRoute: typeof StaffIndexRoute
   StaffInboxUserIdRoute: typeof StaffInboxUserIdRoute
@@ -3214,6 +3294,7 @@ interface StaffRouteChildren {
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
+  StaffDisputesRoute: StaffDisputesRoute,
   StaffNewStoreRoute: StaffNewStoreRoute,
   StaffIndexRoute: StaffIndexRoute,
   StaffInboxUserIdRoute: StaffInboxUserIdRoute,
@@ -3319,6 +3400,17 @@ const ApiOrdersRouteChildren: ApiOrdersRouteChildren = {
 const ApiOrdersRouteWithChildren = ApiOrdersRoute._addFileChildren(
   ApiOrdersRouteChildren,
 )
+
+interface ApiStaffDisputesRouteChildren {
+  ApiStaffDisputesOrderIdRoute: typeof ApiStaffDisputesOrderIdRoute
+}
+
+const ApiStaffDisputesRouteChildren: ApiStaffDisputesRouteChildren = {
+  ApiStaffDisputesOrderIdRoute: ApiStaffDisputesOrderIdRoute,
+}
+
+const ApiStaffDisputesRouteWithChildren =
+  ApiStaffDisputesRoute._addFileChildren(ApiStaffDisputesRouteChildren)
 
 interface ApiStaffUsersRouteChildren {
   ApiStaffUsersUserIdRoute: typeof ApiStaffUsersUserIdRoute
@@ -3462,6 +3554,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiShopifyCallbackRoute: ApiShopifyCallbackRoute,
   ApiShopifyInstallRoute: ApiShopifyInstallRoute,
   ApiStaffDemoSplatRoute: ApiStaffDemoSplatRoute,
+  ApiStaffDisputesRoute: ApiStaffDisputesRouteWithChildren,
   ApiStaffInboxRoute: ApiStaffInboxRoute,
   ApiStaffMeRoute: ApiStaffMeRoute,
   ApiStaffOpenAsRoute: ApiStaffOpenAsRoute,
@@ -3483,6 +3576,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSupportMessagesStaffRoute: ApiSupportMessagesStaffRoute,
   ApiStaffSupportUserIdRoute: ApiStaffSupportUserIdRoute,
   ApiStoreLocationsVerifyRoute: ApiStoreLocationsVerifyRoute,
+  ApiStaffPayoutsLedgerIdRetryRoute: ApiStaffPayoutsLedgerIdRetryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

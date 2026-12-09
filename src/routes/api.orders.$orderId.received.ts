@@ -39,6 +39,11 @@ export const Route = createFileRoute("/api/orders/$orderId/received")({
           await releaseHeldPayout(order.id, "Confirmed by the buyer");
           return json({ ok: true });
         }
+        // Declined, or cancelled with a refund (a staff-settled dispute):
+        // nothing to release, and payOutOrder would refuse it anyway.
+        if (order.status === "declined" || order.status === "cancelled") {
+          return json({ error: "This order is closed." }, 409);
+        }
         if (order.status !== "shipped") {
           return json({ error: "This order hasn't been sent yet." }, 409);
         }
