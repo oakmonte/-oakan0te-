@@ -197,22 +197,25 @@ const ALL_THEMES: Theme[] = [
   colors: [...THEME_COLORS[theme.id], isDark(theme.background) ? "dark" : "light"],
 }));
 
-// Where a theme sits in the picker. The white themes lead (Diadem,
-// 2026-10-24), then Ice, with Motion Grid two after it (2026-10-10);
-// everything else keeps catalogue order.
-const PINNED: { id: ThemeId; index: number }[] = [
-  { id: "paper", index: 0 },
-  { id: "linen-white", index: 1 },
-  { id: "porcelain", index: 2 },
-  { id: "ice", index: 3 },
-  { id: "motion", index: 5 },
+// Where a theme sits in the picker: the most striking ones lead, in this
+// order, mixing light and dark so the first screen shows the range (Diadem,
+// 2026-12-09: "stack the most attractive ones first" -- this replaced the
+// white-themes-first order, which opened on plain Paper). Everything else
+// keeps catalogue order after them.
+const FEATURED: ThemeId[] = [
+  "linen-white",
+  "gilded",
+  "merlot",
+  "motion",
+  "lagos-night",
+  "burgundy",
+  "kente-gold",
+  "porcelain",
+  "espresso",
+  "navy-linen",
 ];
 
-export const THEMES: Theme[] = (() => {
-  const rest = ALL_THEMES.filter((t) => !PINNED.some((p) => p.id === t.id));
-  for (const { id, index } of PINNED) {
-    const theme = ALL_THEMES.find((t) => t.id === id);
-    if (theme) rest.splice(index, 0, theme);
-  }
-  return rest;
-})();
+export const THEMES: Theme[] = [
+  ...FEATURED.flatMap((id) => ALL_THEMES.filter((t) => t.id === id)),
+  ...ALL_THEMES.filter((t) => !FEATURED.includes(t.id)),
+];
