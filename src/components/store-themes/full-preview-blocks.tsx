@@ -904,10 +904,12 @@ const DEFAULT_ASPECT_RATIO = 4 / 5;
 const MIN_SLIDESHOW_ASPECT = 0.5;
 const MAX_SLIDESHOW_ASPECT = 1.91;
 
-/** An editable hero line while editing: a blue dashed box with a clearly
- *  readable placeholder, so "Add a headline" reads as something to tap. */
+/** An editable hero line while editing: a tinted box with a clearly
+ *  readable placeholder, so "Add a headline" reads as something to tap. No
+ *  dashed outline (Diadem, 2026-12-09: the box is visible enough without it);
+ *  the border stays, transparent, so the box keeps its size. */
 const HERO_FIELD_BOX =
-  "rounded-2xl border-2 border-dashed border-[#2151f5] bg-[#2151f5]/10 px-4 py-3 [&_input::placeholder]:opacity-85 [&_textarea::placeholder]:opacity-85";
+  "rounded-2xl border-2 border-transparent bg-[#2151f5]/10 px-4 py-3 [&_input::placeholder]:opacity-85 [&_textarea::placeholder]:opacity-85";
 /** Over the floating cards: a dark, blurred backdrop so the box and its
  *  placeholder read on any photo the ring turns behind it. */
 const HERO_FIELD_OVER_PHOTO = "bg-black/50 backdrop-blur-md";
