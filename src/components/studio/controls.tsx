@@ -1,6 +1,7 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useContext, type CSSProperties, type ReactNode } from "react";
 import { useArmed } from "./use-armed";
-import { Check, RotateCcw, Trash2 } from "lucide-react";
+import { PanelCancelContext } from "./panel-cancel";
+import { Check, RotateCcw, Trash2, X } from "lucide-react";
 
 // Shared chrome for the studio's bottom region.
 //
@@ -17,6 +18,8 @@ import { Check, RotateCcw, Trash2 } from "lucide-react";
 //   - labels 14-17px, white, not grey body copy; say what a thing does in two
 //     words on the control instead of a sentence under it;
 //   - Done is a word, not a tick; Reset is a word too, and separate from it;
+//   - X (top left) closes without keeping anything changed since the panel
+//     opened (Diadem, 2026-12-09); Done keeps it;
 //   - Delete takes two taps (DeleteButton), and stays away from the buttons
 //     people press most.
 
@@ -52,6 +55,7 @@ export function StudioSheet({
    *  tool uses it for content that can't go on a post. */
   doneDisabled?: boolean;
 }) {
+  const cancel = useContext(PanelCancelContext);
   return (
     // A layer over the editor, not part of it: the editor is pure black, so a
     // near-black sheet read as more of the same. A lighter surface, a lit top
@@ -65,7 +69,17 @@ export function StudioSheet({
           "inset 0 1px 0 rgba(255,255,255,0.16), 0 -10px 28px rgba(0,0,0,0.75), 0 -1px 0 rgba(0,0,0,0.9)",
       }}
     >
-      <div className="flex h-14 items-center gap-2 pl-5 pr-3">
+      <div className={`flex h-14 items-center gap-2 pr-3 ${cancel ? "pl-2" : "pl-5"}`}>
+        {cancel && (
+          <button
+            type="button"
+            onClick={cancel}
+            aria-label="Close without saving"
+            className="oak-motion-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/85 active:scale-95"
+          >
+            <X size={20} strokeWidth={2.25} />
+          </button>
+        )}
         <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold">{title}</h2>
         {onDelete && <HeaderDelete label={deleteLabel} onConfirm={onDelete} />}
         {headerAction}

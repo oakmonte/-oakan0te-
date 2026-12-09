@@ -27,6 +27,7 @@ import { AdjustPanel, FilterPanel } from "@/components/studio/panels/GradePanels
 import { SoundPanel } from "@/components/studio/panels/SoundPanel";
 import { CanvasPanel } from "@/components/studio/panels/CanvasPanel";
 import { CoverPanel, type CoverKind } from "@/components/studio/panels/CoverPanel";
+import { PanelCancelContext } from "@/components/studio/panel-cancel";
 import { CoverPhotoFrame } from "@/components/studio/CoverPhotoFrame";
 import { TextPanel } from "@/components/studio/panels/TextPanel";
 import { PinPanel } from "@/components/studio/panels/PinPanel";
@@ -174,8 +175,17 @@ export default function StudioEditor({
   });
   const exportedRef = useRef(false);
 
-  const { project, dispatch, undo, redo, canUndo, canRedo, beginHistoryGroup, endHistoryGroup } =
-    useStudioProject(startProject);
+  const {
+    project,
+    dispatch,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    beginHistoryGroup,
+    endHistoryGroup,
+    restore,
+  } = useStudioProject(startProject);
   const latestProject = useRef(project);
   latestProject.current = project;
   const parkRef = useRef(park);
@@ -355,6 +365,50 @@ export default function StudioEditor({
     () => ({ begin: beginHistoryGroup, end: endHistoryGroup }),
     [beginHistoryGroup, endHistoryGroup],
   );
+
+  // A panel's X closes it without keeping what it changed (Diadem,
+  // 2026-12-09), so the project -- and which thing was selected, and which
+  // cover was in use -- is noted each time a panel opens. Sound and its
+  // Voiceover page are one trip: going between them keeps the first note,
+  // so X from either puts back everything since Sound opened.
+  const panelSnapshot = useRef<{
+    project: StudioProject;
+    selection: StudioSelection;
+    coverUse: CoverKind;
+  } | null>(null);
+  const lastPanel = useRef<PanelId | null>(null);
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const coverUseRef = useRef(coverUse);
+  coverUseRef.current = coverUse;
+  useEffect(() => {
+    const before = lastPanel.current;
+    lastPanel.current = panel;
+    if (!panel) {
+      panelSnapshot.current = null;
+      return;
+    }
+    const sameTrip =
+      (before === "sound" && panel === "voiceover") ||
+      (before === "voiceover" && panel === "sound");
+    if (before === panel || (sameTrip && panelSnapshot.current)) return;
+    panelSnapshot.current = {
+      project: latestProject.current,
+      selection: selectionRef.current,
+      coverUse: coverUseRef.current,
+    };
+  }, [panel]);
+
+  const cancelPanel = useCallback(() => {
+    const snap = panelSnapshot.current;
+    if (snap) {
+      restore(snap.project);
+      setSelection(snap.selection);
+      setCoverUse(snap.coverUse);
+    }
+    setFilterPreviewId(null);
+    setPanel(null);
+  }, [restore]);
 
   // ---- timeline callbacks (stable — StudioTimeline is memoised) ------------
 
@@ -1423,7 +1477,9 @@ export default function StudioEditor({
           className="shrink-0"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 14px)" }}
         >
-          {bottom()}
+          <PanelCancelContext.Provider value={panel ? cancelPanel : null}>
+            {bottom()}
+          </PanelCancelContext.Provider>
         </div>
       )}
 

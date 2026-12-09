@@ -468,7 +468,7 @@ export const RAMP_SPEED = 0.4;
 
 const HISTORY_LIMIT = 60;
 
-type HistoryState = {
+export type HistoryState = {
   past: StudioProject[];
   present: StudioProject;
   future: StudioProject[];
@@ -481,9 +481,11 @@ type HistoryAction =
   | { type: "undo" }
   | { type: "redo" }
   | { type: "beginGroup" }
-  | { type: "endGroup" };
+  | { type: "endGroup" }
+  /** Put a whole earlier project back, as one undo step: a panel's X. */
+  | { type: "restore"; project: StudioProject };
 
-function historyReducer(state: HistoryState, action: HistoryAction): HistoryState {
+export function historyReducer(state: HistoryState, action: HistoryAction): HistoryState {
   switch (action.type) {
     case "do": {
       const next = studioReducer(state.present, action.action);
@@ -513,6 +515,15 @@ function historyReducer(state: HistoryState, action: HistoryAction): HistoryStat
         return { ...state, past: state.past.slice(0, -1), grouping: false };
       }
       return { ...state, grouping: false };
+    }
+    case "restore": {
+      if (action.project === state.present) return { ...state, grouping: false };
+      return {
+        past: [...state.past, state.present].slice(-HISTORY_LIMIT),
+        present: action.project,
+        future: [],
+        grouping: false,
+      };
     }
     case "undo": {
       if (state.past.length === 0) return state;
@@ -550,6 +561,8 @@ export type StudioStore = {
    *  into a single undo step. */
   beginHistoryGroup: () => void;
   endHistoryGroup: () => void;
+  /** Replace the project with an earlier one, undoably. */
+  restore: (project: StudioProject) => void;
 };
 
 export function useStudioProject(initial: StudioProject): StudioStore {
@@ -565,6 +578,7 @@ export function useStudioProject(initial: StudioProject): StudioStore {
   const redo = useCallback(() => send({ type: "redo" }), []);
   const beginHistoryGroup = useCallback(() => send({ type: "beginGroup" }), []);
   const endHistoryGroup = useCallback(() => send({ type: "endGroup" }), []);
+  const restore = useCallback((project: StudioProject) => send({ type: "restore", project }), []);
 
   return {
     project: state.present,
@@ -575,5 +589,6 @@ export function useStudioProject(initial: StudioProject): StudioStore {
     canRedo: state.future.length > 0,
     beginHistoryGroup,
     endHistoryGroup,
+    restore,
   };
 }
