@@ -67,3 +67,5 @@ $$;
 
 revoke all on function public.rider_note_try(text, integer) from public, anon, authenticated;
 revoke all on function public.rider_forget_try(bigint) from public, anon, authenticated;
+grant execute on function public.rider_note_try(text, integer) to service_role;
+grant execute on function public.rider_forget_try(bigint) to service_role;
