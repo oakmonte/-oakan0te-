@@ -1,6 +1,11 @@
-import { Loader2, Mic, Music4, Scissors, Sparkle, Unlink, Waves } from "lucide-react";
-import { EmptyHint, Pill, StudioSheet } from "../controls";
+import { AudioLines, Loader2, Mic, Music4, Scissors, Sparkles, Unlink } from "lucide-react";
+import { ActionButton, OptionTile, StudioSheet } from "../controls";
 import type { VideoClip } from "@/lib/studio/types";
+
+// Everything that adds or shapes sound, as three big doors and one tool.
+// It was six pills in a row that ran off the screen plus a sentence about
+// beats; now the three ways to add sound are always visible, and the beat
+// tool says what it will do next.
 
 export function SoundPanel({
   clip,
@@ -32,57 +37,60 @@ export function SoundPanel({
   detecting: boolean;
   onDone: () => void;
 }) {
+  const showDetach = !!clip && canDetach && !clip.audioDetached;
   return (
     <StudioSheet title="Sound" onDone={onDone}>
-      <div className="flex gap-2 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden">
-        <Pill onClick={onAddMusic} disabled={loading}>
-          <span className="flex items-center gap-1.5">
-            <Music4 size={13} /> Add music
-          </span>
-        </Pill>
-        <Pill onClick={onAddEffect} disabled={loading}>
-          <span className="flex items-center gap-1.5">
-            <Sparkle size={13} /> Add effect
-          </span>
-        </Pill>
-        <Pill onClick={onVoiceover}>
-          <span className="flex items-center gap-1.5">
-            <Mic size={13} /> Voiceover
-          </span>
-        </Pill>
-        <Pill onClick={onDetach} disabled={!clip || !canDetach || clip.audioDetached}>
-          <span className="flex items-center gap-1.5">
-            <Unlink size={13} /> Detach audio
-          </span>
-        </Pill>
-        <Pill onClick={onDetectBeats} disabled={detecting}>
-          <span className="flex items-center gap-1.5">
-            <Waves size={13} /> {detecting ? "Listening…" : "Find beats"}
-          </span>
-        </Pill>
-        <Pill onClick={onCutToBeats} disabled={beatCount === 0}>
-          <span className="flex items-center gap-1.5">
-            <Scissors size={13} /> Cut on beats
-          </span>
-        </Pill>
+      <div className="grid grid-cols-3 gap-2 pb-3">
+        <OptionTile
+          label="Music"
+          icon={loading ? <Loader2 size={22} className="animate-spin" /> : <Music4 size={22} />}
+          onClick={onAddMusic}
+          disabled={loading}
+        />
+        <OptionTile
+          label="Effects"
+          icon={<Sparkles size={22} />}
+          onClick={onAddEffect}
+          disabled={loading}
+        />
+        <OptionTile label="Voiceover" icon={<Mic size={22} />} onClick={onVoiceover} />
       </div>
 
       {loading && (
-        <p className="flex items-center gap-2 pb-3 text-[12px] text-white/70">
-          <Loader2 size={13} className="animate-spin" /> Getting the sound…
+        <p className="flex items-center justify-center gap-2 pb-3 text-[15px] text-white/85">
+          <Loader2 size={16} className="animate-spin" /> Getting the sound…
         </p>
       )}
 
-      {beatCount > 0 ? (
-        <p className="pb-3 text-[12px] text-white/60">
-          {beatCount} beats found{bpm ? ` · about ${bpm} BPM` : ""}. They are marked on the timeline
-          — &ldquo;Cut on beats&rdquo; splits the clip under the playhead at every one.
+      {/* Find first, then cut: the beats show on the timeline in between, so
+          the seller sees where the cuts will land before making them. */}
+      <div className={`grid gap-2 pb-1 ${showDetach ? "grid-cols-2" : "grid-cols-1"}`}>
+        {beatCount > 0 ? (
+          <ActionButton icon={<Scissors size={18} />} onClick={onCutToBeats}>
+            Cut on the beat
+          </ActionButton>
+        ) : (
+          <ActionButton
+            tone="secondary"
+            icon={
+              detecting ? <Loader2 size={18} className="animate-spin" /> : <AudioLines size={18} />
+            }
+            onClick={onDetectBeats}
+            disabled={detecting}
+          >
+            {detecting ? "Listening…" : "Find the beat"}
+          </ActionButton>
+        )}
+        {showDetach && (
+          <ActionButton tone="secondary" icon={<Unlink size={18} />} onClick={onDetach}>
+            Separate sound
+          </ActionButton>
+        )}
+      </div>
+      {beatCount > 0 && (
+        <p className="pb-2 pt-1 text-center text-[15px] text-white/85">
+          {beatCount} beats{bpm ? ` · ${bpm} BPM` : ""} marked on the timeline
         </p>
-      ) : (
-        <EmptyHint>
-          Add a track or detach a clip&rsquo;s audio, then find beats to cut an outfit change
-          exactly on the drop.
-        </EmptyHint>
       )}
     </StudioSheet>
   );

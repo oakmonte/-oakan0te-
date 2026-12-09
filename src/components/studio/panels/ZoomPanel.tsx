@@ -1,4 +1,5 @@
-import { Pill, StudioSheet } from "../controls";
+import { Ban, Focus, ZoomIn, ZoomOut } from "lucide-react";
+import { EmptyHint, OptionTile, StudioSheet } from "../controls";
 import { ZOOM_PRESETS, zoomPresetOf, type ClipZoom } from "@/lib/studio/render";
 import type { VideoClip } from "@/lib/studio/types";
 
@@ -6,6 +7,13 @@ import type { VideoClip } from "@/lib/studio/types";
 // or a fixed close-up that crops in on a video. A photo held for five seconds
 // with nothing moving reads as a slideshow; the same photo drifting in reads
 // as footage.
+
+const ICONS: Record<string, typeof Ban> = {
+  none: Ban,
+  in: ZoomIn,
+  out: ZoomOut,
+  close: Focus,
+};
 
 export function ZoomPanel({
   clip,
@@ -16,20 +24,34 @@ export function ZoomPanel({
   onZoom: (zoom: ClipZoom | undefined) => void;
   onDone: () => void;
 }) {
-  const current = clip ? zoomPresetOf(clip.zoom) : "none";
+  if (!clip) {
+    return (
+      <StudioSheet title="Zoom" onDone={onDone}>
+        <EmptyHint>Tap a clip on the timeline first.</EmptyHint>
+      </StudioSheet>
+    );
+  }
+  const current = zoomPresetOf(clip.zoom);
   return (
-    <StudioSheet title="Zoom" onDone={onDone}>
-      <div className="flex gap-2 overflow-x-auto pb-3 [&::-webkit-scrollbar]:hidden">
-        {ZOOM_PRESETS.map((preset) => (
-          <Pill
-            key={preset.id}
-            active={current === preset.id}
-            disabled={!clip}
-            onClick={() => onZoom(preset.zoom)}
-          >
-            {preset.label}
-          </Pill>
-        ))}
+    <StudioSheet
+      title="Zoom"
+      onDone={onDone}
+      onReset={() => onZoom(undefined)}
+      resetDisabled={current === "none"}
+    >
+      <div className="grid grid-cols-4 gap-2 pb-2">
+        {ZOOM_PRESETS.map((preset) => {
+          const Icon = ICONS[preset.id] ?? ZoomIn;
+          return (
+            <OptionTile
+              key={preset.id}
+              label={preset.label}
+              icon={<Icon size={22} />}
+              active={current === preset.id}
+              onClick={() => onZoom(preset.zoom)}
+            />
+          );
+        })}
       </div>
     </StudioSheet>
   );

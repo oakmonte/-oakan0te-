@@ -20,6 +20,12 @@ export const TIMELINE_HEIGHT =
   LAYER_TRACK_H +
   10;
 
+/** The timeline while a panel is open: the ruler and the video row, nothing
+ *  under them. A panel is tall enough to work with a thumb, and on a short
+ *  phone the full timeline as well left the preview -- the thing being edited
+ *  -- a sliver. The clips stay so the playhead can still be dragged. */
+export const TIMELINE_SHORT_HEIGHT = TRACK_TOP_PAD + RULER_H + VIDEO_TRACK_H + 10;
+
 /** Vertical centre of the video track, measured from the top of the timeline —
  *  what the pinned speaker and `+` buttons align to. */
 export const VIDEO_TRACK_CENTER = TRACK_TOP_PAD + RULER_H + VIDEO_TRACK_H / 2;

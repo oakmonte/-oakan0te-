@@ -22,14 +22,23 @@ async function shot(page: Page, name: string, project: string) {
   await page.screenshot({ path: `e2e/screens/studio/${project}-${name}.png` });
 }
 
-async function openEditor(page: Page) {
+async function openEditor(page: Page, clips = ["clip.jpg"]) {
   await page.goto("/create/studio");
   // A file set before React hydrates goes nowhere, and a cold dev server
   // takes a while to get there.
   await page.waitForLoadState("networkidle");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "From your phone" }).click();
-  await (await chooser).setFiles(file("clip.jpg"));
+  // Even then, the first run against a cold server can click a button whose
+  // handler isn't attached yet. Ask again rather than fail on it.
+  for (let attempt = 1; ; attempt++) {
+    const chooser = page.waitForEvent("filechooser", { timeout: 8_000 });
+    await page.getByRole("button", { name: "From your phone" }).click();
+    try {
+      await (await chooser).setFiles(clips.map(file));
+      break;
+    } catch (err) {
+      if (attempt === 3) throw err;
+    }
+  }
   await expect(page.getByRole("button", { name: "Cover" })).toBeVisible({ timeout: 20_000 });
 }
 
@@ -109,4 +118,74 @@ test("a cover photo goes out as the poster, cropped to the frame", async ({ page
   expect(size.r).toBeGreaterThan(150);
   expect(size.g).toBeLessThan(90);
   await shot(page, "cover-5-publish", info.project.name);
+});
+
+test("every panel", async ({ page }, info) => {
+  const p = info.project.name;
+  // Two clips, so there's a cut for a transition.
+  await openEditor(page, ["clip.jpg", "clip.jpg"]);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const done = () => button("Done").click();
+  await shot(page, "panel-00-toolbar", p);
+
+  await button("Sound").click();
+  await shot(page, "panel-01-sound", p);
+  await button("Voiceover").click();
+  await shot(page, "panel-02-voiceover", p);
+  await done();
+  await done();
+
+  await button("Text").click();
+  await page.getByLabel("Text to add").fill("Linen two-piece");
+  await shot(page, "panel-03-text-add", p);
+  await button("Add text").click();
+  await expect(page.getByRole("tab", { name: "Style" })).toBeVisible();
+  await page.getByLabel("Text", { exact: true }).blur();
+  await shot(page, "panel-04-text-style", p);
+  await page.getByRole("tab", { name: "Timing" }).click();
+  await shot(page, "panel-05-text-timing", p);
+  await page.getByRole("tab", { name: "Entrance" }).click();
+  await shot(page, "panel-06-text-entrance", p);
+  await button("Delete this text").click();
+  await expect(page.getByText("Delete?")).toBeVisible();
+  await shot(page, "panel-07-text-delete-armed", p);
+  await done();
+
+  const stickers = page.waitForEvent("filechooser");
+  await button("Stickers").click();
+  await (await stickers).setFiles(file("photo.jpg"));
+  await expect(page.getByRole("tab", { name: "Timing" })).toBeVisible();
+  await shot(page, "panel-08-sticker", p);
+  await done();
+
+  await button("Canvas").click();
+  const guides = button("Guides");
+  await guides.click();
+  await expect(guides).toHaveAttribute("aria-pressed", "true");
+  await shot(page, "panel-09-canvas", p);
+  await guides.click();
+  await done();
+
+  await button("Edit").click();
+  await expect(button("Speed")).toBeVisible();
+  await shot(page, "panel-10-clip-toolbar", p);
+  for (const [tool, name] of [
+    ["Speed", "11-speed"],
+    ["Volume", "12-volume"],
+    ["Filters", "13-filters"],
+    ["Adjust", "14-adjust"],
+    ["Zoom", "15-zoom"],
+  ] as const) {
+    await button(tool).click();
+    await shot(page, `panel-${name}`, p);
+    await done();
+  }
+  await button("Delete").click();
+  await shot(page, "panel-16-clip-delete-armed", p);
+  await page.waitForTimeout(3200);
+  await button("Move right").click();
+  await button("Transition").click();
+  await shot(page, "panel-17-transition", p);
+  await page.getByRole("button", { name: "Fade" }).click();
+  await shot(page, "panel-18-transition-picked", p);
 });
