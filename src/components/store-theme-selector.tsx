@@ -526,6 +526,10 @@ export function StoreThemeSelector() {
             setPreviewing(null);
             setRowsVersion((v) => v + 1);
           }}
+          onApply={() => {
+            void selectTheme(previewTheme.id);
+            markPicked();
+          }}
         />
       )}
 

@@ -1483,12 +1483,17 @@ export function ThemePreviewSheet({
   isSelected,
   onClose,
   onSelect,
+  onApply,
   initialMode = "view",
 }: {
   theme: Theme;
   isSelected: boolean;
   onClose: () => void;
   onSelect: () => void;
+  /** Makes this the store's theme without closing the sheet: Save does it
+   *  (Diadem, 2026-12-09 -- there's no separate "Use this theme" button in
+   *  here any more; saving your edits to a theme means you want it). */
+  onApply: () => void;
   /** Lets the theme grid send sellers straight into edit mode via its own
    * "Edit" button, without changing what the in-sheet Edit pill does. */
   initialMode?: "view" | "edit";
@@ -1768,7 +1773,11 @@ export function ThemePreviewSheet({
       }
       setEditState((es) => ({ ...es, history: [], future: [] }));
       setMode("view");
-      flashHint(null);
+      if (isSelected) flashHint(null);
+      else {
+        onApply();
+        flashHint(`Saved — your store now uses ${theme.name}`, 2500);
+      }
       then?.();
     });
   }
@@ -1930,20 +1939,15 @@ export function ThemePreviewSheet({
       <X size={22} />
     </button>
   );
-  const useThemeButton = (extra: string) => (
-    <button
-      type="button"
-      onClick={() => guardLeave("select")}
-      className={`h-11 shrink-0 rounded-full px-4 text-[14px] font-semibold whitespace-nowrap ${extra}`}
-      style={{
-        background: isSelected ? "rgba(255,255,255,0.12)" : theme.accent,
-        // Black text was fixed, so on a dark accent (Porcelain, Navy
-        // Linen, Monochrome's near-black) the main button read as blank.
-        color: isSelected ? "#fff" : readableTextColor(theme.accent),
-      }}
-    >
-      {isSelected ? "Selected" : "Use this theme"}
-    </button>
+  // No "Use this theme" here: Save puts the theme on the store. The right
+  // side of the phone header says so once it's the store's theme, and
+  // otherwise just balances the close button so the name stays centred.
+  const inUseBadge = isSelected ? (
+    <span className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-[13px] font-semibold text-white">
+      <Check size={15} strokeWidth={2.5} /> In use
+    </span>
+  ) : (
+    <span className="w-11 shrink-0" aria-hidden="true" />
   );
   // Phone / Desktop. Icon-only in the phone toolbar, where the edit controls
   // already fill the row; labelled in the side rail.
@@ -2092,7 +2096,7 @@ export function ThemePreviewSheet({
             {theme.eyebrow}
           </p>
         </div>
-        {useThemeButton("")}
+        {inUseBadge}
       </div>
 
       <aside className="hidden w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r border-white/10 px-4 py-4 sm:flex">
@@ -2105,7 +2109,11 @@ export function ThemePreviewSheet({
             </p>
           </div>
         </div>
-        {useThemeButton("w-full")}
+        {isSelected && (
+          <span className="flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-white/10 text-[14px] font-semibold text-white">
+            <Check size={15} strokeWidth={2.5} /> In use on your store
+          </span>
+        )}
         <div className="h-px shrink-0 bg-white/10" />
         <p className="-mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/40">
           Preview on
