@@ -56,10 +56,11 @@ export function surfaceForPathname(pathname: string): Surface {
   // black-at-the-edges bug (see --oak-edge below) needs data-surface too, or
   // iOS scroll-bounce and the true top/bottom edge still reveal body's black
   // default. Reported by Diadem on device, 2026-09-28.
-  // The rider's delivery page (/rider/<key>; /d/<key> is its old address,
+  // The rider's pages (/rider, /rider/<key>; /d/<key> is its old address,
   // which redirects there) is dressed like the landing page (Diadem,
   // 2026-12-09), so it's white the same way.
-  if (pathname.startsWith("/rider/") || pathname.startsWith("/d/")) return "marketing";
+  if (pathname === "/rider" || pathname.startsWith("/rider/") || pathname.startsWith("/d/"))
+    return "marketing";
   if (
     pathname === "/" ||
     pathname === "/sellers" ||

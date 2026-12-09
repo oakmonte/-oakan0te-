@@ -84,6 +84,7 @@ describe("surfaceForPathname", () => {
   });
 
   test("the rider's delivery page is white like the landing page", () => {
+    expect(surfaceForPathname("/rider")).toBe("marketing");
     expect(surfaceForPathname("/rider/AbCdEfGhIjKlMnOpQrStUv")).toBe("marketing");
     expect(surfaceForPathname("/d/AbCdEfGhIjKlMnOpQrStUv")).toBe("marketing");
     expect(surfaceForPathname("/data-deletion")).toBe(null);

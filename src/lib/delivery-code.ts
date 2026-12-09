@@ -77,6 +77,14 @@ export function isDeliveryCode(value: unknown): value is string {
   return typeof value === "string" && /^[0-9]{6}$/.test(value);
 }
 
+/** An order number as the rider typed it ("#6A4F81D5", "6a4f 81d5"), as the
+ *  8 hex characters order-status.ts shows, or null if it can't be one. */
+export function readOrderNumber(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.replace(/[#\s-]/g, "").toUpperCase();
+  return /^[0-9A-F]{8}$/.test(v) ? v : null;
+}
+
 export function isRiderKey(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{22}$/.test(value);
 }

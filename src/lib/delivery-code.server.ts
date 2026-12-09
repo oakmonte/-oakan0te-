@@ -131,6 +131,31 @@ async function loadByKey(riderKey: string): Promise<{ row: CodeRow; order: Rider
   }
 }
 
+/** The rider link for an order number (the 8 characters on receipts, which
+ *  are the start of the order's id), for a rider who opened oakmonte.store/rider
+ *  without a link. Only orders that have a delivery code; null when there's
+ *  none, or when two orders share the number (vanishingly rare -- the rider
+ *  then needs the link itself). */
+export async function riderKeyForOrderNumber(orderNumber: string): Promise<string | null> {
+  if (!/^[0-9A-F]{8}$/.test(orderNumber)) return null;
+  const lo = orderNumber.toLowerCase();
+  try {
+    // A uuid range covers every id starting with those 8 characters.
+    const { data: orders, error } = await supabaseAdmin
+      .from("orders")
+      .select("id")
+      .gte("id", `${lo}-0000-0000-0000-000000000000`)
+      .lte("id", `${lo}-ffff-ffff-ffff-ffffffffffff`)
+      .limit(2);
+    if (error || orders?.length !== 1) return null;
+    const row = await loadDeliveryCode(orders[0].id);
+    return row?.rider_key ?? null;
+  } catch (err) {
+    console.error("rider order lookup failed", err);
+    return null;
+  }
+}
+
 async function hasEvent(orderId: string, kind: string): Promise<boolean> {
   const { data } = await supabaseAdmin
     .from("order_events")

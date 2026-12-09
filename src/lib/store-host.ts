@@ -155,6 +155,8 @@ const BUYER_PATHS = new Set([
   "/terms",
   "/data-deletion",
   "/auth/callback",
+  // The rider's start page (order number in, rider page out).
+  "/rider",
 ]);
 
 export function isStorePath(pathname: string): boolean {

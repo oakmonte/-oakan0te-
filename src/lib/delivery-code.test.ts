@@ -13,6 +13,7 @@ import {
   reportDeadline,
   riderLink,
   sameCode,
+  readOrderNumber,
 } from "./delivery-code";
 
 describe("newDeliveryCode", () => {
@@ -114,5 +115,19 @@ describe("rider link and courier note", () => {
     expect(note).toContain(link.replace("https://", ""));
     expect(note).not.toMatch(/\b\d{4}\b|\b\d{6}\b/);
     expect(note.length).toBeLessThan(200);
+  });
+});
+
+describe("order number typed on /rider", () => {
+  test("takes it with or without # and spaces, any case", () => {
+    expect(readOrderNumber("#6A4F81D5")).toBe("6A4F81D5");
+    expect(readOrderNumber("6a4f 81d5")).toBe("6A4F81D5");
+    expect(readOrderNumber(" 6a4f-81d5 ")).toBe("6A4F81D5");
+  });
+  test("refuses anything that can't be one", () => {
+    expect(readOrderNumber("6A4F81D")).toBe(null);
+    expect(readOrderNumber("6A4F81D5X")).toBe(null);
+    expect(readOrderNumber("GHIJKLMN")).toBe(null);
+    expect(readOrderNumber(42)).toBe(null);
   });
 });

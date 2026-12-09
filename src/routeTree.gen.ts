@@ -55,6 +55,7 @@ import { Route as ApiOrdersRouteImport } from './routes/api.orders'
 import { Route as ApiPostMediaRouteImport } from './routes/api.post-media'
 import { Route as ApiPostVideoRouteImport } from './routes/api.post-video'
 import { Route as ApiPostsRouteImport } from './routes/api.posts'
+import { Route as ApiRiderLookupRouteImport } from './routes/api.rider-lookup'
 import { Route as ApiSoundFileRouteImport } from './routes/api.sound-file'
 import { Route as ApiSoundsRouteImport } from './routes/api.sounds'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
@@ -74,6 +75,7 @@ import { Route as LearnSlugRouteImport } from './routes/learn.$slug'
 import { Route as MessagesChatIdRouteImport } from './routes/messages_.$chatId'
 import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
 import { Route as ProfileUsernameRouteImport } from './routes/profile.$username'
+import { Route as RiderIndexRouteImport } from './routes/rider.index'
 import { Route as RiderKeyRouteImport } from './routes/rider.$key'
 import { Route as ShopStoreUsernameRouteImport } from './routes/shop.$storeUsername'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
@@ -405,6 +407,11 @@ const ApiPostsRoute = ApiPostsRouteImport.update({
   path: '/api/posts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRiderLookupRoute = ApiRiderLookupRouteImport.update({
+  id: '/api/rider-lookup',
+  path: '/api/rider-lookup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSoundFileRoute = ApiSoundFileRouteImport.update({
   id: '/api/sound-file',
   path: '/api/sound-file',
@@ -498,6 +505,11 @@ const OrderOrderIdRoute = OrderOrderIdRouteImport.update({
 const ProfileUsernameRoute = ProfileUsernameRouteImport.update({
   id: '/profile/$username',
   path: '/profile/$username',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RiderIndexRoute = RiderIndexRouteImport.update({
+  id: '/rider/',
+  path: '/rider/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RiderKeyRoute = RiderKeyRouteImport.update({
@@ -1053,6 +1065,7 @@ export interface FileRoutesByFullPath {
   '/api/post-media': typeof ApiPostMediaRoute
   '/api/post-video': typeof ApiPostVideoRoute
   '/api/posts': typeof ApiPostsRoute
+  '/api/rider-lookup': typeof ApiRiderLookupRoute
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -1088,6 +1101,7 @@ export interface FileRoutesByFullPath {
   '/store/theme': typeof StoreThemeRoute
   '/create/': typeof CreateIndexRoute
   '/learn/': typeof LearnIndexRoute
+  '/rider/': typeof RiderIndexRoute
   '/staff/': typeof StaffIndexRoute
   '/store/': typeof StoreIndexRoute
   '/$who/$code/admin': typeof WhoCodeAdminRoute
@@ -1216,6 +1230,7 @@ export interface FileRoutesByTo {
   '/api/post-media': typeof ApiPostMediaRoute
   '/api/post-video': typeof ApiPostVideoRoute
   '/api/posts': typeof ApiPostsRoute
+  '/api/rider-lookup': typeof ApiRiderLookupRoute
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -1250,6 +1265,7 @@ export interface FileRoutesByTo {
   '/store/theme': typeof StoreThemeRoute
   '/create': typeof CreateIndexRoute
   '/learn': typeof LearnIndexRoute
+  '/rider': typeof RiderIndexRoute
   '/staff': typeof StaffIndexRoute
   '/store': typeof StoreIndexRoute
   '/$who/$code/admin': typeof WhoCodeAdminRoute
@@ -1382,6 +1398,7 @@ export interface FileRoutesById {
   '/api/post-media': typeof ApiPostMediaRoute
   '/api/post-video': typeof ApiPostVideoRoute
   '/api/posts': typeof ApiPostsRoute
+  '/api/rider-lookup': typeof ApiRiderLookupRoute
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -1417,6 +1434,7 @@ export interface FileRoutesById {
   '/store/theme': typeof StoreThemeRoute
   '/create/': typeof CreateIndexRoute
   '/learn/': typeof LearnIndexRoute
+  '/rider/': typeof RiderIndexRoute
   '/staff/': typeof StaffIndexRoute
   '/store/': typeof StoreIndexRoute
   '/$who/$code/admin': typeof WhoCodeAdminRoute
@@ -1550,6 +1568,7 @@ export interface FileRouteTypes {
     | '/api/post-media'
     | '/api/post-video'
     | '/api/posts'
+    | '/api/rider-lookup'
     | '/api/sound-file'
     | '/api/sounds'
     | '/auth/callback'
@@ -1585,6 +1604,7 @@ export interface FileRouteTypes {
     | '/store/theme'
     | '/create/'
     | '/learn/'
+    | '/rider/'
     | '/staff/'
     | '/store/'
     | '/$who/$code/admin'
@@ -1713,6 +1733,7 @@ export interface FileRouteTypes {
     | '/api/post-media'
     | '/api/post-video'
     | '/api/posts'
+    | '/api/rider-lookup'
     | '/api/sound-file'
     | '/api/sounds'
     | '/auth/callback'
@@ -1747,6 +1768,7 @@ export interface FileRouteTypes {
     | '/store/theme'
     | '/create'
     | '/learn'
+    | '/rider'
     | '/staff'
     | '/store'
     | '/$who/$code/admin'
@@ -1878,6 +1900,7 @@ export interface FileRouteTypes {
     | '/api/post-media'
     | '/api/post-video'
     | '/api/posts'
+    | '/api/rider-lookup'
     | '/api/sound-file'
     | '/api/sounds'
     | '/auth/callback'
@@ -1913,6 +1936,7 @@ export interface FileRouteTypes {
     | '/store/theme'
     | '/create/'
     | '/learn/'
+    | '/rider/'
     | '/staff/'
     | '/store/'
     | '/$who/$code/admin'
@@ -2045,6 +2069,7 @@ export interface RootRouteChildren {
   ApiPostMediaRoute: typeof ApiPostMediaRoute
   ApiPostVideoRoute: typeof ApiPostVideoRoute
   ApiPostsRoute: typeof ApiPostsRoute
+  ApiRiderLookupRoute: typeof ApiRiderLookupRoute
   ApiSoundFileRoute: typeof ApiSoundFileRoute
   ApiSoundsRoute: typeof ApiSoundsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
@@ -2060,6 +2085,7 @@ export interface RootRouteChildren {
   ShopStoreUsernameRoute: typeof ShopStoreUsernameRoute
   StoreProfileStoreUsernameRoute: typeof StoreProfileStoreUsernameRoute
   LearnIndexRoute: typeof LearnIndexRoute
+  RiderIndexRoute: typeof RiderIndexRoute
   WhoCodeAdminRoute: typeof WhoCodeAdminRoute
   ApiAccountDeleteRoute: typeof ApiAccountDeleteRoute
   ApiBumpaConnectRoute: typeof ApiBumpaConnectRoute
@@ -2436,6 +2462,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPostsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/rider-lookup': {
+      id: '/api/rider-lookup'
+      path: '/api/rider-lookup'
+      fullPath: '/api/rider-lookup'
+      preLoaderRoute: typeof ApiRiderLookupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/sound-file': {
       id: '/api/sound-file'
       path: '/api/sound-file'
@@ -2567,6 +2600,13 @@ declare module '@tanstack/react-router' {
       path: '/profile/$username'
       fullPath: '/profile/$username'
       preLoaderRoute: typeof ProfileUsernameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rider/': {
+      id: '/rider/'
+      path: '/rider'
+      fullPath: '/rider/'
+      preLoaderRoute: typeof RiderIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rider/$key': {
@@ -3533,6 +3573,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPostMediaRoute: ApiPostMediaRoute,
   ApiPostVideoRoute: ApiPostVideoRoute,
   ApiPostsRoute: ApiPostsRoute,
+  ApiRiderLookupRoute: ApiRiderLookupRoute,
   ApiSoundFileRoute: ApiSoundFileRoute,
   ApiSoundsRoute: ApiSoundsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
@@ -3548,6 +3589,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopStoreUsernameRoute: ShopStoreUsernameRoute,
   StoreProfileStoreUsernameRoute: StoreProfileStoreUsernameRoute,
   LearnIndexRoute: LearnIndexRoute,
+  RiderIndexRoute: RiderIndexRoute,
   WhoCodeAdminRoute: WhoCodeAdminRoute,
   ApiAccountDeleteRoute: ApiAccountDeleteRoute,
   ApiBumpaConnectRoute: ApiBumpaConnectRoute,
