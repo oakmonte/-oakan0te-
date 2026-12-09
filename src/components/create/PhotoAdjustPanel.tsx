@@ -1,20 +1,49 @@
-import { useEffect, useRef } from "react";
-import { RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Aperture,
+  Contrast,
+  Droplet,
+  Moon,
+  Sun,
+  SunDim,
+  Thermometer,
+  type LucideIcon,
+} from "lucide-react";
 import {
   ADJUST_CONTROLS,
   NEUTRAL_ADJUST,
   isNeutralAdjust,
   type PhotoAdjust,
 } from "@/lib/photo-adjust";
+import { StudioSheet, StudioSlider } from "@/components/studio/controls";
+import { useOverlayHistory } from "@/hooks/use-overlay-history";
 
-/** The Adjust tool's sliders. A bottom sheet rather than an overlay because
- *  there's nothing on the frame to place or drag — you change a number and
- *  watch the photo behind it, so the sheet stays as short as it can and the
- *  media keeps as much of the screen as possible.
+const ICONS: Record<keyof PhotoAdjust, LucideIcon> = {
+  exposure: Sun,
+  contrast: Contrast,
+  highlights: SunDim,
+  shadows: Moon,
+  temperature: Thermometer,
+  vibrance: Droplet,
+  vignette: Aperture,
+};
+
+const signed = (v: number) => (v > 0 ? `+${v}` : String(v));
+
+/** The Adjust tool. A bottom sheet rather than an overlay because there's
+ *  nothing on the frame to place or drag — you change a number and watch the
+ *  photo behind it, so the sheet stays as short as it can and the media keeps
+ *  as much of the screen as possible.
  *
- *  Every slider is bipolar and centre-detented at 0, which is what makes
- *  "back to untouched" a thing you can find with your thumb rather than only
- *  through Reset. */
+ *  One setting at a time, the same shape as the video editor's Adjust (see
+ *  studio/panels/GradePanels.tsx): a row of tiles, each showing its value once
+ *  it's been moved, over one full-size slider for the tile picked. Seven
+ *  sliders stacked took most of the screen, and the photo being adjusted
+ *  shrank to a stamp above them.
+ *
+ *  Every slider but Vignette is bipolar and lit from 0, so "back to untouched"
+ *  is a place you can see; each has its own reset once it's moved, and the
+ *  header's Reset puts all of them back. */
 export default function PhotoAdjustPanel({
   open,
   value,
@@ -34,6 +63,10 @@ export default function PhotoAdjustPanel({
   onHeightChange?: (height: number) => void;
 }) {
   const sheetRef = useRef<HTMLDivElement>(null);
+  const [key, setKey] = useState<keyof PhotoAdjust>("exposure");
+
+  // The back gesture closes the sheet instead of leaving the editor.
+  useOverlayHistory(open, onClose);
 
   useEffect(() => {
     if (!open || !onHeightChange) return;
@@ -48,58 +81,60 @@ export default function PhotoAdjustPanel({
 
   if (!open) return null;
 
+  const control = ADJUST_CONTROLS.find((c) => c.key === key) ?? ADJUST_CONTROLS[0];
+  const min = control.min ?? -100;
+
   return (
     <div className="absolute inset-x-0 bottom-0 z-40">
       <div className="absolute inset-0 -top-[100vh]" onClick={onClose} />
-      <div
-        ref={sheetRef}
-        className="oak-motion-enter relative rounded-t-[14px] px-5 pt-3"
-        style={{
-          background: "rgba(28,28,30,0.94)",
-          backdropFilter: "blur(20px)",
-          paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)",
-        }}
-      >
-        <div className="flex items-center justify-between pb-1">
-          <span className="text-[14px] font-semibold text-white">Adjust</span>
-          <button
-            type="button"
-            onClick={() => onChange(NEUTRAL_ADJUST)}
-            disabled={isNeutralAdjust(value)}
-            className="flex items-center gap-1.5 text-[12px] font-medium text-white/70 active:scale-95 disabled:opacity-30"
-          >
-            <RotateCcw size={13} /> Reset
-          </button>
-        </div>
-
-        {ADJUST_CONTROLS.map(({ key, label, min }) => (
-          <div key={key} className="py-1.5">
-            <div className="flex items-center justify-between pb-1">
-              <span className="text-[12px] text-white/60">{label}</span>
-              <span className="text-[12px] font-medium tabular-nums text-white">
-                {value[key] > 0 ? `+${value[key]}` : value[key]}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={min ?? -100}
-              max={100}
-              step={1}
-              value={value[key]}
-              onChange={(e) => onChange({ ...value, [key]: Number(e.target.value) })}
-              aria-label={label}
-              className="oak-adjust-range w-full"
-            />
-          </div>
-        ))}
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-3 w-full rounded-full bg-white py-2.5 text-[13px] font-semibold text-black active:scale-[0.98]"
+      <div ref={sheetRef} className="oak-motion-enter relative">
+        <StudioSheet
+          title="Adjust"
+          onDone={onClose}
+          onReset={() => onChange(NEUTRAL_ADJUST)}
+          resetDisabled={isNeutralAdjust(value)}
+          footer={<div aria-hidden style={{ height: "max(env(safe-area-inset-bottom), 12px)" }} />}
         >
-          Done
-        </button>
+          <div
+            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-3 [&::-webkit-scrollbar]:hidden"
+            style={{ scrollbarWidth: "none" }}
+          >
+            {ADJUST_CONTROLS.map((c) => {
+              const Icon = ICONS[c.key];
+              const active = c.key === key;
+              const moved = value[c.key] !== NEUTRAL_ADJUST[c.key];
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={moved ? `${c.label}, ${signed(value[c.key])}` : c.label}
+                  onClick={() => setKey(c.key)}
+                  className="oak-motion-control flex h-[68px] w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl active:scale-95"
+                  style={{
+                    background: active ? "#fff" : "rgba(255,255,255,0.08)",
+                    color: active ? "#000" : "#fff",
+                  }}
+                >
+                  <Icon size={21} />
+                  <span className="text-[14px] font-semibold leading-none tabular-nums">
+                    {moved ? signed(value[c.key]) : c.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <StudioSlider
+            label={control.label}
+            value={value[control.key]}
+            min={min}
+            max={100}
+            origin={NEUTRAL_ADJUST[control.key]}
+            resetTo={NEUTRAL_ADJUST[control.key]}
+            format={min < 0 ? signed : undefined}
+            onChange={(v) => onChange({ ...value, [control.key]: v })}
+          />
+        </StudioSheet>
       </div>
     </div>
   );
