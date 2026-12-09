@@ -121,7 +121,10 @@ async function shrinkVideo(blob: Blob): Promise<Blob> {
     // so it's converted -- where this browser can encode AAC at all; if it
     // can't, the original track is the best available.
     const audioTrack = await input.getPrimaryAudioTrack();
-    const toAac = !!audioTrack && audioTrack.codec !== "aac" && (await canEncodeAudio("aac"));
+    const toAac =
+      !!audioTrack &&
+      audioTrack.codec !== "aac" &&
+      (await canEncodeAudio("aac").catch(() => false));
 
     const target = new BufferTarget();
     const conversion = await Conversion.init({

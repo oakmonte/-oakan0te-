@@ -528,6 +528,49 @@ function isPlainSingleClip(project: StudioProject, sources: SourceMap): boolean 
   return !project.masterMuted && clipIsPlain(clip);
 }
 
+/** The first video codec this device can encode at this size.
+ *
+ *  The capability check is VideoEncoder.isConfigSupported, which Safari can
+ *  answer with a bare TypeError ("Type error") rather than "no" -- seen on an
+ *  edited 34-second timeline, on both the first try and the smaller retry,
+ *  and the check's rejected promise stays cached for the page's life, so
+ *  "Try again" failed the same way. A check that throws says nothing about
+ *  whether encoding works, so fall back to the codec every phone encodes
+ *  (H.264) and let the real encoder have its say. */
+async function pickVideoCodec(
+  codecs: Parameters<typeof getFirstEncodableVideoCodec>[0],
+  width: number,
+  height: number,
+) {
+  try {
+    return await getFirstEncodableVideoCodec(codecs, { width, height, quality: QUALITY_HIGH });
+  } catch (err) {
+    console.warn(`Studio: video codec check threw at ${width}x${height}; trying avc directly`, err);
+    return codecs.includes("avc") ? ("avc" as const) : (codecs[0] ?? null);
+  }
+}
+
+/** The audio twin of pickVideoCodec: AAC when the check itself throws. */
+async function pickAudioCodec(
+  codecs: Parameters<typeof getFirstEncodableAudioCodec>[0],
+  numberOfChannels: number,
+  sampleRate: number,
+) {
+  try {
+    return await getFirstEncodableAudioCodec(codecs, {
+      numberOfChannels,
+      sampleRate,
+      quality: QUALITY_HIGH,
+    });
+  } catch (err) {
+    console.warn(
+      `Studio: audio codec check threw (${numberOfChannels}ch ${sampleRate}Hz); trying aac directly`,
+      err,
+    );
+    return codecs.includes("aac") ? ("aac" as const) : (codecs[0] ?? null);
+  }
+}
+
 async function encodeTimeline(
   project: StudioProject,
   sources: SourceMap,
@@ -543,12 +586,10 @@ async function encodeTimeline(
   const format = new Mp4OutputFormat();
   const muxer = new Output({ format, target });
 
-  const videoCodec = await getFirstEncodableVideoCodec(format.getSupportedVideoCodecs(), {
-    width,
-    height,
-    quality: QUALITY_HIGH,
-  });
-  if (!videoCodec) throw new Error("No encodable video codec available on this device");
+  const videoCodec = await pickVideoCodec(format.getSupportedVideoCodecs(), width, height);
+  if (!videoCodec) {
+    throw new Error(`No encodable video codec available on this device (${width}x${height})`);
+  }
 
   // Only pin the grading canvas to the CPU when something is actually graded.
   // The pixel pass costs about 20ms a frame at 540x960, but the readback it
@@ -568,11 +609,11 @@ async function encodeTimeline(
 
   let audioSource: AudioBufferSource | null = null;
   if (mixed) {
-    const audioCodec = await getFirstEncodableAudioCodec(format.getSupportedAudioCodecs(), {
-      numberOfChannels: mixed.numberOfChannels,
-      sampleRate: mixed.sampleRate,
-      quality: QUALITY_HIGH,
-    });
+    const audioCodec = await pickAudioCodec(
+      format.getSupportedAudioCodecs(),
+      mixed.numberOfChannels,
+      mixed.sampleRate,
+    );
     if (audioCodec) {
       audioSource = new AudioBufferSource({ codec: audioCodec, quality: QUALITY_HIGH });
       muxer.addAudioTrack(audioSource);
