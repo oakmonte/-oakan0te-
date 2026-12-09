@@ -1267,7 +1267,7 @@ function EditProduct() {
           </div>
         )}
 
-        <div className="mx-4 mt-4 rounded-3xl border border-gray-300 bg-white overflow-hidden divide-y divide-gray-300">
+        <div className="mx-4 mt-4 rounded-3xl border border-gray-300 bg-white overflow-hidden">
           <button
             type="button"
             onClick={() => setCollectionsSheetOpen(true)}
@@ -1286,11 +1286,13 @@ function EditProduct() {
               <ChevronRight size={16} className="text-sd-ink-faint" />
             </span>
           </button>
-          {/* Link content: the posts and drafts this product shows on (the
+        </div>
+        {/* Link content: the posts and drafts this product shows on (the
               feed's linked products). Not while the setup checklist walks a
               new seller through their first product -- there's no content to
               link yet, and posting comes as a later step. */}
-          {!checklist && (
+        {!checklist && (
+          <div className="mx-4 mt-4 rounded-3xl border border-gray-300 bg-white overflow-hidden">
             <button
               type="button"
               onClick={() => setLinkContentOpen(true)}
@@ -1309,25 +1311,29 @@ function EditProduct() {
                 <ChevronRight size={16} className="text-sd-ink-faint" />
               </span>
             </button>
-          )}
-          {/* Off for now -- see product-form-flags.ts. */}
-          {TAGS_ENABLED && (
-            <StubRow
-              icon={<Hash size={18} />}
-              label="Tags"
-              isLast
-              onClick={() => setTagsSheetOpen(true)}
-            />
-          )}
-          {NECESSITIES_ENABLED && (
-            <StubRow
-              icon={<ListChecks size={18} />}
-              label="Necessities"
-              isLast
-              onClick={() => setNecessitiesSheetOpen(true)}
-            />
-          )}
-        </div>
+          </div>
+        )}
+        {/* Off for now -- see product-form-flags.ts. */}
+        {(TAGS_ENABLED || NECESSITIES_ENABLED) && (
+          <div className="mx-4 mt-4 rounded-3xl border border-gray-300 bg-white overflow-hidden divide-y divide-gray-300">
+            {TAGS_ENABLED && (
+              <StubRow
+                icon={<Hash size={18} />}
+                label="Tags"
+                isLast
+                onClick={() => setTagsSheetOpen(true)}
+              />
+            )}
+            {NECESSITIES_ENABLED && (
+              <StubRow
+                icon={<ListChecks size={18} />}
+                label="Necessities"
+                isLast
+                onClick={() => setNecessitiesSheetOpen(true)}
+              />
+            )}
+          </div>
+        )}
 
         {categoryPickerOpen && (
           <CategoryPicker

@@ -1,17 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { useMotionValue } from "framer-motion";
 import { PageSheet } from "@/components/PageSheet";
 import { Check, ImageIcon, Play, X } from "lucide-react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { markEmptyContentSeen } from "@/lib/own-content";
+import { ProfileTabStrip } from "@/components/profile/ProfileTabStrip";
+import { TabPager } from "@/components/profile/TabPager";
+import { PERSONAL_TABS } from "@/components/profile/profile-tabs";
 
 // Product-side counterpart to LinkProductsSheet.tsx (the post-side "link
 // products" sheet) — both write to post_product_tags, so a link made here
 // shows up immediately over there (the post reads as already tagged with
-// this product) and vice versa. Posts and drafts are shown as two separate
-// sections rather than one mixed list, on purpose — they're different
-// things to a seller (one's live, one isn't) and mixing them reads as one
-// undifferentiated pile.
+// this product) and vice versa. Laid out like the seller's own profile: the
+// same two-icon tab strip (posts, drafts), swiped side to side, over the same
+// 3-column grid of thumbnails -- tap a tile to link or unlink it. Posts and
+// drafts stay two separate pages, on purpose: they're different things to a
+// seller (one's live, one isn't) and mixing them reads as one pile.
 type Row = {
   id: string;
   caption: string | null;
@@ -19,6 +24,9 @@ type Row = {
   thumbnail_url: string | null;
   media_type: string | null;
 };
+
+// Posts, then drafts: the same order as the profile's own strip.
+const PAGES = PERSONAL_TABS.filter((t) => t.key === "posts" || t.key === "drafts");
 
 export function LinkContentSheet({
   linkedIds,
@@ -33,6 +41,9 @@ export function LinkContentSheet({
   const [posts, setPosts] = useState<Row[] | null>(null);
   const [drafts, setDrafts] = useState<Row[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set(linkedIds));
+  const [tab, setTab] = useState(0);
+  const pagerX = useMotionValue(0);
+  const [pageWidth, setPageWidth] = useState(0);
 
   useEffect(() => {
     if (sessionLoading) return;
@@ -42,17 +53,18 @@ export function LinkContentSheet({
       return;
     }
     let cancelled = false;
-    const base = supabase
+
+    supabase
       .from("posts")
       .select("id, caption, media_url, thumbnail_url, media_type")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
-
-    base.eq("status", "published").then(({ data, error }) => {
-      if (cancelled) return;
-      if (error) console.error("LinkContentSheet: failed to load posts", error);
-      setPosts(data ?? []);
-    });
+      .eq("status", "published")
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) console.error("LinkContentSheet: failed to load posts", error);
+        setPosts(data ?? []);
+      });
 
     supabase
       .from("posts")
@@ -97,110 +109,147 @@ export function LinkContentSheet({
       className="sheet-column bg-white flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
     >
       <div className="sticky top-0 z-20 shrink-0 bg-white/95 backdrop-blur border-b border-gray-300 px-4 h-14 flex items-center justify-between">
-        <button onClick={onClose} type="button" className="p-1 -ml-1">
+        <button
+          onClick={onClose}
+          type="button"
+          aria-label="Close"
+          className="-ml-2 flex h-11 w-11 items-center justify-center"
+        >
           <X size={20} className="text-gray-500" />
         </button>
         <span className="font-semibold text-[15px] absolute left-1/2 -translate-x-1/2">
           Link content
         </span>
-        <span className="w-5" />
+        <button
+          onClick={onClose}
+          type="button"
+          className="-mr-2 flex h-11 items-center px-3 text-[15px] font-semibold text-gray-900"
+        >
+          {selected.size > 0 ? `Done (${selected.size})` : "Done"}
+        </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-8">
-        {loading ? (
-          <p className="py-16 text-center text-sm text-gray-400">Loading…</p>
-        ) : hasNothing ? (
-          // Nothing to link to yet — the seller can just leave, not get
-          // funneled into making a post from inside the product form.
-          <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-            <ImageIcon size={28} className="text-gray-300" />
-            <p className="text-sm text-gray-400">
-              No posts or drafts yet. Make one first, then come back to link it here.
-            </p>
+      {loading ? (
+        <p className="py-16 text-center text-sm text-gray-400">Loading…</p>
+      ) : hasNothing ? (
+        // Nothing to link to yet — the seller can just leave, not get
+        // funneled into making a post from inside the product form.
+        <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+          <ImageIcon size={28} className="text-gray-300" />
+          <p className="text-sm text-gray-400">
+            No posts or drafts yet. Make one first, then come back to link it here.
+          </p>
+        </div>
+      ) : (
+        // The profile's tab icons are drawn in a light-on-dark token; this
+        // sheet is light, so the token is set dark here for the strip only.
+        <div
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8"
+          style={{ "--color-chat-text": "#0a0a0a" } as CSSProperties}
+        >
+          <div className="border-b border-gray-300">
+            <ProfileTabStrip
+              activeTab={PAGES[tab].key}
+              onSelect={(key) =>
+                setTab(
+                  Math.max(
+                    0,
+                    PAGES.findIndex((t) => t.key === key),
+                  ),
+                )
+              }
+              pagerX={pagerX}
+              pageWidth={pageWidth}
+              tabs={PAGES}
+            />
           </div>
-        ) : (
-          <>
-            <ContentSection
-              label="Posts"
-              rows={posts ?? []}
-              selected={selected}
-              onToggle={toggle}
-              emptyCopy="No published posts yet."
-            />
-            <ContentSection
-              label="Drafts"
-              rows={drafts ?? []}
-              selected={selected}
-              onToggle={toggle}
-              emptyCopy="No drafts yet."
-            />
-          </>
-        )}
-      </div>
+          <TabPager
+            index={tab}
+            count={PAGES.length}
+            onIndexChange={setTab}
+            x={pagerX}
+            onPageWidth={setPageWidth}
+            minHeight="60dvh"
+          >
+            {[
+              <ContentGrid
+                key="posts"
+                rows={posts ?? []}
+                selected={selected}
+                onToggle={toggle}
+                emptyCopy="No published posts yet."
+              />,
+              <ContentGrid
+                key="drafts"
+                rows={drafts ?? []}
+                selected={selected}
+                onToggle={toggle}
+                emptyCopy="No drafts yet."
+              />,
+            ]}
+          </TabPager>
+        </div>
+      )}
     </PageSheet>
   );
 }
 
-function ContentSection({
-  label,
+/** The profile's grid: 3 columns of 3:4 thumbnails with hairline gaps. A
+ *  chosen tile is dimmed with a filled tick (black, like every selected state
+ *  in this form), readable across the grid, and the whole tile is the tap
+ *  target. */
+function ContentGrid({
   rows,
   selected,
   onToggle,
   emptyCopy,
 }: {
-  label: string;
   rows: Row[];
   selected: Set<string>;
   onToggle: (id: string) => void;
   emptyCopy: string;
 }) {
+  if (rows.length === 0) {
+    return <p className="px-4 py-16 text-center text-sm text-gray-400">{emptyCopy}</p>;
+  }
   return (
-    <div className="border-b-8 border-gray-300">
-      <p className="px-4 pt-4 pb-1 text-xs font-semibold text-gray-400 uppercase tracking-wide">
-        {label}
-      </p>
-      {rows.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-gray-400">{emptyCopy}</p>
-      ) : (
-        <div className="pb-2">
-          {rows.map((row) => {
-            const isSelected = selected.has(row.id);
-            const isVideo = row.media_type === "video";
-            return (
-              <button
-                key={row.id}
-                type="button"
-                onClick={() => onToggle(row.id)}
-                aria-pressed={isSelected}
-                className="w-full flex items-center gap-3 px-4 py-2.5 text-left"
-              >
-                <span className="relative w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center overflow-hidden shrink-0">
-                  <img
-                    src={row.thumbnail_url ?? row.media_url}
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
-                  {isVideo && (
-                    <span className="absolute bottom-1 left-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55">
-                      <Play size={8} className="ml-px text-white" fill="white" />
-                    </span>
-                  )}
-                </span>
-                <span className="flex-1 min-w-0 text-sm text-gray-900 truncate">
-                  {row.caption?.trim() || "Untitled post"}
-                </span>
-                <span
-                  className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors duration-200 ${
-                    isSelected ? "bg-black border-black" : "border-gray-300"
-                  }`}
-                >
-                  {isSelected && <Check size={12} className="text-white oak-motion-pop" />}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+    <div className="grid grid-cols-3 gap-0.5">
+      {rows.map((row) => {
+        const isSelected = selected.has(row.id);
+        const isVideo = row.media_type === "video";
+        return (
+          <button
+            key={row.id}
+            type="button"
+            onClick={() => onToggle(row.id)}
+            aria-pressed={isSelected}
+            aria-label={row.caption?.trim() || "Untitled post"}
+            className="oak-motion-control relative aspect-[3/4] overflow-hidden bg-gray-100 active:scale-[0.97]"
+          >
+            <img
+              src={row.thumbnail_url ?? row.media_url}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+            {isVideo && (
+              <span className="absolute bottom-2 left-2 flex h-5 w-5 items-center justify-center rounded-full bg-black/55">
+                <Play size={9} className="ml-px text-white" fill="white" />
+              </span>
+            )}
+            {isSelected && <span className="absolute inset-0 bg-black/35" />}
+            <span
+              className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors duration-200 ${
+                isSelected ? "border-white bg-black" : "border-white/90 bg-black/20"
+              }`}
+            >
+              {isSelected && (
+                <Check size={15} strokeWidth={3} className="text-white oak-motion-pop" />
+              )}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
