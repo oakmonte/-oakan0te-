@@ -58,7 +58,7 @@ export const Route = createFileRoute("/api/orders/$orderId/problem")({
         await withTimeout(notifyProblemReported(order.id));
 
         // Staff read support_messages by account; a guest has none, so their
-        // report reaches the seller only (POSTPONED: a staff list of disputes).
+        // report reaches the seller and the /staff/disputes list only.
         let supportNotified = false;
         if (order.buyer_id) {
           const { error } = await supabaseAdmin.from("support_messages").insert({

@@ -57,12 +57,21 @@ added 2026-12-08; a courier's rider first enters the seller's 4-digit pickup PIN
 collecting), the buyer's "I've received it", Shipbubble's "completed" webhook (which holds
 the payout 48 hours for the buyer to report a problem), or the daily auto-release cron
 (`api.cron.release-payouts`, in `vercel.json`) -- so seller-delivered, pickup and flat-rate
-orders release too. Open: failed transfers stay "owed" with a note and need a manual retry.
-Also open: **settling a reported problem has no staff tool.** A report (`api.orders.$orderId.problem`)
-records a `disputed` order event, pushes the seller, and -- for a buyer with an account -- posts
-into the support inbox; the payout then waits until the buyer taps "It's sorted, pay the seller".
-Refunding or releasing a disputed order otherwise means doing it by hand (Paystack + SQL), and a
-guest's report reaches only the seller. Wanted: a disputes list in `/staff` with Release and Refund.
+orders release too. Failed transfers stay "owed" with a note; `/staff/disputes` lists them
+under "Payouts owed" with a Retry (admin only) that asks Paystack about every earlier attempt
+first and sends a new one only under a reference Paystack hasn't seen (`payout-<id>-r<n>`,
+`lib/disputes.ts`). A buyer's problem report (`api.orders.$orderId.problem`) records a `disputed`
+order event, pushes the seller, and -- for a buyer with an account -- posts into the support
+inbox; the payout waits until the buyer taps "It's sorted, pay the seller" or staff settle it in
+`/staff/disputes` (guests' reports included): **Release** pays the seller, **Refund** cancels the
+order and refunds the buyer through `refundOrderPayment` (no restock: the buyer has the goods).
+Both are compare-and-set on the order being "delivered" with no payout row, and `payOutOrder`
+re-checks that after writing its ledger row, so nothing pays twice or pays a refunded order
+(`lib/disputes.server.ts`, `lib/payouts.server.ts`). Not built: no push or message tells the
+buyer or seller that staff settled it, and the seller's order page says "No reason was recorded"
+for a staff refund (it shows `decline_reason`, which a refund leaves empty). Nothing in the
+database enforces one seller ledger row per order; a partial unique index on
+`payout_ledger(order_id) where kind = 'seller'` would, once checked for existing duplicates.
 
 ### 1.4 Direct messages · applied, follow-ups open
 
