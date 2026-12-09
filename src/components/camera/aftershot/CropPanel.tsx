@@ -579,7 +579,7 @@ function CropEditor({
         </div>
 
         <div
-          className="oak-crop-presets flex gap-2 overflow-x-auto px-3 pb-3 pt-1"
+          className="oak-crop-presets flex scroll-px-3 gap-2 overflow-x-auto px-3 pb-3 pt-1"
           style={{ scrollbarWidth: "none" }}
           role="radiogroup"
           aria-label="Shape"

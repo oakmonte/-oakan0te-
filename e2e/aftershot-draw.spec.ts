@@ -74,21 +74,27 @@ test("draw", async ({ page }, info) => {
   await page.waitForTimeout(200);
   await shot(page, "2-strokes", p);
 
+  // A stroke can be more than one polyline (Neon paints a glow and a core),
+  // so count against what two strokes draw rather than assuming one each.
+  const lines = page.locator("[data-draw-surface] polyline");
+  const both = await lines.count();
+  expect(both).toBeGreaterThan(0);
+
   // Undo takes the last stroke off.
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator("[data-draw-surface] polyline")).toHaveCount(1);
+  await expect(lines).toHaveCount(both / 2);
   await page.getByRole("button", { name: "Redo" }).click();
-  await expect(page.locator("[data-draw-surface] polyline")).toHaveCount(2);
+  await expect(lines).toHaveCount(both);
 
   // Clear all is two taps.
   await page.getByRole("button", { name: "Clear all" }).click();
   await expect(page.getByRole("button", { name: "Tap again to clear all" })).toBeVisible();
   await shot(page, "3-clear-armed", p);
-  await expect(page.locator("[data-draw-surface] polyline")).toHaveCount(2);
+  await expect(lines).toHaveCount(both);
   await page.getByRole("button", { name: "Tap again to clear all" }).click();
   await expect(page.locator("[data-draw-surface] polyline")).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator("[data-draw-surface] polyline")).toHaveCount(2);
+  await expect(lines).toHaveCount(both);
 
   await page.getByRole("radio", { name: "Eraser" }).click();
   await shot(page, "4-eraser", p);
