@@ -205,7 +205,7 @@ export function TextPanel({
                           style={{
                             background: color,
                             boxShadow: active
-                              ? "0 0 0 2.5px #0E0E0F, 0 0 0 5px #fff"
+                              ? "0 0 0 2.5px #1A1A1D, 0 0 0 5px #fff"
                               : "inset 0 0 0 1px rgba(255,255,255,0.3)",
                           }}
                         />

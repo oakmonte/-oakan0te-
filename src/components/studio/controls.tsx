@@ -53,7 +53,18 @@ export function StudioSheet({
   doneDisabled?: boolean;
 }) {
   return (
-    <div className="rounded-t-[22px] border-t border-white/10" style={{ background: "#0E0E0F" }}>
+    // A layer over the editor, not part of it: the editor is pure black, so a
+    // near-black sheet read as more of the same. A lighter surface, a lit top
+    // edge and a shadow cast up onto the timeline set it apart, and nothing
+    // inside the panel changes.
+    <div
+      className="relative rounded-t-[22px]"
+      style={{
+        background: "#1A1A1D",
+        boxShadow:
+          "inset 0 1px 0 rgba(255,255,255,0.16), 0 -10px 28px rgba(0,0,0,0.75), 0 -1px 0 rgba(0,0,0,0.9)",
+      }}
+    >
       <div className="flex h-14 items-center gap-2 pl-5 pr-3">
         <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold">{title}</h2>
         {onDelete && <HeaderDelete label={deleteLabel} onConfirm={onDelete} />}
