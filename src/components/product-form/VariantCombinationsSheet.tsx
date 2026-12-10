@@ -418,10 +418,11 @@ export function VariantCombinationsSheet({
                     : "-translate-y-3 opacity-0 duration-[var(--duration-quick)]"
                 }`}
               >
-                // Same card shape as a variant row below (border/rounding/padding, // same
-                header-plus-image-button, same field grid) so this reads as // "a variant row you
-                fill once", not a different control -- the // grey fill is the only thing marking it
-                as the template rather // than a real one.
+                {/* Same card shape as a variant row below (border, rounding,
+                    padding, header-plus-image-button, field grid), so this
+                    reads as "a variant row you fill once", not a different
+                    control -- the grey fill is the only thing marking it as
+                    the template rather than a real one. */}
                 <div className="border border-gray-900 rounded-xl p-3 mb-3 bg-gray-100 [&_.border-gray-400]:border-gray-900 [&_.border-gray-400]:border-[1.5px] [&_.text-gray-400]:text-gray-700 [&_.text-gray-500]:text-gray-800">
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <p className="text-sm font-medium text-gray-900">Apply to all</p>
