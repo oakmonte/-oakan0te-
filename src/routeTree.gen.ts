@@ -169,6 +169,7 @@ import { Route as ApiStoreLocationsVerifyRouteImport } from './routes/api.store.
 import { Route as ApiStoreOffersOfferIdRouteImport } from './routes/api.store.offers.$offerId'
 import { Route as ApiStoreOrdersOrderIdRouteImport } from './routes/api.store.orders.$orderId'
 import { Route as ApiStaffPayoutsLedgerIdRetryRouteImport } from './routes/api.staff.payouts.$ledgerId.retry'
+import { Route as ApiStoreOrdersOrderIdConfirmCodeRouteImport } from './routes/api.store.orders.$orderId.confirm-code'
 import { Route as ApiStoreOrdersOrderIdDeclineRouteImport } from './routes/api.store.orders.$orderId.decline'
 import { Route as ApiStoreOrdersOrderIdSelfDeliverRouteImport } from './routes/api.store.orders.$orderId.self-deliver'
 import { Route as ApiStoreOrdersOrderIdShipRouteImport } from './routes/api.store.orders.$orderId.ship'
@@ -981,6 +982,12 @@ const ApiStaffPayoutsLedgerIdRetryRoute =
     path: '/api/staff/payouts/$ledgerId/retry',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiStoreOrdersOrderIdConfirmCodeRoute =
+  ApiStoreOrdersOrderIdConfirmCodeRouteImport.update({
+    id: '/confirm-code',
+    path: '/confirm-code',
+    getParentRoute: () => ApiStoreOrdersOrderIdRoute,
+  } as any)
 const ApiStoreOrdersOrderIdDeclineRoute =
   ApiStoreOrdersOrderIdDeclineRouteImport.update({
     id: '/decline',
@@ -1161,6 +1168,7 @@ export interface FileRoutesByFullPath {
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
   '/api/store/orders/$orderId': typeof ApiStoreOrdersOrderIdRouteWithChildren
   '/api/staff/payouts/$ledgerId/retry': typeof ApiStaffPayoutsLedgerIdRetryRoute
+  '/api/store/orders/$orderId/confirm-code': typeof ApiStoreOrdersOrderIdConfirmCodeRoute
   '/api/store/orders/$orderId/decline': typeof ApiStoreOrdersOrderIdDeclineRoute
   '/api/store/orders/$orderId/self-deliver': typeof ApiStoreOrdersOrderIdSelfDeliverRoute
   '/api/store/orders/$orderId/ship': typeof ApiStoreOrdersOrderIdShipRoute
@@ -1322,6 +1330,7 @@ export interface FileRoutesByTo {
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
   '/api/store/orders/$orderId': typeof ApiStoreOrdersOrderIdRouteWithChildren
   '/api/staff/payouts/$ledgerId/retry': typeof ApiStaffPayoutsLedgerIdRetryRoute
+  '/api/store/orders/$orderId/confirm-code': typeof ApiStoreOrdersOrderIdConfirmCodeRoute
   '/api/store/orders/$orderId/decline': typeof ApiStoreOrdersOrderIdDeclineRoute
   '/api/store/orders/$orderId/self-deliver': typeof ApiStoreOrdersOrderIdSelfDeliverRoute
   '/api/store/orders/$orderId/ship': typeof ApiStoreOrdersOrderIdShipRoute
@@ -1488,6 +1497,7 @@ export interface FileRoutesById {
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
   '/api/store/orders/$orderId': typeof ApiStoreOrdersOrderIdRouteWithChildren
   '/api/staff/payouts/$ledgerId/retry': typeof ApiStaffPayoutsLedgerIdRetryRoute
+  '/api/store/orders/$orderId/confirm-code': typeof ApiStoreOrdersOrderIdConfirmCodeRoute
   '/api/store/orders/$orderId/decline': typeof ApiStoreOrdersOrderIdDeclineRoute
   '/api/store/orders/$orderId/self-deliver': typeof ApiStoreOrdersOrderIdSelfDeliverRoute
   '/api/store/orders/$orderId/ship': typeof ApiStoreOrdersOrderIdShipRoute
@@ -1655,6 +1665,7 @@ export interface FileRouteTypes {
     | '/api/store/offers/$offerId'
     | '/api/store/orders/$orderId'
     | '/api/staff/payouts/$ledgerId/retry'
+    | '/api/store/orders/$orderId/confirm-code'
     | '/api/store/orders/$orderId/decline'
     | '/api/store/orders/$orderId/self-deliver'
     | '/api/store/orders/$orderId/ship'
@@ -1816,6 +1827,7 @@ export interface FileRouteTypes {
     | '/api/store/offers/$offerId'
     | '/api/store/orders/$orderId'
     | '/api/staff/payouts/$ledgerId/retry'
+    | '/api/store/orders/$orderId/confirm-code'
     | '/api/store/orders/$orderId/decline'
     | '/api/store/orders/$orderId/self-deliver'
     | '/api/store/orders/$orderId/ship'
@@ -1981,6 +1993,7 @@ export interface FileRouteTypes {
     | '/api/store/offers/$offerId'
     | '/api/store/orders/$orderId'
     | '/api/staff/payouts/$ledgerId/retry'
+    | '/api/store/orders/$orderId/confirm-code'
     | '/api/store/orders/$orderId/decline'
     | '/api/store/orders/$orderId/self-deliver'
     | '/api/store/orders/$orderId/ship'
@@ -3221,6 +3234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStaffPayoutsLedgerIdRetryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/store/orders/$orderId/confirm-code': {
+      id: '/api/store/orders/$orderId/confirm-code'
+      path: '/confirm-code'
+      fullPath: '/api/store/orders/$orderId/confirm-code'
+      preLoaderRoute: typeof ApiStoreOrdersOrderIdConfirmCodeRouteImport
+      parentRoute: typeof ApiStoreOrdersOrderIdRoute
+    }
     '/api/store/orders/$orderId/decline': {
       id: '/api/store/orders/$orderId/decline'
       path: '/decline'
@@ -3437,12 +3457,14 @@ const ApiStoreOffersRouteWithChildren = ApiStoreOffersRoute._addFileChildren(
 )
 
 interface ApiStoreOrdersOrderIdRouteChildren {
+  ApiStoreOrdersOrderIdConfirmCodeRoute: typeof ApiStoreOrdersOrderIdConfirmCodeRoute
   ApiStoreOrdersOrderIdDeclineRoute: typeof ApiStoreOrdersOrderIdDeclineRoute
   ApiStoreOrdersOrderIdSelfDeliverRoute: typeof ApiStoreOrdersOrderIdSelfDeliverRoute
   ApiStoreOrdersOrderIdShipRoute: typeof ApiStoreOrdersOrderIdShipRoute
 }
 
 const ApiStoreOrdersOrderIdRouteChildren: ApiStoreOrdersOrderIdRouteChildren = {
+  ApiStoreOrdersOrderIdConfirmCodeRoute: ApiStoreOrdersOrderIdConfirmCodeRoute,
   ApiStoreOrdersOrderIdDeclineRoute: ApiStoreOrdersOrderIdDeclineRoute,
   ApiStoreOrdersOrderIdSelfDeliverRoute: ApiStoreOrdersOrderIdSelfDeliverRoute,
   ApiStoreOrdersOrderIdShipRoute: ApiStoreOrdersOrderIdShipRoute,

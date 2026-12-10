@@ -56,7 +56,7 @@ export const RIDER_CSS = `
 .oak-rider-code{height:68px;width:100%;border:1px solid var(--line);border-radius:20px;background:#fff;text-align:center;
   font:600 30px 'Manrope',sans-serif;letter-spacing:.3em;font-variant-numeric:tabular-nums;color:var(--ink);outline:none;
   transition:border-color .25s cubic-bezier(.22,1,.36,1),box-shadow .25s cubic-bezier(.22,1,.36,1)}
-.oak-rider-code-long{font-size:26px;letter-spacing:.08em}
+
 .oak-rider-code::placeholder{color:#c5ccd8}
 .oak-rider-code:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(33,81,245,.12)}
 .oak-rider-error{font-size:14px;color:#b42318}

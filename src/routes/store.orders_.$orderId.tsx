@@ -12,7 +12,7 @@ import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-statu
 import { DesktopPanel } from "@/components/store/DesktopPanel";
 import { useHideStoreNav } from "@/components/store/store-nav";
 import { AUTO_RELEASE_DAYS } from "@/lib/self-delivery";
-import { REPORT_WINDOW_HOURS, formatCode, riderPage } from "@/lib/delivery-code";
+import { CODE_LENGTH, REPORT_WINDOW_HOURS, formatCode, riderPage } from "@/lib/delivery-code";
 
 // One order, from the seller's side: what to send, where, the money, what has
 // happened so far, and what they can still do while it's paid and unsent --
@@ -394,7 +394,7 @@ function StoreOrderPage() {
             </Section>
           )}
 
-          {order.riderNeeded && <RiderSection order={order} />}
+          {order.riderNeeded && <RiderSection order={order} onDelivered={load} />}
 
           {closed && (
             <Section title="Why it closed">
@@ -663,11 +663,13 @@ function StoreOrderPage() {
   );
 }
 
-/** Where the rider confirms: one page for every order, oakmonte.store/rider
- *  (delivery-code.ts), on this page's own host. A courier order also shows
- *  the pickup PIN to hand over. Rendered only after the order loads, in the
- *  browser. */
-function RiderSection({ order }: { order: Detail }) {
+/** How the order gets confirmed at the door. Whoever delivers it for the
+ *  seller (the courier's rider, or one of their own) enters the pickup PIN at
+ *  oakmonte.store/rider under Collect, then the buyer's code under Deliver on
+ *  the same phone. A seller handing it over in person types the buyer's code
+ *  right here instead (delivery-code.ts). Rendered only after the order loads,
+ *  in the browser. */
+function RiderSection({ order, onDelivered }: { order: Detail; onDelivered: () => Promise<void> }) {
   const page = riderPage(window.location.origin);
   const bare = page.replace(/^https?:\/\//, "");
   const canShare = typeof navigator.share === "function";
@@ -679,8 +681,8 @@ function RiderSection({ order }: { order: Detail }) {
       await navigator.share({
         title: `Delivery for ${orderRef(order.id)}`,
         text: pin
-          ? `Pickup PIN ${formatCode(pin)}. Open this page, tap Collect and enter it when you collect. At the door, tap Deliver and enter the buyer's 10-digit code:`
-          : "At the buyer's door, open this page, tap Deliver and enter the 10-digit code the buyer reads out:",
+          ? `Pickup PIN ${formatCode(pin)}. Open this page, tap Collect and enter it. At the buyer's door, tap Deliver on the same phone and enter the buyer's 6-digit code:`
+          : "At the buyer's door, open this page, tap Deliver and enter the 6-digit code the buyer reads out:",
         url: page,
       });
     } catch {
@@ -695,8 +697,9 @@ function RiderSection({ order }: { order: Detail }) {
             {formatCode(pickup.pin)}
           </p>
           <p className="mt-2 text-[14px] leading-relaxed text-sd-ink">
-            Give the rider this PIN with the parcel, or write it on the package. They enter it at{" "}
-            {bare} under Collect, which tells Oakmonte (and the buyer) it&apos;s on its way.
+            Give this PIN to whoever delivers it, with the parcel. They enter it at {bare} under
+            Collect, then at the door tap Deliver on the same phone and type the code the buyer
+            reads out. That pays you at once.
           </p>
         </div>
       )}
@@ -705,18 +708,13 @@ function RiderSection({ order }: { order: Detail }) {
           Collected by the rider · {formatOrderTime(pickup.collectedAt)}
         </p>
       )}
-      <p className="text-[14px] leading-relaxed text-sd-ink">
-        At the door, whoever hands it over opens {bare}, taps Deliver and types the 10-digit code
-        the buyer reads out. That confirms delivery and pays you at once. Only the buyer has the
-        code.
-      </p>
       {byCourier && (
-        <p className="mt-2 text-[12.5px] leading-relaxed text-sd-ink-muted">
-          It&apos;s in the courier&apos;s delivery note too. If you can reach their rider, send it
-          to them as well.
+        <p className="mb-3 text-[12.5px] leading-relaxed text-sd-ink-muted">
+          The steps are in the courier&apos;s delivery note too. If you can reach their rider, send
+          them the page as well.
         </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         <CopyButton text={page} label="Copy page" />
         {canShare && (
           <button
@@ -738,7 +736,101 @@ function RiderSection({ order }: { order: Detail }) {
           Open
         </a>
       </div>
+      {!byCourier && <HandOverCode orderId={order.id} onDelivered={onDelivered} />}
     </Section>
+  );
+}
+
+const SELLER_CODE_NOTES: Record<string, string> = {
+  limited:
+    'Too many wrong codes for this order. The buyer can tap "I\'ve received it" on their order page instead.',
+  done: "This order is already confirmed.",
+  closed: "This order was cancelled or refunded.",
+  disputed: "The buyer reported a problem with this order. Talk to them to sort it out.",
+  not_sent: "This order is booked with the courier: their rider confirms it.",
+  no_code: "This order has no delivery code.",
+  busy: "Couldn't check that code. Try again.",
+};
+
+/** Handing it over in person: the buyer reads out their code and the seller
+ *  types it here. Confirms delivery and pays the seller at once. */
+function HandOverCode({
+  orderId,
+  onDelivered,
+}: {
+  orderId: string;
+  onDelivered: () => Promise<void>;
+}) {
+  const [code, setCode] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const digits = code.replace(/\D/g, "");
+  async function submit() {
+    if (digits.length !== CODE_LENGTH || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const res = await authedFetch(`/api/store/orders/${orderId}/confirm-code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: digits }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        state?: string;
+        triesLeft?: number | null;
+      } | null;
+      if (res.ok && body?.ok) {
+        setCode("");
+        await onDelivered();
+        return;
+      }
+      if (body?.state === "wrong") {
+        const left = body.triesLeft ?? 0;
+        setError(`That's not the buyer's code. ${left} ${left === 1 ? "try" : "tries"} left.`);
+      } else {
+        setError(SELLER_CODE_NOTES[body?.state ?? "busy"] ?? SELLER_CODE_NOTES.busy);
+      }
+    } catch {
+      setError("Couldn't reach Oakmonte. Check your connection.");
+    } finally {
+      setSending(false);
+    }
+  }
+  return (
+    <div className="mt-4 border-t border-sd-line pt-4">
+      <p className="text-[14px] font-semibold text-sd-ink">Handing it over yourself?</p>
+      <p className="mt-1 text-[13px] leading-relaxed text-sd-ink-muted">
+        Ask the buyer for their 6-digit delivery code and type it here. Only the buyer has it.
+      </p>
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <input
+          inputMode="numeric"
+          autoComplete="off"
+          aria-label="Buyer's delivery code"
+          placeholder="000 000"
+          value={code}
+          onChange={(e) =>
+            setCode(formatCode(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH)))
+          }
+          className="h-11 min-w-0 flex-1 rounded-xl border border-sd-line bg-sd-surface px-3 text-[18px] font-semibold tracking-[0.12em] tabular-nums text-sd-ink outline-none focus:border-sd-ink"
+        />
+        <button
+          type="submit"
+          disabled={digits.length !== CODE_LENGTH || sending}
+          className="oak-tap h-11 shrink-0 rounded-xl bg-sd-ink px-4 text-[14px] font-semibold text-sd-bg disabled:opacity-40"
+        >
+          {sending ? "Checking…" : "Confirm"}
+        </button>
+      </form>
+      {error && <p className="mt-2 text-[13px] text-sd-danger-ink">{error}</p>}
+    </div>
   );
 }
 

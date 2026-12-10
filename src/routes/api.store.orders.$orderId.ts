@@ -169,8 +169,8 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
           // so before the seller commits rather than after.
           declineRefund: open ? planRefund(payment, paystackConfigured()).kind : null,
           riderNeeded: !!code && !code.confirmed_at,
-          // The 10-digit PIN the seller hands the courier's rider with the
-          // parcel, until the rider has entered it.
+          // The 6-digit PIN the seller hands whoever delivers it, with the
+          // parcel, until a rider has entered it.
           pickup: pickupForSeller(code, order),
           payoutHold: hold.held ? { reportUntil: hold.reportUntil, dispute: hold.dispute } : null,
         });

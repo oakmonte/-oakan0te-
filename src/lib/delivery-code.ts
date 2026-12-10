@@ -1,20 +1,20 @@
 // Delivery codes: how Oakmonte knows the buyer actually has their order before
 // the seller is paid.
 //
-//   - Every order gets a 10-digit delivery code that only the buyer sees, on
-//     their order page.
-//   - A courier order also gets a 10-digit pickup PIN that only the seller
-//     sees. They give it to the rider with the parcel (or write it on it).
-//   - Riders use one page, oakmonte.store/rider (Diadem, 2026-12-09): pick
-//     Collect and type the pickup PIN at the seller's (records the pickup),
-//     pick Deliver and type the buyer's code at the door (marks it delivered
-//     and pays the seller). The code alone finds the order, so the page needs
-//     no link and shows nothing about the order.
-//   - That only works if codes can't be guessed: 10 digits (ten billion of
-//     each), unique across every order (the database refuses a repeat), and
-//     wrong codes capped per network (RIDER_WRONG_PER_HOUR). With thousands
-//     of live orders a random guess lands about once in a million tries, and
-//     the cap allows a handful an hour.
+//   - Every order gets a 6-digit delivery code that only the buyer sees, on
+//     their order page, and a 6-digit pickup PIN that only the seller sees.
+//     The seller gives the PIN to whoever delivers it, with the parcel.
+//   - Riders use one page, oakmonte.store/rider: Collect with the pickup PIN
+//     at the seller's, Deliver with the buyer's code at the door (marks it
+//     delivered and pays the seller). The page shows nothing about the order.
+//   - Six digits are short enough to read out (Diadem, 2026-12-10), and the
+//     rider's phone does the rest, like a courier's rider app: the pickup PIN
+//     finds the order (unique among live orders, wrong PINs capped per
+//     network) and ties it to that phone; Deliver checks the buyer's code only
+//     against orders that phone collected. A phone that collected nothing
+//     can't confirm anything, so guessing buyers' codes gets nowhere.
+//   - A seller delivering in person types the buyer's code on their own order
+//     page instead, against that one order (SELLER_CODE_TRIES).
 //   - When the courier says delivered and nobody entered a code, the payout
 //     waits REPORT_WINDOW_HOURS for the buyer to report a problem.
 //
@@ -23,10 +23,17 @@
 // here; the database side is delivery-code.server.ts.
 
 /** Digits in both the buyer's delivery code and the seller's pickup PIN. */
-export const CODE_LENGTH = 10;
+export const CODE_LENGTH = 6;
 
 /** Wrong codes one network may type on the rider page in an hour. */
 export const RIDER_WRONG_PER_HOUR = 10;
+
+/** Wrong buyer's codes a rider's phone may type in an hour, per order it has
+ *  collected and not delivered yet. */
+export const DELIVER_WRONG_PER_ORDER = 5;
+
+/** Wrong buyer's codes a seller may type on their order page, in all. */
+export const SELLER_CODE_TRIES = 5;
 
 /** How long the buyer has to report a problem after a courier delivery that no
  *  code confirmed, before the seller is paid anyway. */
@@ -34,7 +41,7 @@ export const REPORT_WINDOW_HOURS = 48;
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** A fresh 10-digit code, leading zeros kept ("0429175538"): one CSPRNG
+/** A fresh 6-digit code, leading zeros kept ("042917"): one CSPRNG
  *  draw per digit, rejection-sampled so every digit is equally likely. */
 export function newCode(): string {
   const buf = new Uint8Array(1);
@@ -57,11 +64,11 @@ export function newRiderKey(): string {
 }
 
 export function isCode(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9]{10}$/.test(value);
+  return typeof value === "string" && /^[0-9]{6}$/.test(value);
 }
 
-/** What a rider typed, as a code: digits only, so "042 917 5538" and
- *  "042-917-5538" both count. */
+/** What a rider typed, as a code: digits only, so "042 917" and "042-917"
+ *  both count. */
 export function readCodeInput(value: unknown): string {
   return typeof value === "string" ? value.replace(/\D/g, "").slice(0, 12) : "";
 }
@@ -74,11 +81,9 @@ export function sameCode(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** "0429175538" -> "042 917 5538", easier to read out at the door. */
+/** "042917" -> "042 917", easier to read out at the door. */
 export function formatCode(code: string): string {
-  return code.length === CODE_LENGTH
-    ? `${code.slice(0, 3)} ${code.slice(3, 6)} ${code.slice(6)}`
-    : code;
+  return code.length === CODE_LENGTH ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
 }
 
 /** When the buyer's window to report a problem closes, for an order the

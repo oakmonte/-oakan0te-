@@ -14,15 +14,16 @@ import {
 } from "./delivery-code";
 
 describe("newCode", () => {
-  test("is always ten digits, leading zeros kept", () => {
-    for (let i = 0; i < 200; i++) expect(newCode()).toMatch(/^[0-9]{10}$/);
-    expect(CODE_LENGTH).toBe(10);
+  test("is always six digits, leading zeros kept", () => {
+    for (let i = 0; i < 200; i++) expect(newCode()).toMatch(/^[0-9]{6}$/);
+    expect(CODE_LENGTH).toBe(6);
   });
 
-  test("doesn't repeat", () => {
-    // Ten billion possibilities: 2,000 draws shouldn't collide at all.
-    const seen = new Set(Array.from({ length: 2000 }, () => newCode()));
-    expect(seen.size).toBe(2000);
+  test("rarely repeats", () => {
+    // A million possibilities: 200 draws collide about 2% of the time, so
+    // allow one (the database refuses a live repeat and draws again).
+    const seen = new Set(Array.from({ length: 200 }, () => newCode()));
+    expect(seen.size).toBeGreaterThanOrEqual(199);
   });
 
   test("every digit turns up in every place", () => {
@@ -41,19 +42,19 @@ describe("newRiderKey", () => {
 });
 
 describe("isCode", () => {
-  test("takes only ten digits", () => {
-    expect(isCode("0429175538")).toBe(true);
-    expect(isCode("042917")).toBe(false);
-    expect(isCode("04291755389")).toBe(false);
-    expect(isCode("042 917 5538")).toBe(false);
-    expect(isCode(429175538)).toBe(false);
+  test("takes only six digits", () => {
+    expect(isCode("042917")).toBe(true);
+    expect(isCode("04291")).toBe(false);
+    expect(isCode("0429175")).toBe(false);
+    expect(isCode("042 917")).toBe(false);
+    expect(isCode(42917)).toBe(false);
   });
 });
 
 describe("readCodeInput", () => {
   test("keeps only the digits a rider typed", () => {
-    expect(readCodeInput("042 917 5538")).toBe("0429175538");
-    expect(readCodeInput("042-917-5538")).toBe("0429175538");
+    expect(readCodeInput("042 917")).toBe("042917");
+    expect(readCodeInput("042-917")).toBe("042917");
     expect(readCodeInput(42917)).toBe("");
     expect(readCodeInput(undefined)).toBe("");
   });
@@ -69,7 +70,7 @@ describe("sameCode", () => {
 });
 
 test("formatCode splits it for reading out", () => {
-  expect(formatCode("0429175538")).toBe("042 917 5538");
+  expect(formatCode("042917")).toBe("042 917");
   expect(formatCode("04291")).toBe("04291");
 });
 

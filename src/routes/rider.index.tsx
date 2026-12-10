@@ -6,12 +6,13 @@ import { RIDER_CSS, riderHead } from "@/components/rider/rider-style";
 import { CODE_LENGTH, formatCode } from "@/lib/delivery-code";
 
 // oakmonte.store/rider: the one page every rider uses (delivery-code.ts).
-//   Collect -- at the seller's, type the 10-digit pickup PIN they give you
-//              with the parcel. That records the pickup.
-//   Deliver -- at the door, type the 10-digit code the buyer reads out. That
-//              marks the order delivered and pays the seller.
-// The code alone finds the order, so there's no link and no sign-in, and the
-// page never shows anything about the order: not the store, not the items.
+//   Collect -- at the seller's, type the 6-digit pickup PIN they give you
+//              with the parcel. That records the pickup and ties the order
+//              to this phone.
+//   Deliver -- at the door, on the same phone, type the 6-digit code the
+//              buyer reads out. That marks it delivered and pays the seller.
+// No link and no sign-in, and the page never shows anything about the order:
+// not the store, not the items.
 export const Route = createFileRoute("/rider/")({
   head: () => riderHead("Rider — Oakmonte"),
   component: RiderPage,
@@ -24,7 +25,7 @@ const MODES = {
     tab: "Collect",
     lead: "Collect the",
     em: "order.",
-    prompt: "At the seller's, enter the 10-digit pickup PIN they give you with the parcel.",
+    prompt: "At the seller's, enter the 6-digit pickup PIN they give you with the parcel.",
     label: "Pickup PIN",
     button: "Confirm pickup",
     footnote: "The seller gives you this PIN with the parcel. It shows you've got the right one.",
@@ -33,7 +34,7 @@ const MODES = {
     tab: "Deliver",
     lead: "Confirm",
     em: "delivery.",
-    prompt: "Hand the order to the buyer, then ask them for their 10-digit delivery code.",
+    prompt: "Hand the order to the buyer, then ask them for their 6-digit delivery code.",
     label: "Delivery code",
     button: "Confirm delivery",
     footnote: "Only the buyer has this code. It's how Oakmonte knows the order reached them.",
@@ -51,7 +52,9 @@ const STATE_NOTES: Record<string, string> = {
   closed: "Don't deliver that order: it was cancelled or refunded. Take it back to the seller.",
   disputed:
     "The buyer reported a problem with that order. Oakmonte is sorting it out with the seller.",
-  limited: "Too many wrong codes from this network. Try again in an hour.",
+  no_pickup:
+    "This phone hasn't collected an order that's still out. Tap Collect and enter the seller's pickup PIN on this phone first.",
+  limited: "Too many wrong codes. Try again in an hour.",
   busy: "Couldn't check that code. Try again.",
 };
 
@@ -181,8 +184,8 @@ function RiderPage() {
               inputMode="numeric"
               autoComplete="one-time-code"
               aria-label={m.label}
-              placeholder="000 000 0000"
-              className="oak-rider-code oak-rider-code-long"
+              placeholder="000 000"
+              className="oak-rider-code"
             />
             {error && <p className="oak-rider-error">{error}</p>}
             <button

@@ -50,7 +50,7 @@ type OrderView = {
   /** The store's website (/shop/<store>), where its shoppers' Messages and
    *  orders live. */
   storeUsername: string | null;
-  /** The 10-digit code the buyer gives at the door (delivery-code.ts), while
+  /** The 6-digit code the buyer gives at the door (delivery-code.ts), while
    *  the order is on its way to them. */
   deliveryCode: string | null;
   /** Delivered by the courier, no code entered: the seller is paid once the
