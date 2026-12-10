@@ -651,6 +651,41 @@ export function MessagesView({
                   </div>
                 </div>
               )}
+              {/* The folder tabs stay pinned with the title; the list scrolls under them. */}
+              {!signedOut && !showArchived && (
+                <div
+                  data-swipe-owner
+                  className="mx-4 mt-1 flex border-b border-chat-border"
+                  role="tablist"
+                >
+                  {FOLDERS.map(({ key, label }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={folder === key}
+                      onClick={() => switchFolder(key)}
+                      className={`relative flex h-11 flex-1 items-center justify-center gap-1.5 text-[15px] font-semibold transition-colors ${
+                        folder === key ? "text-chat-text" : "text-chat-muted"
+                      }`}
+                    >
+                      {label}
+                      {key === "unread" && unreadCount > 0 && (
+                        <span className="rounded-full bg-chat-accent px-1.5 text-[11.5px] text-white">
+                          {unreadCount}
+                        </span>
+                      )}
+                      {folder === key && (
+                        <motion.span
+                          layoutId="messages-tab-line"
+                          className="absolute -bottom-px left-1/2 h-[3px] w-7 -translate-x-1/2 rounded-full bg-chat-text"
+                          transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                        />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </header>
 
             {signedOut ? (
@@ -702,39 +737,6 @@ export function MessagesView({
                           ))}
                         </div>
                       )}
-
-                    <div
-                      data-swipe-owner
-                      className="mx-4 mt-1 flex border-b border-chat-border"
-                      role="tablist"
-                    >
-                      {FOLDERS.map(({ key, label }) => (
-                        <button
-                          key={key}
-                          type="button"
-                          role="tab"
-                          aria-selected={folder === key}
-                          onClick={() => switchFolder(key)}
-                          className={`relative flex h-11 flex-1 items-center justify-center gap-1.5 text-[15px] font-semibold transition-colors ${
-                            folder === key ? "text-chat-text" : "text-chat-muted"
-                          }`}
-                        >
-                          {label}
-                          {key === "unread" && unreadCount > 0 && (
-                            <span className="rounded-full bg-chat-accent px-1.5 text-[11.5px] text-white">
-                              {unreadCount}
-                            </span>
-                          )}
-                          {folder === key && (
-                            <motion.span
-                              layoutId="messages-tab-line"
-                              className="absolute -bottom-px left-1/2 h-[3px] w-7 -translate-x-1/2 rounded-full bg-chat-text"
-                              transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                            />
-                          )}
-                        </button>
-                      ))}
-                    </div>
                   </>
                 )}
 
