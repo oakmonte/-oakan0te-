@@ -64,6 +64,13 @@ export function StorefrontFeed({
   storePicture: string | null;
 }) {
   const [tab, setTab] = useState<Tab>("for-you");
+  // Bumped once the first video starts playing, to redraw the tab labels on
+  // top of it. iOS Safari gives a playing <video> its own layer when playback
+  // starts and, on the first visit to the feed, stacks that layer over the
+  // labels drawn before it -- they only appeared after leaving the feed and
+  // coming back (Diadem, 2026-12-10). Redrawing them after that moment is what
+  // coming back did.
+  const [labelsLayer, setLabelsLayer] = useState(0);
   // Held here so Listed items knows which post you were just on.
   const [activePost, setActivePost] = useState<ActivePost | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -308,8 +315,10 @@ export function StorefrontFeed({
           dragElastic={0.12}
           dragMomentum={false}
           onDragEnd={handleDragEnd}
-          className="flex h-full"
+          // Its own stacking level, under the labels (z-30) below.
+          className="relative z-0 flex h-full isolate"
           style={{ x, width: `${TABS.length * 100}%`, touchAction: "pan-y" }}
+          onPlayingCapture={() => setLabelsLayer((n) => (n === 0 ? 1 : n))}
         >
           {/* [&_.overflow-y-auto]:touch-pan-y on both panes: each holds a
               vertical scroller (the feed, the Listed items list, an embedded
@@ -342,6 +351,7 @@ export function StorefrontFeed({
           </div>
         </motion.div>
         <div
+          key={labelsLayer}
           // The fade keeps the white labels readable over a pale video.
           className="absolute inset-x-0 top-0 z-30 flex justify-center gap-12 bg-gradient-to-b from-black/45 to-transparent pb-6 text-[14px] font-medium text-white/70"
           // After the track in the DOM and on its own compositing layer: iOS
