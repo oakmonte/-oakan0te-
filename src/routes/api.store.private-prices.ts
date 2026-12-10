@@ -37,15 +37,19 @@ function limited(key: string) {
   return recent.length > 20;
 }
 
-async function ownsStore(userId: string, storeId: string) {
-  if (!UUID.test(storeId)) return false;
+/** The store, if the caller owns it; its name goes on the cards (the bag
+ *  groups lines by store). */
+async function ownStore(userId: string, storeId: string) {
+  if (!UUID.test(storeId)) return null;
   const { data } = await supabaseAdmin
     .from("stores")
-    .select("id")
+    .select("id, brand_name")
     .eq("id", storeId)
     .eq("owner_id", userId)
     .maybeSingle();
-  return !!data;
+  return data
+    ? { id: data.id as string, name: (data.brand_name as string | null) ?? "Store" }
+    : null;
 }
 
 const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString()}`;
@@ -95,7 +99,7 @@ export const Route = createFileRoute("/api/store/private-prices")({
         const user = await getRequestUser(request);
         if (!user || user.anonymous) return chatError("Not signed in", 401);
         const storeId = new URL(request.url).searchParams.get("storeId") ?? "";
-        if (!(await ownsStore(user.id, storeId))) return chatError("Not found", 404);
+        if (!(await ownStore(user.id, storeId))) return chatError("Not found", 404);
 
         const { data: products, error } = await supabaseAdmin
           .from("products")
@@ -159,7 +163,8 @@ export const Route = createFileRoute("/api/store/private-prices")({
         if (note && findContactDetails(note)) {
           return chatError(CONTACT_BLOCKED_MESSAGE, 422, "contact_details");
         }
-        if (!(await ownsStore(user.id, storeId))) return chatError("Not found", 404);
+        const store = await ownStore(user.id, storeId);
+        if (!store) return chatError("Not found", 404);
 
         // Every piece must be this store's, live, and the variant its own --
         // checked for all of them before anything is written.
@@ -254,6 +259,8 @@ export const Route = createFileRoute("/api/store/private-prices")({
                     image: v.main_image_url ?? null,
                     price: item.priceKobo / 100,
                     listPrice: listKobo == null ? null : listKobo / 100,
+                    storeId,
+                    storeName: store.name,
                   },
                 } as Json,
                 replyToId: null,

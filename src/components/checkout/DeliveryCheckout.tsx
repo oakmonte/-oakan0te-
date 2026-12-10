@@ -37,7 +37,7 @@ import { track } from "@/lib/analytics";
  *  Ids and counts only; the server prices everything. */
 export type CheckoutLines =
   | { productId: string; variantId?: string }
-  | { items: { productId: string; variantId: string; quantity: number }[] };
+  | { items: { productId: string; variantId: string; quantity: number; offerId?: string }[] };
 
 type Courier = {
   courierId: string;
@@ -485,7 +485,11 @@ export function DeliveryCheckout({
   const itemsTotal =
     subtotal == null
       ? null
-      : serverItemsKobo != null && !offerId
+      : // The rates' total is at listed prices; an agreed price (Buy Now's
+        // offer, or a bag line's private price) is only known here.
+        serverItemsKobo != null &&
+          !offerId &&
+          !("items" in lines && lines.items.some((i) => i.offerId))
         ? serverItemsKobo / 100
         : subtotal;
 

@@ -9,6 +9,7 @@ import {
   CornerUpLeft,
   Forward,
   Loader2,
+  ShoppingBag,
 } from "lucide-react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { clockTime, haptic } from "@/lib/messages-format";
@@ -24,6 +25,8 @@ import { useMediaUrl } from "./use-media-url";
 import { VoiceNote } from "./VoiceNote";
 import type { EnquiryProduct, PrivatePriceCard } from "@/lib/chat/model";
 import { useNavigate } from "@tanstack/react-router";
+import { useBagToast } from "@/components/cart/BagToast";
+import { addToCart } from "@/lib/cart";
 
 /** Where a bubble sits in a run of same-sender messages: decides which
  *  corners are tight, like WhatsApp and iMessage. */
@@ -573,13 +576,45 @@ function ProductCard({ product }: { product: EnquiryProduct }) {
 }
 
 /** A seller's private price (api.store.private-prices): the piece, the price
- *  for this buyer, and a Buy button for them. The price here is for show --
- *  checkout reads the offer and charges its agreed price, and refuses it for
- *  anyone but this buyer or once it's been bought. */
+ *  for this buyer, and Buy / Add to bag for them. The price here is for show
+ *  -- checkout reads the offer and charges its agreed price, and refuses it
+ *  for anyone but this buyer or once it's been bought. */
 function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean }) {
   const navigate = useNavigate();
+  const { toast, showBagToast } = useBagToast();
   const naira = (n: number) => `₦${n.toLocaleString()}`;
   const cut = offer.listPrice != null && offer.listPrice > offer.price;
+  // Taps on the card's buttons aren't the bubble's long-press or swipe.
+  const own = (event: { stopPropagation: () => void }) => event.stopPropagation();
+
+  function addToBag() {
+    if (!offer.storeId) return;
+    const added = addToCart({
+      productId: offer.productId,
+      variantId: offer.variantId,
+      title: offer.title,
+      variantLabel: offer.variantLabel,
+      imageUrl: offer.image,
+      unitPrice: offer.price,
+      storeId: offer.storeId,
+      storeName: offer.storeName ?? "Store",
+      // The bag checks stock when it opens, like any line.
+      maxQuantity: null,
+      offerId: offer.id,
+    });
+    haptic();
+    showBagToast(
+      added > 0
+        ? {
+            title: "Added to your bag",
+            detail: `${offer.title} · ${naira(offer.price)}, your private price`,
+            image: offer.image,
+            viewBag: true,
+          }
+        : { title: "Already in your bag", detail: offer.title, image: offer.image, viewBag: true },
+    );
+  }
+
   return (
     <div className="-mx-1 mb-1.5 w-[236px] overflow-hidden rounded-[14px] bg-black/20">
       {offer.image && (
@@ -598,23 +633,39 @@ function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean 
           {cut && <span className="ml-1.5 line-through opacity-60">{naira(offer.listPrice!)}</span>}
         </p>
         {!mine && (
-          <button
-            type="button"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              void navigate({
-                to: "/checkout/$productId",
-                params: { productId: offer.productId },
-                search: { variant: offer.variantId, offer: offer.id },
-              });
-            }}
-            className="mt-2 flex h-10 w-full items-center justify-center rounded-full bg-chat-text text-[14.5px] font-semibold text-chat-inverse active:scale-[0.98]"
-          >
-            Buy for {naira(offer.price)}
-          </button>
+          <div className="mt-2 flex flex-col gap-1.5">
+            <button
+              type="button"
+              onPointerDown={own}
+              onClick={(event) => {
+                own(event);
+                void navigate({
+                  to: "/checkout/$productId",
+                  params: { productId: offer.productId },
+                  search: { variant: offer.variantId, offer: offer.id },
+                });
+              }}
+              className="flex h-10 w-full items-center justify-center rounded-full bg-chat-text text-[14.5px] font-semibold text-chat-inverse active:scale-[0.98]"
+            >
+              Buy for {naira(offer.price)}
+            </button>
+            {offer.storeId && (
+              <button
+                type="button"
+                onPointerDown={own}
+                onClick={(event) => {
+                  own(event);
+                  addToBag();
+                }}
+                className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-chat-text/30 text-[14.5px] font-semibold active:scale-[0.98]"
+              >
+                <ShoppingBag size={16} /> Add to bag
+              </button>
+            )}
+          </div>
         )}
       </div>
+      {toast}
     </div>
   );
 }

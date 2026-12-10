@@ -310,3 +310,32 @@ describe("packageItems", () => {
     expect(packageItems(r.items, 0.5)[0].unit_weight).toBe("0.5");
   });
 });
+
+describe("parseOrderLines: private prices", () => {
+  test("a bag line carries its offer", () => {
+    expect(
+      parseOrderLines({
+        items: [{ productId: "p1", variantId: "v1", quantity: 1, offerId: "o1" }],
+      }),
+    ).toEqual({
+      ok: true,
+      legacy: false,
+      lines: [{ productId: "p1", variantId: "v1", quantity: 1, offerId: "o1" }],
+    });
+  });
+
+  test("an offer is for one piece, on its own line", () => {
+    expect(
+      parseOrderLines({ items: [{ productId: "p1", variantId: "v1", quantity: 2, offerId: "o1" }] })
+        .ok,
+    ).toBe(false);
+    expect(
+      parseOrderLines({
+        items: [
+          { productId: "p1", variantId: "v1", quantity: 1, offerId: "o1" },
+          { productId: "p1", variantId: "v1", quantity: 1 },
+        ],
+      }).ok,
+    ).toBe(false);
+  });
+});

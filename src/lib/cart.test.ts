@@ -340,3 +340,63 @@ describe("parseCart", () => {
     expect(items[0].quantity).toBe(MAX_LINE_QTY);
   });
 });
+
+describe("private-price lines", () => {
+  const offer = { offerId: "o1", unitPrice: 7000 };
+
+  test("an offer line holds one piece", () => {
+    const { items, added } = addLine([], input(offer), 3, 0);
+    expect(added).toBe(1);
+    expect(items[0]).toMatchObject({ offerId: "o1", unitPrice: 7000, quantity: 1 });
+    expect(setLineQuantity(items, "v1", 2)).toBe(items);
+  });
+
+  test("it takes over the variant's line at the listed price", () => {
+    const items = bag([{}, 3]);
+    const { items: next, added } = addLine(items, input(offer), 1, 9);
+    expect(added).toBe(1);
+    expect(next).toHaveLength(1);
+    expect(next[0]).toMatchObject({ offerId: "o1", unitPrice: 7000, quantity: 1 });
+  });
+
+  test("adding it again, or the public piece, changes nothing", () => {
+    const items = bag([offer, 1]);
+    expect(addLine(items, input(offer), 1, 5).added).toBe(0);
+    const { items: next, added } = addLine(items, input(), 1, 5);
+    expect(added).toBe(0);
+    expect(next[0]).toMatchObject({ offerId: "o1", unitPrice: 7000, quantity: 1 });
+  });
+
+  test("the store's price moving doesn't touch it", () => {
+    const items = bag([offer, 1]);
+    const fresh = new Map([
+      [
+        "p1",
+        product({
+          variants: [{ id: "v1", label: "M", unitPrice: 12000, imageUrl: null, stock: 5 }],
+        }),
+      ],
+    ]);
+    const r = reconcileLines(items, fresh, new Set(["p1"]));
+    expect(r.notices).toEqual([]);
+    expect(r.items[0]).toMatchObject({ offerId: "o1", unitPrice: 7000, quantity: 1 });
+  });
+
+  test("another option drops the private price", () => {
+    const items = bag([offer, 1]);
+    const next = chooseLineVariant(items, "v1", {
+      variantId: "v2",
+      variantLabel: "L",
+      unitPrice: 11000,
+      imageUrl: null,
+      maxQuantity: 4,
+    });
+    expect(next[0].offerId).toBeUndefined();
+    expect(next[0].unitPrice).toBe(11000);
+  });
+
+  test("survives being stored, as one piece", () => {
+    const stored = JSON.stringify({ items: [{ ...input(offer), quantity: 4, addedAt: 1 }] });
+    expect(parseCart(stored)[0]).toMatchObject({ offerId: "o1", quantity: 1, unitPrice: 7000 });
+  });
+});

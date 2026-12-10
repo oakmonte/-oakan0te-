@@ -1,7 +1,7 @@
 import { ChevronDown, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { MAX_LINE_QTY } from "@/lib/order-lines";
 import {
-  capFor,
+  lineCap,
   chooseCartVariant,
   removeFromCart,
   setCartQuantity,
@@ -29,10 +29,11 @@ export function CartLine({
   product: FreshProduct | undefined;
   notice: CartNotice | undefined;
 }) {
-  const cap = capFor(item.maxQuantity);
+  const cap = lineCap(item);
   const blocked = status === "gone" || status === "soldout";
-  // The picker only exists where there is something to pick between.
-  const options = product && product.variants.length > 1 ? product.variants : null;
+  // The picker only exists where there is something to pick between, and not
+  // on a private price: the seller set it for this one option.
+  const options = product && product.variants.length > 1 && !item.offerId ? product.variants : null;
   const optionName = product?.optionName ?? "Option";
   // Nothing valid is selected: never picked (added from the feed), or the
   // picked option was deleted. A blank placeholder makes any pick register.
@@ -128,6 +129,11 @@ export function CartLine({
           )
         )}
 
+        {item.offerId && !blocked && (
+          <p className="mt-1 text-[13px] font-medium text-chat-accent">
+            Your private price from the seller · one piece
+          </p>
+        )}
         {status === "soldout" && <p className="mt-1 text-[13px] text-chat-danger">Sold out</p>}
         {status === "gone" && (
           <p className="mt-1 text-[13px] text-chat-danger">
@@ -183,9 +189,13 @@ export function CartLine({
             </p>
           </div>
         )}
-        {!blocked && item.maxQuantity != null && item.quantity >= cap && cap < MAX_LINE_QTY && (
-          <p className="mt-1 text-[12.5px] text-chat-muted">That&apos;s all there is</p>
-        )}
+        {!blocked &&
+          !item.offerId &&
+          item.maxQuantity != null &&
+          item.quantity >= cap &&
+          cap < MAX_LINE_QTY && (
+            <p className="mt-1 text-[12.5px] text-chat-muted">That&apos;s all there is</p>
+          )}
       </div>
     </li>
   );

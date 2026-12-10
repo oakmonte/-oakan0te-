@@ -191,6 +191,8 @@ describe("parseMeta: private-price card", () => {
     image: "https://example.com/a.jpg",
     price: 25000,
     listPrice: 31413.62,
+    storeId: "s1",
+    storeName: "Riuff",
   };
 
   test("reads a full card", () => {
@@ -198,13 +200,23 @@ describe("parseMeta: private-price card", () => {
   });
 
   test("fills in what's optional", () => {
-    const { title: _t, variantLabel: _v, image: _i, listPrice: _l, ...bare } = card;
+    const {
+      title: _t,
+      variantLabel: _v,
+      image: _i,
+      listPrice: _l,
+      storeId: _s,
+      storeName: _n,
+      ...bare
+    } = card;
     expect(parseMeta({ offer: bare }).offer).toEqual({
       ...bare,
       title: "Untitled",
       variantLabel: null,
       image: null,
       listPrice: null,
+      storeId: null,
+      storeName: null,
     });
   });
 

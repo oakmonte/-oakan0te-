@@ -15,6 +15,10 @@ export type OrderLine = {
    *  fallen back to the product's first variant when none was named. */
   variantId: string | null;
   quantity: number;
+  /** A seller's private price or an accepted offer for this exact variant
+   *  (offers.server.ts). Always one unit; the server checks it belongs to the
+   *  buyer and charges its agreed price instead of the listed one. */
+  offerId?: string;
 };
 
 export type ParsedLines =
@@ -26,7 +30,7 @@ const idOf = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 64) : ""
 /** Reads what the browser says it wants to buy. Two shapes are accepted:
  *
  *    { productId, variantId? }                         the Buy Now page
- *    { items: [{ productId, variantId, quantity }] }   the bag
+ *    { items: [{ productId, variantId, quantity, offerId? }] }   the bag
  *
  *  Only ids and counts come in; anything money-shaped in the body is ignored.
  *  Repeated variants are merged so one variant is one order line. */
@@ -61,15 +65,28 @@ export function parseOrderLines(body: Record<string, unknown>): ParsedLines {
     if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1) {
       return { ok: false, error: "One of the quantities isn't valid." };
     }
+    const offerId = idOf(row.offerId) || undefined;
     const prev = merged.get(variantId);
     if (prev && prev.productId !== productId) {
       return { ok: false, error: "Missing order details." };
+    }
+    // A private price is for one piece, on a line of its own.
+    if (offerId && quantity !== 1) {
+      return { ok: false, error: "A private price is for one piece." };
+    }
+    if (prev && (offerId || prev.offerId)) {
+      return { ok: false, error: "That piece is in your bag twice." };
     }
     const total = (prev?.quantity ?? 0) + quantity;
     if (total > MAX_LINE_QTY) {
       return { ok: false, error: `Up to ${MAX_LINE_QTY} of one piece per order.` };
     }
-    merged.set(variantId, { productId, variantId, quantity: total });
+    merged.set(
+      variantId,
+      offerId
+        ? { productId, variantId, quantity: 1, offerId }
+        : { productId, variantId, quantity: total },
+    );
   }
   return { ok: true, legacy: false, lines: [...merged.values()] };
 }

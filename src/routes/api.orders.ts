@@ -144,6 +144,39 @@ export const Route = createFileRoute("/api/orders")({
             items[0].quantity = 1;
           }
 
+          // Bag lines at an agreed price (a seller's private price from
+          // Messages, or an accepted offer, added to the bag): each one checked
+          // like Buy Now's -- this buyer's, this exact variant, still unbought --
+          // and charged its agreed price for one piece. Never the bag's number.
+          const lineOfferIds: string[] = [];
+          if (!offerId) {
+            for (const line of parsed.lines) {
+              if (!line.offerId) continue;
+              const item = items.find((i) => i.variantId === line.variantId);
+              const agreedKobo = item
+                ? await agreedPriceFor({
+                    offerId: line.offerId,
+                    buyerId: user?.id ?? null,
+                    productId: line.productId,
+                    variantId: item.variantId,
+                  })
+                : null;
+              if (!item || !agreedKobo || lineOfferIds.includes(line.offerId)) {
+                return json(
+                  {
+                    error:
+                      "One of your private prices can't be used any more. Remove it from your bag and add it again from Messages.",
+                  },
+                  409,
+                );
+              }
+              item.unitPrice = agreedKobo / 100;
+              item.quantity = 1;
+              lineOfferIds.push(line.offerId);
+            }
+          }
+          const offerIds = offerId ? [offerId] : lineOfferIds;
+
           const itemsKobo = itemsTotalKobo(items);
           const deliveryKobo = Math.round(courier.price * 100);
           const totalKobo = itemsKobo + deliveryKobo;
@@ -187,11 +220,11 @@ export const Route = createFileRoute("/api/orders")({
             console.error("order insert failed", orderErr);
             return json({ error: "Couldn't create your order. Try again." }, 500);
           }
-          // Tie the offer to this order, so paying for it marks the offer used.
-          if (offerId) {
+          // Tie the offers to this order, so paying for it marks them used.
+          if (offerIds.length > 0) {
             await offersTable()
               .update({ order_id: order.id, updated_at: new Date().toISOString() })
-              .eq("id", offerId)
+              .in("id", offerIds)
               .eq("status", "accepted");
           }
 

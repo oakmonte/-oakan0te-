@@ -75,6 +75,10 @@ export type PrivatePriceCard = {
   /** Naira. */
   price: number;
   listPrice: number | null;
+  /** For the bag, which groups lines by store. Missing on the first cards
+   *  sent (before Add to bag), which then offer Buy only. */
+  storeId: string | null;
+  storeName: string | null;
 };
 
 export type EnquiryProduct = {
@@ -145,6 +149,8 @@ export function parseMeta(value: Json | null | undefined): MediaMeta {
       image: typeof o.image === "string" ? o.image : null,
       price: o.price,
       listPrice: typeof o.listPrice === "number" ? o.listPrice : null,
+      storeId: typeof o.storeId === "string" ? o.storeId : null,
+      storeName: typeof o.storeName === "string" ? o.storeName : null,
     };
   }
   return meta;

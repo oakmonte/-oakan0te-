@@ -53,6 +53,8 @@ function CartCheckoutPage() {
         productId: l.productId,
         variantId: l.variantId,
         quantity: l.quantity,
+        // A private price: the server checks it and charges its own price.
+        ...(l.offerId ? { offerId: l.offerId } : {}),
       })),
     }),
     [lines],
