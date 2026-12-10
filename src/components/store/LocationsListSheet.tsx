@@ -247,7 +247,7 @@ export function LocationsListSheet({
                   </p>
                   {row.verifiedAddress ? (
                     <p className="mt-1 flex items-center gap-1 text-[11px] text-sd-ink-muted">
-                      <BadgeCheck size={12} className="text-sd-ink" /> Checked by Shipbubble
+                      <BadgeCheck size={12} className="text-sd-ink" /> Address checked
                     </p>
                   ) : (
                     <p className="mt-1 text-[11px] text-sd-danger-ink">

@@ -549,7 +549,7 @@ export function LocationSheet({
           <div className="flex items-start gap-2 text-xs text-sd-ink-muted">
             <BadgeCheck size={14} className="text-sd-ink shrink-0 mt-px" />
             <span>
-              Checked by Shipbubble: <span className="text-sd-ink">{initial.verifiedAddress}</span>
+              Address checked: <span className="text-sd-ink">{initial.verifiedAddress}</span>
             </span>
           </div>
         )}
@@ -613,7 +613,7 @@ export function LocationSheet({
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
             <p className="flex items-center gap-1.5 text-xs text-sd-ink-muted">
               <BadgeCheck size={14} className="text-sd-ink shrink-0" />
-              Shipbubble found this address. Is it right?
+              We found this address. Is it right?
             </p>
             <p className="mt-1.5 text-[15px] font-medium text-sd-ink">{match.address}</p>
             <div className="mt-3 flex gap-2.5">
