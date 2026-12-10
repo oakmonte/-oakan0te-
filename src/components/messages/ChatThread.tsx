@@ -386,7 +386,9 @@ export function ChatThread({
   const canForwardSelection =
     thread.capabilities.forward &&
     selectedMessages.length > 0 &&
-    selectedMessages.every((message) => !message.deletedAt);
+    // A private-price card is for this buyer only: forwarded, it would be a
+    // price line with no card (api.chat.messages drops it).
+    selectedMessages.every((message) => !message.deletedAt && !message.meta.offer);
 
   const copySelection = () => {
     const text = selectedMessages.map((message) => message.body).join("\n");
@@ -424,8 +426,11 @@ export function ChatThread({
     const list: MessageAction[] = [];
     if (caps.reply && !deleted) list.push("reply");
     if (message.body && !deleted) list.push("copy");
-    if (caps.edit && canEdit(message, me)) list.push("edit");
-    if (caps.forward && !deleted) list.push("forward");
+    // A private-price card's line stays as sent: edited, it could name a
+    // price the card (and checkout) doesn't.
+    const priceCard = !!message.meta.offer;
+    if (caps.edit && canEdit(message, me) && !priceCard) list.push("edit");
+    if (caps.forward && !deleted && !priceCard) list.push("forward");
     if (message.kind === "image" && !deleted) list.push("save");
     list.push("select");
     if (caps.report && !mine && !deleted) list.push("report");

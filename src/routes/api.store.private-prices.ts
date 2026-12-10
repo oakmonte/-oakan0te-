@@ -15,7 +15,8 @@ import type { Json } from "@/lib/integrations/my-supabase/types";
 // used, and it shows in both sides' Offers tab. The store's public price never
 // changes, and nobody but that buyer can buy at it.
 //
-// GET  ?storeId=   the store's live pieces and their variants, to pick from
+// GET    ?storeId=   the store's live pieces and their variants, to pick from
+// DELETE { offerId }  takes a price back (its card was deleted for everyone)
 // POST { storeId, conversationId, items: [{ productId, variantId, price }], note? }
 //      one card (message) per piece, each with its own Buy button
 //
@@ -112,17 +113,32 @@ export const Route = createFileRoute("/api/store/private-prices")({
           console.error("private prices: products failed", error);
           return chatError("Couldn't load your pieces.", 500);
         }
+        // In batches: 300 ids in one query would be one over-long URL.
         const ids = (products ?? []).map((p) => p.id);
-        const { data: variants } = ids.length
-          ? await supabaseAdmin
-              .from("product_variants")
-              .select(
-                "id, product_id, price, main_image_url, option1_value, option2_value, option3_value",
-              )
-              .in("product_id", ids)
-          : { data: [] };
+        const variants: {
+          id: string;
+          product_id: string;
+          price: number | null;
+          main_image_url: string | null;
+          option1_value: string | null;
+          option2_value: string | null;
+          option3_value: string | null;
+        }[] = [];
+        for (let i = 0; i < ids.length; i += 60) {
+          const { data, error: variantErr } = await supabaseAdmin
+            .from("product_variants")
+            .select(
+              "id, product_id, price, main_image_url, option1_value, option2_value, option3_value",
+            )
+            .in("product_id", ids.slice(i, i + 60));
+          if (variantErr) {
+            console.error("private prices: variants failed", variantErr);
+            return chatError("Couldn't load your pieces.", 500);
+          }
+          variants.push(...(data ?? []));
+        }
         const byProduct = new Map<string, PrivatePricePiece["variants"]>();
-        for (const v of variants ?? []) {
+        for (const v of variants) {
           const list = byProduct.get(v.product_id) ?? [];
           list.push({
             id: v.id,
@@ -290,6 +306,28 @@ export const Route = createFileRoute("/api/store/private-prices")({
           }),
         );
         return privateJson({ messages: sent, failed: items.length - sent.length }, { status: 201 });
+      },
+
+      DELETE: async ({ request }: { request: Request }) => {
+        const user = await getRequestUser(request);
+        if (!user || user.anonymous) return chatError("Not signed in", 401);
+        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+        const offerId = typeof body?.offerId === "string" ? body.offerId : "";
+        if (!UUID.test(offerId)) return chatError("Not found", 404);
+        const { data: offer } = await offersTable()
+          .select("id, store_id")
+          .eq("id", offerId)
+          .maybeSingle();
+        // Already gone: nothing to take back.
+        if (!offer) return privateJson({ ok: true });
+        if (!(await ownStore(user.id, offer.store_id))) return chatError("Not found", 404);
+        // Only while it can still be bought; a bought one stays on the record.
+        const { error } = await offersTable().delete().eq("id", offerId).eq("status", "accepted");
+        if (error) {
+          console.error("private price withdraw failed", error);
+          return chatError("Could not delete the message", 500);
+        }
+        return privateJson({ ok: true });
       },
     },
   },

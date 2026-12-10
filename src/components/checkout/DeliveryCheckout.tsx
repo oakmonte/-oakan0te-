@@ -460,7 +460,16 @@ export function DeliveryCheckout({
         orderUrl?: string;
         authorizationUrl?: string | null;
         error?: string;
+        code?: string;
       } | null;
+      // An unpaid order at this private price already exists: pay that one.
+      if (res.status === 409 && body?.code === "offer_order_open" && body.orderUrl) {
+        setPlaceError(body.error ?? "Taking you to your order.");
+        leaving = true;
+        const to = body.orderUrl;
+        setTimeout(() => window.location.assign(to), 1200);
+        return;
+      }
       if (!res.ok || !body?.orderUrl) {
         setPlaceError(body?.error ?? "Couldn't place your order. Try again.");
         return;

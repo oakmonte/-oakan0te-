@@ -323,6 +323,15 @@ export async function sendSupportMessage(body: string): Promise<SupportMessageRo
 }
 
 export async function deleteForEveryone(message: ChatMessage): Promise<void> {
+  // A private-price card: deleting it takes the price back too, first, so
+  // the buyer can't still buy at it from their Offers tab. Already bought or
+  // already gone is fine; only a failed call stops the delete.
+  if (message.meta.offer) {
+    await chatRequest("/api/store/private-prices", "Could not delete the message", {
+      method: "DELETE",
+      body: JSON.stringify({ offerId: message.meta.offer.id }),
+    });
+  }
   const { error } = await chatDb
     .from("messages")
     .update({ deleted_at: new Date().toISOString() })

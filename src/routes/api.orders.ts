@@ -177,6 +177,42 @@ export const Route = createFileRoute("/api/orders")({
           }
           const offerIds = offerId ? [offerId] : lineOfferIds;
 
+          // One unpaid order per agreed price. An unpaid order stays payable
+          // (its page restarts payment), and only the order an offer is tied
+          // to marks it used, so a second order at the same price could be
+          // paid too. Send the buyer back to the one they started instead.
+          if (offerIds.length > 0) {
+            const { data: tied } = await offersTable()
+              .select("order_id")
+              .in("id", offerIds)
+              .not("order_id", "is", null);
+            const tiedOrderIds = [
+              ...new Set((tied ?? []).map((t) => t.order_id).filter((id): id is string => !!id)),
+            ];
+            if (tiedOrderIds.length > 0) {
+              const { data: open } = await supabaseAdmin
+                .from("orders")
+                .select("id, guest_token")
+                .in("id", tiedOrderIds)
+                .in("status", ["awaiting_payment", "awaiting_acceptance"])
+                .limit(1);
+              const pending = open?.[0];
+              if (pending) {
+                return json(
+                  {
+                    error:
+                      "You've already started an order at this price. Taking you to it to finish paying.",
+                    code: "offer_order_open",
+                    // The offer is this buyer's (checked above), so the order
+                    // it's tied to is theirs too.
+                    orderUrl: `${origin}/order/${pending.id}?t=${pending.guest_token}`,
+                  },
+                  409,
+                );
+              }
+            }
+          }
+
           const itemsKobo = itemsTotalKobo(items);
           const deliveryKobo = Math.round(courier.price * 100);
           const totalKobo = itemsKobo + deliveryKobo;
