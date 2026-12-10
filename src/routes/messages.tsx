@@ -24,6 +24,7 @@ import * as api from "@/lib/chat/api";
 import { PENDING_SELF_CHAT_ID, useInbox } from "@/lib/chat/use-inbox";
 import { useSupportThread, useThread } from "@/lib/chat/use-thread";
 import { isOnline, isUnread, type Chat } from "@/lib/chat/model";
+import { useActiveStore } from "@/hooks/use-own-store";
 
 export const Route = createFileRoute("/messages")({
   validateSearch: (search: Record<string, unknown>): { to?: string } => ({
@@ -119,6 +120,9 @@ export function MessagesView({
   const me = buyer ? buyer.me : (user?.id ?? null);
   const sessionLoading = buyer ? !buyer.ready : appSessionLoading;
   const ownUsername = useOwnUsername();
+  // A seller can send a buyer a private price from their chat; not on a
+  // storefront, where whoever is here is the buyer.
+  const { storeId: myStoreId } = useActiveStore(!sellerOnly);
   // Not Route.useSearch(): a storefront renders this on another route.
   const search = useSearch({ strict: false }) as { to?: string };
   const navigate = useNavigate();
@@ -790,6 +794,7 @@ export function MessagesView({
                   onPatchChat={(changes) => inbox.patch(openChat.id, changes)}
                   onBack={backToInbox}
                   onToast={report}
+                  privatePriceStoreId={sellerOnly ? null : myStoreId}
                 />
               ) : signedOut ? null : (
                 // Signed out, the left pane already says why there's nothing
@@ -879,6 +884,7 @@ export function MessagesView({
             onPatchChat={(changes) => inbox.patch(openChat.id, changes)}
             onBack={backToInbox}
             onToast={report}
+            privatePriceStoreId={sellerOnly ? null : myStoreId}
           />
         )}
       </AnimatePresence>

@@ -59,6 +59,22 @@ export type MediaMeta = {
   /** A product enquiry from a storefront: the piece the buyer is asking about,
    *  shown as a card above their caption. */
   product?: EnquiryProduct;
+  /** A seller's private price for this buyer (api.store.private-prices),
+   *  shown as a card with a Buy button. For show only: checkout reads the
+   *  offer itself and charges its agreed price. */
+  offer?: PrivatePriceCard;
+};
+
+export type PrivatePriceCard = {
+  id: string;
+  productId: string;
+  variantId: string;
+  title: string;
+  variantLabel: string | null;
+  image: string | null;
+  /** Naira. */
+  price: number;
+  listPrice: number | null;
 };
 
 export type EnquiryProduct = {
@@ -109,6 +125,26 @@ export function parseMeta(value: Json | null | undefined): MediaMeta {
       images: Array.isArray(p.images)
         ? p.images.filter((u): u is string => typeof u === "string").slice(0, 8)
         : [],
+    };
+  }
+  const o = record.offer as Record<string, unknown> | undefined;
+  if (
+    o &&
+    typeof o === "object" &&
+    typeof o.id === "string" &&
+    typeof o.productId === "string" &&
+    typeof o.variantId === "string" &&
+    typeof o.price === "number"
+  ) {
+    meta.offer = {
+      id: o.id,
+      productId: o.productId,
+      variantId: o.variantId,
+      title: typeof o.title === "string" ? o.title : "Untitled",
+      variantLabel: typeof o.variantLabel === "string" ? o.variantLabel : null,
+      image: typeof o.image === "string" ? o.image : null,
+      price: o.price,
+      listPrice: typeof o.listPrice === "number" ? o.listPrice : null,
     };
   }
   return meta;

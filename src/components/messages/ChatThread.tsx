@@ -28,6 +28,7 @@ import { ThreadSkeleton } from "./Skeletons";
 import { TypingDots } from "./TypingDots";
 import { Avatar } from "./Avatar";
 import { afterOverlayClose } from "./after-overlay-close";
+import { PrivatePriceSheet } from "./PrivatePriceSheet";
 
 type Props = {
   chat: Chat;
@@ -44,6 +45,9 @@ type Props = {
   /** Desktop: the right-hand pane of the two-pane Messages page, filling its
    *  box, instead of a full-screen layer sliding over the inbox. */
   docked?: boolean;
+  /** The seller's store, when they have one: lets them send this chat's
+   *  buyer a private price (PrivatePriceSheet). Unset on a storefront. */
+  privatePriceStoreId?: string | null;
 };
 
 // Drafts survive leaving and re-opening a chat for the session, like every
@@ -71,7 +75,10 @@ export function ChatThread({
   onBack,
   onToast,
   docked = false,
+  privatePriceStoreId,
 }: Props) {
+  const [priceOpen, setPriceOpen] = useState(false);
+  const canPrice = !!privatePriceStoreId && chat.kind === "direct" && !!chat.peer;
   const viewport = useVisibleViewport(true);
   const scroller = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -959,6 +966,7 @@ export function ChatThread({
                     }
                   : undefined
               }
+              onPrivatePrice={canPrice ? () => setPriceOpen(true) : undefined}
               onTyping={thread.capabilities.typing ? thread.notifyTyping : undefined}
               onError={onToast}
               context={context}
@@ -974,6 +982,16 @@ export function ChatThread({
         </div>
       </div>
 
+      {canPrice && privatePriceStoreId && (
+        <PrivatePriceSheet
+          open={priceOpen}
+          onClose={() => setPriceOpen(false)}
+          storeId={privatePriceStoreId}
+          conversationId={chat.id}
+          buyerName={chat.title}
+          onError={onToast}
+        />
+      )}
       <MessageMenu
         message={menuFor}
         mine={menuFor?.senderId === me}

@@ -8,6 +8,7 @@ import {
   Mic,
   Pencil,
   Plus,
+  ShoppingBag,
   Reply,
   SendHorizontal,
   Smile,
@@ -32,6 +33,8 @@ type Props = {
   onSend: () => void;
   onPickImages?: (files: File[]) => void;
   onVoice?: (recording: VoiceRecording) => void;
+  /** A seller in a buyer's chat: opens the private-price sheet. */
+  onPrivatePrice?: () => void;
   onTyping?: (active: boolean) => void;
   onError?: (message: string) => void;
   context: ComposerContext;
@@ -51,6 +54,7 @@ export function Composer({
   onSend,
   onPickImages,
   onVoice,
+  onPrivatePrice,
   onTyping,
   onError,
   context,
@@ -339,6 +343,23 @@ export function Composer({
                 }}
               />
             </div>
+          )}
+
+          {/* A seller in a buyer's chat: their pieces, to send at a private
+              price (PrivatePriceSheet). */}
+          {onPrivatePrice && context?.mode !== "edit" && (
+            <button
+              type="button"
+              aria-label="Send a piece at a private price"
+              disabled={disabled}
+              onClick={() => {
+                setAttachOpen(false);
+                onPrivatePrice();
+              }}
+              className="-ml-1 flex h-12 w-10 shrink-0 items-center justify-center rounded-full text-chat-text transition-transform active:scale-90 disabled:opacity-40"
+            >
+              <ShoppingBag size={24} strokeWidth={1.9} />
+            </button>
           )}
 
           <div className="flex min-h-12 min-w-0 flex-1 items-end rounded-[24px] border border-chat-border bg-chat-bg pl-3.5 pr-1">

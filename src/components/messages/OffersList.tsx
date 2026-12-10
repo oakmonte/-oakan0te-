@@ -152,7 +152,9 @@ function OfferCard({
           </p>
           <p className="mt-1 text-[14px]">
             <span className="font-semibold">{naira(offer.amount)}</span>{" "}
-            <span className="text-chat-muted line-through">{naira(offer.listPrice)}</span>
+            {offer.listPrice > offer.amount && (
+              <span className="text-chat-muted line-through">{naira(offer.listPrice)}</span>
+            )}
           </p>
         </div>
       </div>

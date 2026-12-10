@@ -24,6 +24,17 @@ function isTimestamp(value: string | null): value is string {
   return !!value && !Number.isNaN(Date.parse(value));
 }
 
+/** A private-price card (meta.offer) is only ever written by
+ *  api.store.private-prices, after it checks the store and the chat. Anything
+ *  a browser sends under that key is dropped -- including a forwarded card,
+ *  which would only point at someone else's price. */
+function clientMeta(meta: unknown): Json {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return (meta ?? null) as Json;
+  if (!("offer" in meta)) return meta as Json;
+  const { offer: _dropped, ...rest } = meta as Record<string, unknown>;
+  return rest as Json;
+}
+
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
   try {
     const body = await request.json();
@@ -117,7 +128,7 @@ export const Route = createFileRoute("/api/chat/messages")({
             kind: kind as MessageKind,
             body,
             mediaPath: mediaPath ?? null,
-            meta: (input.meta ?? null) as Json,
+            meta: clientMeta(input.meta),
             replyToId: replyToId ?? null,
             forwarded: input.forwarded === true,
           });

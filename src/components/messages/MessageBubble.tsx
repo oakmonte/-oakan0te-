@@ -22,7 +22,8 @@ import {
 } from "@/lib/chat/model";
 import { useMediaUrl } from "./use-media-url";
 import { VoiceNote } from "./VoiceNote";
-import type { EnquiryProduct } from "@/lib/chat/model";
+import type { EnquiryProduct, PrivatePriceCard } from "@/lib/chat/model";
+import { useNavigate } from "@tanstack/react-router";
 
 /** Where a bubble sits in a run of same-sender messages: decides which
  *  corners are tight, like WhatsApp and iMessage. */
@@ -490,6 +491,7 @@ export const MessageBubble = memo(function MessageBubble({
               ) : (
                 <>
                   {message.meta.product && <ProductCard product={message.meta.product} />}
+                  {message.meta.offer && <PrivatePrice offer={message.meta.offer} mine={mine} />}
                   <p className="whitespace-pre-wrap break-words text-[15.5px] leading-[1.35]">
                     <HighlightedText text={message.body ?? ""} query={highlight} />
                     {/* Reserves room on the last line so the stamp never sits on
@@ -564,6 +566,53 @@ function ProductCard({ product }: { product: EnquiryProduct }) {
         <p className="truncate text-[14px] font-semibold">{product.title}</p>
         {product.price != null && (
           <p className="text-[13.5px] opacity-80">₦{product.price.toLocaleString()}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A seller's private price (api.store.private-prices): the piece, the price
+ *  for this buyer, and a Buy button for them. The price here is for show --
+ *  checkout reads the offer and charges its agreed price, and refuses it for
+ *  anyone but this buyer or once it's been bought. */
+function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean }) {
+  const navigate = useNavigate();
+  const naira = (n: number) => `₦${n.toLocaleString()}`;
+  const cut = offer.listPrice != null && offer.listPrice > offer.price;
+  return (
+    <div className="-mx-1 mb-1.5 w-[236px] overflow-hidden rounded-[14px] bg-black/20">
+      {offer.image && (
+        <img src={offer.image} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
+      )}
+      <div className="px-2.5 py-2">
+        <p className="text-[11.5px] font-semibold uppercase tracking-wide opacity-70">
+          {mine ? "Private price · only they see it" : "Your private price"}
+        </p>
+        <p className="mt-0.5 truncate text-[14px] font-semibold">{offer.title}</p>
+        {offer.variantLabel && (
+          <p className="truncate text-[12.5px] opacity-70">{offer.variantLabel}</p>
+        )}
+        <p className="mt-0.5 text-[14px]">
+          <span className="font-semibold">{naira(offer.price)}</span>
+          {cut && <span className="ml-1.5 line-through opacity-60">{naira(offer.listPrice!)}</span>}
+        </p>
+        {!mine && (
+          <button
+            type="button"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              void navigate({
+                to: "/checkout/$productId",
+                params: { productId: offer.productId },
+                search: { variant: offer.variantId, offer: offer.id },
+              });
+            }}
+            className="mt-2 flex h-10 w-full items-center justify-center rounded-full bg-chat-text text-[14.5px] font-semibold text-chat-inverse active:scale-[0.98]"
+          >
+            Buy for {naira(offer.price)}
+          </button>
         )}
       </div>
     </div>

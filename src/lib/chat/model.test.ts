@@ -5,6 +5,7 @@ import {
   describeMessage,
   isJumboEmoji,
   linkify,
+  parseMeta,
   presenceLabel,
   sortChats,
   summariseReactions,
@@ -177,5 +178,39 @@ describe("waveform bucket", () => {
     const bars = bucket([0, 0.5, 1, 0.2, 0, 0, 0.9, 0.1], 4);
     expect(bars).toEqual([0.5, 1, 0.08, 0.9]);
     expect(bucket([], 3)).toEqual([0.15, 0.15, 0.15]);
+  });
+});
+
+describe("parseMeta: private-price card", () => {
+  const card = {
+    id: "o1",
+    productId: "p1",
+    variantId: "v1",
+    title: "Linen shirt",
+    variantLabel: "M",
+    image: "https://example.com/a.jpg",
+    price: 25000,
+    listPrice: 31413.62,
+  };
+
+  test("reads a full card", () => {
+    expect(parseMeta({ offer: card }).offer).toEqual(card);
+  });
+
+  test("fills in what's optional", () => {
+    const { title: _t, variantLabel: _v, image: _i, listPrice: _l, ...bare } = card;
+    expect(parseMeta({ offer: bare }).offer).toEqual({
+      ...bare,
+      title: "Untitled",
+      variantLabel: null,
+      image: null,
+      listPrice: null,
+    });
+  });
+
+  test("drops a card missing its ids or price", () => {
+    expect(parseMeta({ offer: { ...card, id: undefined } }).offer).toBeUndefined();
+    expect(parseMeta({ offer: { ...card, price: "25000" } }).offer).toBeUndefined();
+    expect(parseMeta({ offer: "o1" }).offer).toBeUndefined();
   });
 });

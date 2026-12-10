@@ -351,14 +351,34 @@ export async function setReaction(messageId: string, me: string, emoji: string |
     if (error) fail(error, "Could not remove the reaction");
     return;
   }
-  const { error } = await chatDb
+  // Not an upsert: Postgres runs one as INSERT ... ON CONFLICT DO UPDATE SET
+  // message_id, user_id, emoji, and authenticated may only UPDATE emoji
+  // (add_direct_messages.sql), so every upsert came back "permission denied
+  // for table message_reactions". Change an existing reaction, else add one.
+  const changeExisting = () =>
+    chatDb
+      .from("message_reactions")
+      .update({ emoji })
+      .eq("message_id", messageId)
+      .eq("user_id", me)
+      .select("message_id");
+  const changed = await changeExisting();
+  if (changed.error) fail(changed.error, "Could not react");
+  if ((changed.data?.length ?? 0) > 0) return;
+
+  const added = await chatDb
     .from("message_reactions")
     // conversation_id is filled by the message_reactions_set_conversation trigger;
     // the generated Insert type cannot know that, so it is cast in.
-    .upsert({ message_id: messageId, user_id: me, emoji } as ReactionInsert, {
-      onConflict: "message_id,user_id",
-    });
-  if (error) fail(error, "Could not react");
+    .insert({ message_id: messageId, user_id: me, emoji } as ReactionInsert);
+  if (!added.error) return;
+  // Another tab or device reacted in between: change that one instead.
+  if (added.error.code === "23505") {
+    const again = await changeExisting();
+    if (!again.error) return;
+    fail(again.error, "Could not react");
+  }
+  fail(added.error, "Could not react");
 }
 
 type ReactionInsert = {
