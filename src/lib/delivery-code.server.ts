@@ -339,13 +339,26 @@ async function riderDeliver(typed: string, device: string): Promise<RiderResult>
     if (!mine.length) return { ok: false, state: "no_pickup" };
     const counted = await noteTry(`deliver:${device}`, DELIVER_WRONG_PER_ORDER * mine.length);
     if (!counted) return { ok: false, state: "limited" };
-    match = isCode(typed) ? mine.find((row) => sameCode(typed, row.code)) : undefined;
+    // Each order also has its own budget, whichever phone guesses. Without it
+    // the seller (who holds the pickup PIN) could collect on phone after fresh
+    // phone -- each a new device budget -- and keep guessing one buyer's code.
+    const open: CodeRow[] = [];
+    const orderTries: number[] = [];
+    for (const row of mine) {
+      const t = await noteTry(`deliver-order:${row.order_id}`, DELIVER_WRONG_PER_ORDER);
+      if (!t) continue;
+      open.push(row);
+      orderTries.push(t.id);
+    }
+    if (!open.length) return { ok: false, state: "limited" };
+    match = isCode(typed) ? open.find((row) => sameCode(typed, row.code)) : undefined;
     if (!match) {
       return counted.triesLeft > 0
         ? { ok: false, state: "wrong", triesLeft: counted.triesLeft }
         : { ok: false, state: "limited" };
     }
     await forgetTry(counted.id);
+    for (const id of orderTries) await forgetTry(id);
   } catch (err) {
     console.error("rider code check failed", err);
     return { ok: false, state: "busy" };
