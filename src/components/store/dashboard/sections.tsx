@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { CURATED_PLAYLISTS, thumbUrl } from "@/lib/curated-playlists";
 import { Bell, ChevronRight, ListPlus, PlayCircle, Plus, Wallet } from "lucide-react";
 
 /** The landing page's blue-dot micro-label. Used ONCE on the page, inside the
@@ -55,6 +56,8 @@ export function QuietNote({ icon: Icon, children }: { icon: typeof Bell; childre
   );
 }
 
+const PREVIEW_VIDEO_ID = CURATED_PLAYLISTS[0].videos[0].id;
+
 /** What's new: the curated playlist for now (Diadem, 2026-12-09: it's
  *  something to discover, not a task, so it moved here from Needs attention).
  *  New features, payout changes and tips join it here. */
@@ -66,8 +69,19 @@ export function WhatsNew() {
         to="/store/playlists"
         className="oak-tap mt-3 flex items-center gap-3 rounded-2xl border border-sd-line bg-sd-surface p-4 text-left oak-motion-control active:scale-[0.98]"
       >
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sd-soft">
-          <PlayCircle size={19} className="text-sd-ink-muted" />
+        {/* A frame from the first video, so it reads as video at a glance
+            (Diadem, 2026-12-10) -- the same thumbnail the playlists page
+            opens with. */}
+        <span className="relative aspect-video w-[96px] shrink-0 overflow-hidden rounded-xl bg-sd-soft">
+          <img
+            src={thumbUrl(PREVIEW_VIDEO_ID)}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+          <span className="absolute inset-0 grid place-items-center bg-black/25">
+            <PlayCircle size={22} className="text-white drop-shadow" />
+          </span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold leading-snug tracking-[-0.01em] text-sd-ink">
