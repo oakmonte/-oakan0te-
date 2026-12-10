@@ -20,14 +20,19 @@ import {
 // exchanges it with verifyOtp, which works with either flow. Nothing is
 // emailed. The token is single-use and expires with Supabase's OTP expiry.
 //
-// Deliberately narrow: only accounts that own a store, never staff accounts,
-// never anonymous ones. Every token minted is in staff_actions.
+// Deliberately narrow: admins only (signed in as a seller, staff could change
+// their payout bank account, so it carries the same "only an admin moves
+// money" rule as the disputes desk), only accounts that own a store, never
+// staff accounts, never anonymous ones. Every token minted is in staff_actions.
 export const Route = createFileRoute("/api/staff/open-as")({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
         const auth = await requireStaff(request);
         if (!auth.ok) return auth.response;
+        if (auth.staff.role !== "admin") {
+          return staffError("Only an admin can open a seller's account.", 403);
+        }
 
         const body = await readJson(request);
         const userId = typeof body?.user_id === "string" ? body.user_id : "";
