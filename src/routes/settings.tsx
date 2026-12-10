@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import { setAccountPassword, signInWithPassword, signOut } from "@/lib/auth";
@@ -9,6 +9,7 @@ import { useRequireSession } from "@/components/onboarding/use-require-session";
 import { useActiveStore } from "@/hooks/use-own-store";
 import { fetchReadReceipts, setReadReceipts } from "@/lib/chat/api";
 import { BackButton } from "@/components/BackButton";
+import { currentIndex } from "@/lib/nav-stack";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings & Privacy — Oakmonte" }] }),
@@ -23,6 +24,7 @@ const SF_PRO = "'SF Pro', system-ui, sans-serif";
 
 function SettingsPage() {
   const navigate = useNavigate();
+  const router = useRouter();
   const { checking } = useRequireSession();
   const [email, setEmail] = useState<string | null>(null);
   const [hasPassword, setHasPassword] = useState(false);
@@ -55,8 +57,16 @@ function SettingsPage() {
     <div className="min-h-screen bg-black text-white" style={{ fontFamily: SF_PRO }}>
       <div className="flex items-center justify-center relative px-6 pt-4 pb-4 md:pt-8 md:pb-6">
         {/* `to: ".."` used to resolve to `/` — the marketing landing page —
-            because these are flat top-level routes, not nested ones. */}
-        <BackButton className="absolute left-6" />
+            because these are flat top-level routes, not nested ones.
+            Settings opens from the dashboard menu, the profile and the store
+            profile, so back returns to whichever one opened it (Diadem,
+            2026-12-10: from Home it went to the profile). The hierarchy's
+            answer, the profile, is only for a fresh open with nothing
+            behind us. */}
+        <BackButton
+          className="absolute left-6"
+          onIntercept={(up) => (currentIndex() > 0 ? router.history.back() : up())}
+        />
         <h1 className="text-[16px] font-bold md:text-[22px]">Settings &amp; Privacy</h1>
       </div>
 
