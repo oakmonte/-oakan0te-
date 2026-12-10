@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { visibleBooking } from "@/lib/booking-claim";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { requireOwnStore } from "@/lib/server-auth";
 import { loadPaymentStatuses } from "@/lib/order-events.server";
@@ -65,7 +66,11 @@ export const Route = createFileRoute("/api/store/orders")({
           return Response.json({ error: "Couldn't load orders" }, { status: 500 });
         }
 
-        const rows = orders ?? [];
+        // A courier booking left half-done by a crashed request reads as none.
+        const rows = (orders ?? []).map((o) => ({
+          ...o,
+          shipbubble_order_id: visibleBooking(o.shipbubble_order_id),
+        }));
         const ids = rows.map((o) => o.id);
         const [{ data: items }, payments] = await Promise.all([
           ids.length

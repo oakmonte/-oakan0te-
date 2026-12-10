@@ -9,6 +9,7 @@ import { loadTopUp } from "@/lib/delivery-topup.server";
 import { isSelfDelivered } from "@/lib/self-delivery";
 import { codeIsLive, ensureDeliveryCode, pickupForSeller } from "@/lib/delivery-code.server";
 import { loadPayoutHold } from "@/lib/delivery-release.server";
+import { visibleBooking } from "@/lib/booking-claim";
 import { unsentView } from "@/lib/unsent-orders.server";
 
 // One of the caller's own store's orders, with everything the seller's order
@@ -96,6 +97,8 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
 
         const shipTo = (order.ship_to ?? {}) as { name?: string; phone?: string; address?: string };
         const ownOrder = order.buyer_id === auth.value.user.id;
+        // A courier booking left half-done by a crashed request reads as none.
+        order.shipbubble_order_id = visibleBooking(order.shipbubble_order_id);
         const open = order.status === "paid" && !order.shipbubble_order_id;
         const hasCourier = Boolean(
           order.shipbubble_request_token && order.courier_service_code && order.courier_id,
