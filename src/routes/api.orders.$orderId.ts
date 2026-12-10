@@ -9,6 +9,7 @@ import { latestPendingTopUpReference, loadTopUp } from "@/lib/delivery-topup.ser
 import { isSelfDelivered } from "@/lib/self-delivery";
 import { codeIsLive, ensureDeliveryCode } from "@/lib/delivery-code.server";
 import { loadPayoutHold } from "@/lib/delivery-release.server";
+import { unsentView } from "@/lib/unsent-orders.server";
 
 // One order, for the buyer who placed it: a signed-in owner, or a guest holding
 // the guest_token from their link. Anything else is a 404 (never a 403, so ids
@@ -108,7 +109,7 @@ export const Route = createFileRoute("/api/orders/$orderId")({
         ]);
         // The seller's personal username is what /messages?to= resolves, and
         // it's already public on their profile.
-        const [{ data: owner }, code, hold] = await Promise.all([
+        const [{ data: owner }, code, hold, unsent] = await Promise.all([
           store?.owner_id
             ? supabaseAdmin
                 .from("profiles")
@@ -121,6 +122,9 @@ export const Route = createFileRoute("/api/orders/$orderId")({
           // before codes.
           codeIsLive(order.status) ? ensureDeliveryCode(order.id) : Promise.resolve(null),
           loadPayoutHold({ ...order, events }),
+          // Paid but not sent: how long, and whether the buyer may ask for
+          // their money back (unsent-orders.ts).
+          order.status === "paid" ? unsentView(order.id) : Promise.resolve(null),
         ]);
 
         const shipTo = (order.ship_to ?? {}) as { name?: string; address?: string };
@@ -170,6 +174,7 @@ export const Route = createFileRoute("/api/orders/$orderId")({
             events,
           }),
           viewerIsBuyer: isOwner,
+          unsent,
           deliveryCode: code && !code.confirmed_at ? code.code : null,
           // Delivered by the courier with no code: the seller is paid once
           // the window closes, unless the buyer reports a problem first.

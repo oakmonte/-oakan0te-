@@ -56,6 +56,14 @@ type OrderView = {
   /** Delivered by the courier, no code entered: the seller is paid once the
    *  report window closes, unless the buyer reports a problem. */
   payoutHold: { reportUntil: string | null; reported: boolean; canReport: boolean } | null;
+  /** Paid, not sent yet (unsent-orders.ts): after 7 days the buyer may ask
+   *  Oakmonte for their money back. Asking refunds nothing by itself. */
+  unsent: {
+    days: number;
+    requestFrom: string;
+    canRequest: boolean;
+    requestedAt: string | null;
+  } | null;
 };
 
 const STATUS: Record<string, { title: string; note: string }> = {
@@ -250,6 +258,39 @@ function OrderPage() {
       setProblemError(err instanceof Error ? err.message : "Couldn't send your report.");
     } finally {
       setSendingProblem(false);
+    }
+  }
+
+  // "Ask for a refund" on a paid order the seller hasn't sent in 7 days. It
+  // puts the order in front of Oakmonte; it doesn't refund by itself.
+  const [asking, setAsking] = useState(false);
+  const [askText, setAskText] = useState("");
+  const [sendingAsk, setSendingAsk] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
+  async function sendRefundRequest() {
+    setSendingAsk(true);
+    setAskError(null);
+    try {
+      const res = await authedFetch(
+        `/api/orders/${orderId}/refund-request${t ? `?t=${encodeURIComponent(t)}` : ""}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: askText }),
+        },
+        sender,
+      );
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? "Couldn't send your request. Try again.");
+      }
+      setAsking(false);
+      setAskText("");
+      setAttempt((a) => a + 1);
+    } catch (err) {
+      setAskError(err instanceof Error ? err.message : "Couldn't send your request.");
+    } finally {
+      setSendingAsk(false);
     }
   }
 
@@ -458,6 +499,76 @@ function OrderPage() {
                 </Card>
               )}
 
+              {order.status === "paid" && order.unsent && order.unsent.days >= 2 && (
+                <Card title="Still waiting?">
+                  {order.unsent.requestedAt ? (
+                    <p className="text-[15px] leading-relaxed">
+                      You asked for your money back ({formatOrderTime(order.unsent.requestedAt)}).
+                      Oakmonte is looking at it, and the seller has been told. If they send it in
+                      the meantime, you&apos;ll see it here.
+                    </p>
+                  ) : order.unsent.canRequest ? (
+                    <>
+                      <p className="text-[15px] leading-relaxed">
+                        You paid {order.unsent.days} days ago and {order.storeName ?? "the seller"}{" "}
+                        hasn&apos;t sent it yet. Your money is still held by Oakmonte, not the
+                        seller. You can ask us to give it back.
+                      </p>
+                      {!asking ? (
+                        <button
+                          type="button"
+                          onClick={() => setAsking(true)}
+                          className="mt-3 flex h-11 w-full items-center justify-center rounded-full border border-chat-border text-[15px] font-semibold active:scale-[0.98]"
+                        >
+                          Ask for a refund
+                        </button>
+                      ) : (
+                        <div className="mt-3 flex flex-col gap-2">
+                          <textarea
+                            value={askText}
+                            onChange={(e) => setAskText(e.target.value.slice(0, 1000))}
+                            rows={3}
+                            autoFocus
+                            placeholder="Anything we should know? (optional)"
+                            className="w-full resize-none rounded-2xl border border-chat-border bg-chat-bg p-3 text-[16px] leading-snug outline-none placeholder:text-chat-faint focus:border-chat-text"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAsking(false);
+                                setAskError(null);
+                              }}
+                              className="flex h-11 flex-1 items-center justify-center rounded-full bg-chat-soft text-[15px] font-semibold active:scale-[0.98]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void sendRefundRequest()}
+                              disabled={sendingAsk}
+                              className="flex h-11 flex-1 items-center justify-center rounded-full bg-chat-text text-[15px] font-semibold text-chat-inverse active:scale-[0.98] disabled:opacity-40"
+                            >
+                              {sendingAsk ? "Sending…" : "Send request"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {askError && (
+                        <p className="mt-2 text-center text-[13px] text-chat-muted">{askError}</p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-[15px] leading-relaxed">
+                      You paid {order.unsent.days} days ago and it hasn&apos;t been sent yet.
+                      We&apos;ve reminded the seller. Your money is held by Oakmonte, not the
+                      seller; if it still hasn&apos;t been sent by{" "}
+                      {formatOrderTime(order.unsent.requestFrom)}, you can ask us for it back here.
+                    </p>
+                  )}
+                </Card>
+              )}
+
               {order.deliveryTopUp?.status === "pending" && order.canPayTopUp && (
                 <Card title="Extra delivery fee">
                   <p className="text-[15px] leading-relaxed">
@@ -486,7 +597,7 @@ function OrderPage() {
               )}
 
               {order.declineReason && (
-                <Card title="The seller's reason">
+                <Card title="Why it was cancelled">
                   <p className="text-[15px] leading-relaxed">{order.declineReason}</p>
                 </Card>
               )}

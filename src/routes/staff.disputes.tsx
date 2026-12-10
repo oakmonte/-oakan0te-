@@ -54,7 +54,20 @@ type Owed = {
   createdAt: string;
 };
 
-type Data = { disputes: Dispute[]; payouts: Owed[]; canAct: boolean };
+/** A paid order the seller hasn't sent (unsent-orders.ts). */
+type Stuck = {
+  orderId: string;
+  store: { id: string | null; name: string | null; handle: string | null };
+  buyer: { name: string | null; email: string | null; guest: boolean };
+  totalKobo: number;
+  deliveryMethod: string;
+  since: string;
+  days: number;
+  requestedAt: string | null;
+  requestNote: string | null;
+};
+
+type Data = { disputes: Dispute[]; payouts: Owed[]; stuck: Stuck[]; canAct: boolean };
 
 const bigButton = `${buttonClass} min-h-12 w-full text-base sm:w-auto`;
 const bigSecondary = `${secondaryButtonClass} min-h-12 w-full text-base sm:w-auto`;
@@ -83,7 +96,8 @@ function StaffDisputes() {
       <div>
         <h1 className="text-xl font-semibold">Disputes & payouts</h1>
         <p className="mt-1 text-sm text-neutral-600">
-          Buyers who reported a problem after delivery, and sellers we still owe.
+          Buyers who reported a problem after delivery, paid orders sellers haven&apos;t sent, and
+          sellers we still owe.
         </p>
       </div>
 
@@ -109,6 +123,22 @@ function StaffDisputes() {
             ) : (
               data.disputes.map((d) => (
                 <DisputeCard key={d.orderId} d={d} canAct={data.canAct} onDone={finished} />
+              ))
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold">Waiting to be sent ({data.stuck.length})</h2>
+            <p className="text-sm text-neutral-600">
+              Paid orders the seller hasn&apos;t sent in 5 days, or whose buyer asked for their
+              money back (they can from day 7). The seller was reminded on day 2 and day 4. Nothing
+              here refunds by itself.
+            </p>
+            {data.stuck.length === 0 ? (
+              <p className="text-sm text-neutral-500">Nothing waiting.</p>
+            ) : (
+              data.stuck.map((s) => (
+                <StuckCard key={s.orderId} s={s} canAct={data.canAct} onDone={finished} />
               ))
             )}
           </section>
@@ -256,6 +286,105 @@ function refundMessage(d: Dispute, result: Record<string, unknown>): string {
     return `${ref} is cancelled, but the refund must be sent by hand: ${refund.note ?? "Paystack couldn't do it"}.`;
   }
   return `${ref} is cancelled. There was no confirmed payment to refund.`;
+}
+
+function StuckCard({
+  s,
+  canAct,
+  onDone,
+}: {
+  s: Stuck;
+  canAct: boolean;
+  onDone: (message: string) => void;
+}) {
+  const [confirm, setConfirm] = useState<"refund" | "extend" | null>(null);
+  const store = s.store.name ?? "Store (deleted)";
+  const buyer = s.buyer.name ?? s.buyer.email ?? "The buyer";
+  const ref = orderRef(s.orderId);
+  return (
+    <Card
+      title={
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          <span>
+            {store} · {s.days} days
+          </span>
+          <span className="font-mono text-xs text-neutral-500">{ref}</span>
+        </span>
+      }
+    >
+      {s.requestedAt ? (
+        <blockquote className="mb-3 whitespace-pre-wrap rounded-lg bg-amber-50 px-3 py-2 text-[15px] leading-relaxed text-amber-950">
+          The buyer asked for a refund {when(s.requestedAt)}.
+          {s.requestNote
+            ? `
+
+${s.requestNote}`
+            : ""}
+        </blockquote>
+      ) : null}
+      <dl>
+        <Field label="Waiting since">{when(s.since)}</Field>
+        <Field label="Buyer">
+          {buyer}
+          {s.buyer.guest ? " (guest)" : ""}
+          {s.buyer.email && s.buyer.name ? ` · ${s.buyer.email}` : ""}
+        </Field>
+        <Field label="Buyer paid">{nairaFromKobo(s.totalKobo)}</Field>
+        <Field label="Delivery">{METHOD[s.deliveryMethod] ?? s.deliveryMethod}</Field>
+        <Field label="Order id">{s.orderId}</Field>
+      </dl>
+      {!canAct ? null : (
+        <div className="mt-3 space-y-3">
+          {confirm === "refund" ? (
+            <Confirm
+              path={`/api/staff/unsent/${s.orderId}`}
+              body={{ action: "refund" }}
+              confirmLabel={`Yes, refund ${nairaFromKobo(s.totalKobo)}`}
+              onCancel={() => setConfirm(null)}
+              onDone={(r) => onDone(unsentRefundMessage(s, r))}
+            >
+              Refund <strong>{buyer}</strong> <strong>{nairaFromKobo(s.totalKobo)}</strong>? The
+              order is declined for {store}, the items go back in stock, and everything the buyer
+              paid goes back. <strong>This can&apos;t be undone.</strong>
+            </Confirm>
+          ) : confirm === "extend" ? (
+            <Confirm
+              path={`/api/staff/unsent/${s.orderId}`}
+              body={{ action: "extend" }}
+              confirmLabel="Yes, give more time"
+              onCancel={() => setConfirm(null)}
+              onDone={() => onDone(`${ref}: ${store} has more time. The clock starts again now.`)}
+            >
+              Give <strong>{store}</strong> more time? The order leaves this list and the waiting
+              clock starts again: the seller is reminded on day 2 and 4, it comes back here on day
+              5, and the buyer can ask again on day 7.
+            </Confirm>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button type="button" className={bigButton} onClick={() => setConfirm("refund")}>
+                Refund buyer
+              </button>
+              <button type="button" className={bigSecondary} onClick={() => setConfirm("extend")}>
+                Give seller more time
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function unsentRefundMessage(s: Stuck, result: Record<string, unknown>): string {
+  const refund = result.refund as { outcome?: string; note?: string } | undefined;
+  const ref = orderRef(s.orderId);
+  if (refund?.outcome === "refunded") {
+    return `Refund started for ${ref}: Paystack is returning ${nairaFromKobo(s.totalKobo)}.`;
+  }
+  if (refund?.outcome === "manual") {
+    return `${ref} is declined, but the refund must be sent by hand: ${refund.note ?? "Paystack couldn't do it"}.`;
+  }
+  return `${ref} is declined. There was no confirmed payment to refund.`;
 }
 
 function OwedCard({

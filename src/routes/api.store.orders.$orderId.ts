@@ -9,6 +9,7 @@ import { loadTopUp } from "@/lib/delivery-topup.server";
 import { isSelfDelivered } from "@/lib/self-delivery";
 import { codeIsLive, ensureDeliveryCode, pickupForSeller } from "@/lib/delivery-code.server";
 import { loadPayoutHold } from "@/lib/delivery-release.server";
+import { unsentView } from "@/lib/unsent-orders.server";
 
 // One of the caller's own store's orders, with everything the seller's order
 // screen shows: items, who it goes to, delivery, money, the timeline and which
@@ -85,9 +86,10 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
         // The pickup PIN (never the buyer's code: that's theirs alone, and would
         // let a seller "deliver" what they never handed over), and where a
         // courier delivery's payout stands.
-        const [code, hold] = await Promise.all([
+        const [code, hold, unsent] = await Promise.all([
           codeIsLive(order.status) ? ensureDeliveryCode(order.id) : Promise.resolve(null),
           loadPayoutHold({ ...order, events }),
+          order.status === "paid" ? unsentView(order.id) : Promise.resolve(null),
         ]);
         const selfItemIds = new Set((selfRows ?? []).map((r) => r.id));
         const selfDelivered = isSelfDelivered(order.delivery_method);
@@ -173,6 +175,11 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
           // parcel, until a rider has entered it.
           pickup: pickupForSeller(code, order),
           payoutHold: hold.held ? { reportUntil: hold.reportUntil, dispute: hold.dispute } : null,
+          // Paid and not sent yet: how long the buyer has waited, and whether
+          // they've asked Oakmonte for their money back (unsent-orders.ts).
+          unsent: unsent
+            ? { days: unsent.days, refundRequested: unsent.requestedAt !== null }
+            : null,
         });
       },
     },

@@ -27,7 +27,12 @@ export type OrderEventKind =
   | "declined"
   | "cancelled"
   | "refund_started"
-  | "refund_manual";
+  | "refund_manual"
+  /** A paid order unsent for 7 days: the buyer asked Oakmonte for their money
+   *  back (unsent-orders.ts). Refunds nothing by itself. */
+  | "refund_requested"
+  /** Staff gave the seller of an unsent order more time; the clock restarts. */
+  | "extended";
 
 export type OrderEvent = { kind: OrderEventKind; note: string | null; at: string };
 

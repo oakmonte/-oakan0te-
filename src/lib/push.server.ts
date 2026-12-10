@@ -295,6 +295,59 @@ export async function notifyProblemReported(orderId: string): Promise<void> {
   }
 }
 
+/** The seller of a paid order, by store owner; null when there's none. */
+async function orderSeller(orderId: string): Promise<string | null> {
+  const { data: order } = await supabaseAdmin
+    .from("orders")
+    .select("store_id")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (!order?.store_id) return null;
+  const { data: store } = await supabaseAdmin
+    .from("stores")
+    .select("owner_id")
+    .eq("id", order.store_id)
+    .maybeSingle();
+  return store?.owner_id ?? null;
+}
+
+/** A paid order still not sent (unsent-orders.ts): the day-2 and day-4 reminder. */
+export async function notifyUnsentReminder(orderId: string, days: number): Promise<void> {
+  try {
+    const owner = await orderSeller(orderId);
+    if (!owner) return;
+    await sendToUser(owner, {
+      title: days >= 4 ? "A buyer is still waiting" : "Paid order waiting",
+      body:
+        days >= 4
+          ? `Paid ${days} days ago and not sent yet. Send it today, or decline it so the buyer gets their money back.`
+          : `Paid ${days} days ago. Send it, or decline it so the buyer gets their money back.`,
+      url: `/store/orders/${orderId}`,
+      kind: "order",
+      channel: "orders",
+    });
+  } catch (err) {
+    console.error("push: unsent reminder failed", err);
+  }
+}
+
+/** The buyer of an unsent order asked Oakmonte for their money back. */
+export async function notifyRefundRequested(orderId: string): Promise<void> {
+  try {
+    const owner = await orderSeller(orderId);
+    if (!owner) return;
+    await sendToUser(owner, {
+      title: "Buyer asked for a refund",
+      body: "Their order hasn't been sent. Send it now, or Oakmonte may refund them.",
+      url: `/store/orders/${orderId}`,
+      kind: "order",
+      channel: "orders",
+    });
+  } catch (err) {
+    console.error("push: refund requested notification failed", err);
+  }
+}
+
 /** Everyone else in the chat hears about a new message, unless they muted it. */
 export async function notifyNewMessage(input: {
   conversationId: string;

@@ -163,8 +163,10 @@ import { Route as StoreProductsUploadRouteImport } from './routes/store.products
 import { Route as ApiOrdersOrderIdDeliveryFeeRouteImport } from './routes/api.orders.$orderId.delivery-fee'
 import { Route as ApiOrdersOrderIdProblemRouteImport } from './routes/api.orders.$orderId.problem'
 import { Route as ApiOrdersOrderIdReceivedRouteImport } from './routes/api.orders.$orderId.received'
+import { Route as ApiOrdersOrderIdRefundRequestRouteImport } from './routes/api.orders.$orderId.refund-request'
 import { Route as ApiStaffDisputesOrderIdRouteImport } from './routes/api.staff.disputes.$orderId'
 import { Route as ApiStaffSupportUserIdRouteImport } from './routes/api.staff.support.$userId'
+import { Route as ApiStaffUnsentOrderIdRouteImport } from './routes/api.staff.unsent.$orderId'
 import { Route as ApiStaffUsersUserIdRouteImport } from './routes/api.staff.users.$userId'
 import { Route as ApiStoreLocationsVerifyRouteImport } from './routes/api.store.locations.verify'
 import { Route as ApiStoreOffersOfferIdRouteImport } from './routes/api.store.offers.$offerId'
@@ -952,6 +954,12 @@ const ApiOrdersOrderIdReceivedRoute =
     path: '/received',
     getParentRoute: () => ApiOrdersOrderIdRoute,
   } as any)
+const ApiOrdersOrderIdRefundRequestRoute =
+  ApiOrdersOrderIdRefundRequestRouteImport.update({
+    id: '/refund-request',
+    path: '/refund-request',
+    getParentRoute: () => ApiOrdersOrderIdRoute,
+  } as any)
 const ApiStaffDisputesOrderIdRoute = ApiStaffDisputesOrderIdRouteImport.update({
   id: '/$orderId',
   path: '/$orderId',
@@ -960,6 +968,11 @@ const ApiStaffDisputesOrderIdRoute = ApiStaffDisputesOrderIdRouteImport.update({
 const ApiStaffSupportUserIdRoute = ApiStaffSupportUserIdRouteImport.update({
   id: '/api/staff/support/$userId',
   path: '/api/staff/support/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStaffUnsentOrderIdRoute = ApiStaffUnsentOrderIdRouteImport.update({
+  id: '/api/staff/unsent/$orderId',
+  path: '/api/staff/unsent/$orderId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStaffUsersUserIdRoute = ApiStaffUsersUserIdRouteImport.update({
@@ -1168,8 +1181,10 @@ export interface FileRoutesByFullPath {
   '/api/orders/$orderId/delivery-fee': typeof ApiOrdersOrderIdDeliveryFeeRoute
   '/api/orders/$orderId/problem': typeof ApiOrdersOrderIdProblemRoute
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
+  '/api/orders/$orderId/refund-request': typeof ApiOrdersOrderIdRefundRequestRoute
   '/api/staff/disputes/$orderId': typeof ApiStaffDisputesOrderIdRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
+  '/api/staff/unsent/$orderId': typeof ApiStaffUnsentOrderIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
   '/api/store/locations/verify': typeof ApiStoreLocationsVerifyRoute
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
@@ -1331,8 +1346,10 @@ export interface FileRoutesByTo {
   '/api/orders/$orderId/delivery-fee': typeof ApiOrdersOrderIdDeliveryFeeRoute
   '/api/orders/$orderId/problem': typeof ApiOrdersOrderIdProblemRoute
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
+  '/api/orders/$orderId/refund-request': typeof ApiOrdersOrderIdRefundRequestRoute
   '/api/staff/disputes/$orderId': typeof ApiStaffDisputesOrderIdRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
+  '/api/staff/unsent/$orderId': typeof ApiStaffUnsentOrderIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
   '/api/store/locations/verify': typeof ApiStoreLocationsVerifyRoute
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
@@ -1499,8 +1516,10 @@ export interface FileRoutesById {
   '/api/orders/$orderId/delivery-fee': typeof ApiOrdersOrderIdDeliveryFeeRoute
   '/api/orders/$orderId/problem': typeof ApiOrdersOrderIdProblemRoute
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
+  '/api/orders/$orderId/refund-request': typeof ApiOrdersOrderIdRefundRequestRoute
   '/api/staff/disputes/$orderId': typeof ApiStaffDisputesOrderIdRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
+  '/api/staff/unsent/$orderId': typeof ApiStaffUnsentOrderIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
   '/api/store/locations/verify': typeof ApiStoreLocationsVerifyRoute
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
@@ -1668,8 +1687,10 @@ export interface FileRouteTypes {
     | '/api/orders/$orderId/delivery-fee'
     | '/api/orders/$orderId/problem'
     | '/api/orders/$orderId/received'
+    | '/api/orders/$orderId/refund-request'
     | '/api/staff/disputes/$orderId'
     | '/api/staff/support/$userId'
+    | '/api/staff/unsent/$orderId'
     | '/api/staff/users/$userId'
     | '/api/store/locations/verify'
     | '/api/store/offers/$offerId'
@@ -1831,8 +1852,10 @@ export interface FileRouteTypes {
     | '/api/orders/$orderId/delivery-fee'
     | '/api/orders/$orderId/problem'
     | '/api/orders/$orderId/received'
+    | '/api/orders/$orderId/refund-request'
     | '/api/staff/disputes/$orderId'
     | '/api/staff/support/$userId'
+    | '/api/staff/unsent/$orderId'
     | '/api/staff/users/$userId'
     | '/api/store/locations/verify'
     | '/api/store/offers/$offerId'
@@ -1998,8 +2021,10 @@ export interface FileRouteTypes {
     | '/api/orders/$orderId/delivery-fee'
     | '/api/orders/$orderId/problem'
     | '/api/orders/$orderId/received'
+    | '/api/orders/$orderId/refund-request'
     | '/api/staff/disputes/$orderId'
     | '/api/staff/support/$userId'
+    | '/api/staff/unsent/$orderId'
     | '/api/staff/users/$userId'
     | '/api/store/locations/verify'
     | '/api/store/offers/$offerId'
@@ -2121,6 +2146,7 @@ export interface RootRouteChildren {
   ApiSupportMessagesReplyRoute: typeof ApiSupportMessagesReplyRoute
   ApiSupportMessagesStaffRoute: typeof ApiSupportMessagesStaffRoute
   ApiStaffSupportUserIdRoute: typeof ApiStaffSupportUserIdRoute
+  ApiStaffUnsentOrderIdRoute: typeof ApiStaffUnsentOrderIdRoute
   ApiStoreLocationsVerifyRoute: typeof ApiStoreLocationsVerifyRoute
   ApiStaffPayoutsLedgerIdRetryRoute: typeof ApiStaffPayoutsLedgerIdRetryRoute
 }
@@ -3205,6 +3231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOrdersOrderIdReceivedRouteImport
       parentRoute: typeof ApiOrdersOrderIdRoute
     }
+    '/api/orders/$orderId/refund-request': {
+      id: '/api/orders/$orderId/refund-request'
+      path: '/refund-request'
+      fullPath: '/api/orders/$orderId/refund-request'
+      preLoaderRoute: typeof ApiOrdersOrderIdRefundRequestRouteImport
+      parentRoute: typeof ApiOrdersOrderIdRoute
+    }
     '/api/staff/disputes/$orderId': {
       id: '/api/staff/disputes/$orderId'
       path: '/$orderId'
@@ -3217,6 +3250,13 @@ declare module '@tanstack/react-router' {
       path: '/api/staff/support/$userId'
       fullPath: '/api/staff/support/$userId'
       preLoaderRoute: typeof ApiStaffSupportUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/staff/unsent/$orderId': {
+      id: '/api/staff/unsent/$orderId'
+      path: '/api/staff/unsent/$orderId'
+      fullPath: '/api/staff/unsent/$orderId'
+      preLoaderRoute: typeof ApiStaffUnsentOrderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/staff/users/$userId': {
@@ -3416,12 +3456,14 @@ interface ApiOrdersOrderIdRouteChildren {
   ApiOrdersOrderIdDeliveryFeeRoute: typeof ApiOrdersOrderIdDeliveryFeeRoute
   ApiOrdersOrderIdProblemRoute: typeof ApiOrdersOrderIdProblemRoute
   ApiOrdersOrderIdReceivedRoute: typeof ApiOrdersOrderIdReceivedRoute
+  ApiOrdersOrderIdRefundRequestRoute: typeof ApiOrdersOrderIdRefundRequestRoute
 }
 
 const ApiOrdersOrderIdRouteChildren: ApiOrdersOrderIdRouteChildren = {
   ApiOrdersOrderIdDeliveryFeeRoute: ApiOrdersOrderIdDeliveryFeeRoute,
   ApiOrdersOrderIdProblemRoute: ApiOrdersOrderIdProblemRoute,
   ApiOrdersOrderIdReceivedRoute: ApiOrdersOrderIdReceivedRoute,
+  ApiOrdersOrderIdRefundRequestRoute: ApiOrdersOrderIdRefundRequestRoute,
 }
 
 const ApiOrdersOrderIdRouteWithChildren =
@@ -3618,6 +3660,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSupportMessagesReplyRoute: ApiSupportMessagesReplyRoute,
   ApiSupportMessagesStaffRoute: ApiSupportMessagesStaffRoute,
   ApiStaffSupportUserIdRoute: ApiStaffSupportUserIdRoute,
+  ApiStaffUnsentOrderIdRoute: ApiStaffUnsentOrderIdRoute,
   ApiStoreLocationsVerifyRoute: ApiStoreLocationsVerifyRoute,
   ApiStaffPayoutsLedgerIdRetryRoute: ApiStaffPayoutsLedgerIdRetryRoute,
 }

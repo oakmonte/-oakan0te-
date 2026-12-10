@@ -85,6 +85,8 @@ type Detail = {
     reportUntil: string | null;
     dispute: { note: string | null; at: string } | null;
   } | null;
+  /** Paid and not sent yet (unsent-orders.ts). */
+  unsent: { days: number; refundRequested: boolean } | null;
 };
 
 const HEADLINE: Record<string, { title: string; note: (o: Detail) => string }> = {
@@ -390,6 +392,23 @@ function StoreOrderPage() {
               <p className="mt-2 text-[12.5px] text-sd-ink-muted">
                 Sent {formatOrderTime(order.payoutHold.dispute.at)}. Talk to the buyer to sort it
                 out; your payout goes out once they say it&apos;s fine, or Oakmonte settles it.
+              </p>
+            </Section>
+          )}
+
+          {order.status === "paid" && order.unsent && order.unsent.days >= 2 && (
+            <Section
+              title={
+                order.unsent.refundRequested ? "The buyer asked for a refund" : "Waiting on you"
+              }
+            >
+              <p className="text-[15px] leading-relaxed text-sd-ink">
+                {order.unsent.refundRequested
+                  ? `They paid ${order.unsent.days} days ago and it hasn't been sent, so they've asked Oakmonte for their money back. Send it now, or decline it below if you can't.`
+                  : `The buyer paid ${order.unsent.days} days ago. Send it, or decline it below so they get their money back.`}
+              </p>
+              <p className="mt-2 text-[12.5px] text-sd-ink-muted">
+                Orders left unsent may be refunded by Oakmonte.
               </p>
             </Section>
           )}
