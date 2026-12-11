@@ -253,8 +253,8 @@ function NewCollection() {
 
         {/* The same cards, in the same order, as the edit page
             (store.collections_.$id.tsx). What only a new collection has --
-            the description -- stays, as a row under the name. */}
-        <div className="mx-4 mt-4 rounded-2xl border border-sd-ink/25 bg-sd-surface px-4 pt-4">
+            the description -- stays, in its own card under the name. */}
+        <div className="mx-4 mt-4 rounded-2xl border border-sd-ink/25 bg-sd-surface px-4 py-4">
           <label htmlFor="collection-name" className="text-xs font-medium text-sd-ink-muted">
             Collection name
           </label>
@@ -267,12 +267,16 @@ function NewCollection() {
             }}
             maxLength={80}
             placeholder="e.g. Aura"
-            className="mt-1 w-full bg-transparent pb-4 text-[22px] font-semibold leading-tight text-sd-ink placeholder:text-sd-ink-faint outline-none"
+            className="mt-1 w-full bg-transparent text-[22px] font-semibold leading-tight text-sd-ink placeholder:text-sd-ink-faint outline-none"
           />
+        </div>
+
+        {/* The description in a card of its own, apart from the name. */}
+        <div className="mx-4 mt-4 overflow-hidden rounded-2xl border border-sd-ink/25 bg-sd-surface">
           <button
             type="button"
             onClick={() => setDescriptionSheetOpen(true)}
-            className="-mx-4 flex w-[calc(100%+2rem)] items-center justify-between border-t border-sd-line px-4 py-3.5 text-left"
+            className="flex w-full items-center justify-between px-4 py-4 text-left"
           >
             <span className="flex items-center gap-3 text-[15px] text-sd-ink">
               {hasDescription ? (
