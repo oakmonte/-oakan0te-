@@ -266,7 +266,7 @@ function NewCollection() {
               if (e.key === "Enter") e.currentTarget.blur();
             }}
             maxLength={80}
-            placeholder="e.g. Aura"
+            placeholder="e.g. Summer wears"
             className="mt-1 w-full bg-transparent text-[22px] font-semibold leading-tight text-sd-ink placeholder:text-sd-ink-faint outline-none"
           />
         </div>
