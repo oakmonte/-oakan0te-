@@ -7,6 +7,7 @@ import {
   LayoutBlocks,
   PhoneHeader,
   PromoBanner,
+  DROP_EYEBROW,
   StatsRow,
 } from "./full-preview-blocks";
 import { ThemeText } from "./EditableText";
@@ -174,7 +175,7 @@ export function ThemeSpecFull({
     ),
     promo: !hidden.includes("promo") && (
       <PromoBanner
-        eyebrow={text.promoEyebrow ?? spec.copy.promoEyebrow}
+        eyebrow={text.promoEyebrow ?? DROP_EYEBROW}
         storeId={storeId}
         cta={spec.copy.promoCta}
         accent={accentInk}

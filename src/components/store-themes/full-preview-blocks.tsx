@@ -2169,6 +2169,10 @@ export function CollectionsGrid({
 // the drop's own, set where the seller creates the drop (/store/drops). The
 // eyebrow stays the theme's editable copy, and the countdown is real,
 // counting to the start and then to the end.
+/** The drop banner's small label, the same in every theme. A seller can
+ *  change it on their own store in the theme editor (promoEyebrow). */
+export const DROP_EYEBROW = "New drop";
+
 export function PromoBanner({
   storeId,
   eyebrow,

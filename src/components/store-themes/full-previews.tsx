@@ -49,6 +49,7 @@ import {
   LayoutBlocks,
   PhoneHeader,
   PromoBanner,
+  DROP_EYEBROW,
   StatsRow,
 } from "./full-preview-blocks";
 import { ThemeText } from "./EditableText";
@@ -175,7 +176,7 @@ function MotionGridFull({
     ),
     promo: !hidden.includes("promo") && (
       <PromoBanner
-        eyebrow={text.promoEyebrow ?? "Limited drop live"}
+        eyebrow={text.promoEyebrow ?? DROP_EYEBROW}
         storeId={storeId}
         accent="#c9a3ff"
         cardBg="rgba(156,77,255,0.08)"
@@ -304,7 +305,7 @@ function ImmersiveBannerFull({
     ),
     promo: !hidden.includes("promo") && (
       <PromoBanner
-        eyebrow={text.promoEyebrow ?? "New collection"}
+        eyebrow={text.promoEyebrow ?? DROP_EYEBROW}
         storeId={storeId}
         cta="Explore"
         accent="#7a6450"
@@ -430,7 +431,7 @@ function GalleryEditFull({
     ),
     promo: !hidden.includes("promo") && (
       <PromoBanner
-        eyebrow={text.promoEyebrow ?? "New arrivals, quietly"}
+        eyebrow={text.promoEyebrow ?? DROP_EYEBROW}
         storeId={storeId}
         cta="View the edit"
         accent="#c9a227"
@@ -556,7 +557,7 @@ function NeonTerminalFull({
     ),
     promo: !hidden.includes("promo") && (
       <PromoBanner
-        eyebrow={text.promoEyebrow ?? "System update"}
+        eyebrow={text.promoEyebrow ?? DROP_EYEBROW}
         storeId={storeId}
         cta="Explore now"
         accent="#2dd4ff"
@@ -680,7 +681,7 @@ function VerdantNoirFull({
     ),
     promo: !hidden.includes("promo") && (
       <PromoBanner
-        eyebrow={text.promoEyebrow ?? "New season"}
+        eyebrow={text.promoEyebrow ?? DROP_EYEBROW}
         storeId={storeId}
         cta="Explore"
         accent="#3fae63"
@@ -804,7 +805,7 @@ function MonochromeFull({
     ),
     promo: !hidden.includes("promo") && (
       <PromoBanner
-        eyebrow={text.promoEyebrow ?? "New arrivals"}
+        eyebrow={text.promoEyebrow ?? DROP_EYEBROW}
         storeId={storeId}
         cta="Shop now"
         accent="#111111"
@@ -930,7 +931,7 @@ function GildedFull({
     ),
     promo: !hidden.includes("promo") && (
       <PromoBanner
-        eyebrow={text.promoEyebrow ?? "By invitation"}
+        eyebrow={text.promoEyebrow ?? DROP_EYEBROW}
         storeId={storeId}
         cta="Enter"
         accent="#d4af37"
@@ -1055,7 +1056,7 @@ function ObsidianFull({
     ),
     promo: !hidden.includes("promo") && (
       <PromoBanner
-        eyebrow={text.promoEyebrow ?? "Almost nothing left"}
+        eyebrow={text.promoEyebrow ?? DROP_EYEBROW}
         storeId={storeId}
         cta="See it"
         accent="#6b6b6b"
