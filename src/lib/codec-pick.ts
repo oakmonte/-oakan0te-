@@ -1,3 +1,4 @@
+import "@/lib/encoder-guard";
 import { getFirstEncodableAudioCodec, getFirstEncodableVideoCodec } from "mediabunny";
 
 // Choosing an encoder codec, safely, for every export path (Studio, the clip

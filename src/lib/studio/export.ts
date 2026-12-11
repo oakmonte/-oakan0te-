@@ -1,3 +1,4 @@
+import "@/lib/encoder-guard";
 // Baking a StudioProject into one file.
 //
 // This is the studio's counterpart to after-shot-export.ts and it follows the

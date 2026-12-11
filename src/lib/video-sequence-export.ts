@@ -1,3 +1,4 @@
+import "@/lib/encoder-guard";
 import {
   Input,
   Output,

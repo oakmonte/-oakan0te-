@@ -1,3 +1,4 @@
+import "@/lib/encoder-guard";
 import { authedFetch } from "@/lib/authed-fetch";
 import { fitForUpload } from "@/lib/upload-image-file";
 
