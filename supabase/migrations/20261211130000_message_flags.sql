@@ -36,6 +36,8 @@ create index if not exists message_flags_conversation_idx
   on public.message_flags (conversation_id);
 create index if not exists message_flags_created_idx
   on public.message_flags (created_at desc);
+create index if not exists message_flags_message_idx
+  on public.message_flags (message_id);
 
 alter table public.message_flags enable row level security;
 revoke all on public.message_flags from anon, authenticated;

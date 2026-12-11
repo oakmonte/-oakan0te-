@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { requireStaff, staffError, staffJson } from "@/lib/staff.server";
 import { summarise, type FlagRow, type OrderRow, type SignalsResponse } from "@/lib/staff-signals";
@@ -12,8 +11,7 @@ import { summarise, type FlagRow, type OrderRow, type SignalsResponse } from "@/
 const MAX_FLAGS = 5000;
 const CHUNK = 200;
 
-// message_flags isn't in the generated types until its migration is applied.
-const db = supabaseAdmin as unknown as SupabaseClient;
+const db = supabaseAdmin;
 
 function chunks<T>(items: T[]): T[][] {
   const out: T[][] = [];

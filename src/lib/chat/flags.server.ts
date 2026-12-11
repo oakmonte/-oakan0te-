@@ -1,4 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import type { ContactKind } from "./contact-filter";
 import type { NudgeKind } from "./off-platform";
@@ -15,10 +14,7 @@ export type FlagKind = NudgeKind | `blocked_${ContactKind}`;
 
 type Role = "seller" | "buyer" | "unknown";
 
-// message_flags isn't in the generated types until its migration is applied
-// and types.ts regenerated; until then it is written through an untyped view
-// of the same client. Swap for `supabaseAdmin` once the types have it.
-const db = supabaseAdmin as unknown as SupabaseClient;
+const db = supabaseAdmin;
 
 /** Which side of a chat the sender is on, and the store involved: the store
  *  owned by the seller in the conversation. Exported for tests. */

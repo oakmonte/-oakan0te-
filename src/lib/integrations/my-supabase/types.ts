@@ -718,6 +718,65 @@ export type Database = {
           },
         ];
       };
+      message_flags: {
+        Row: {
+          blocked: boolean;
+          conversation_id: string;
+          created_at: string;
+          id: string;
+          kind: string;
+          message_id: string | null;
+          sender_id: string;
+          sender_role: string;
+          store_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          blocked?: boolean;
+          conversation_id: string;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          message_id?: string | null;
+          sender_id: string;
+          sender_role: string;
+          store_id?: string | null;
+        };
+        Update: {
+          blocked?: boolean;
+          conversation_id?: string;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          message_id?: string | null;
+          sender_id?: string;
+          sender_role?: string;
+          store_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "message_flags_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_flags_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_flags_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
+            referencedRelation: "stores";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       message_hides: {
         Row: {
           created_at: string;
