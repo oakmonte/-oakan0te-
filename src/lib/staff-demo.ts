@@ -286,6 +286,44 @@ export function demoResponse(path: string, init?: { method?: string; body?: unkn
       ],
     };
   }
+  if (p === "/api/staff/signals") {
+    const days = Number(url.searchParams.get("days")) || 28;
+    return {
+      days,
+      since: ago(days * 24),
+      total: 23,
+      stores: [
+        {
+          storeId: "s",
+          storeName: "Kemi Wears",
+          storeUsername: "kemi-wears",
+          flags: 14,
+          blocked: 6,
+          sent: 8,
+          bySeller: 11,
+          byBuyer: 3,
+          kinds: { pay_outside: 6, blocked_phone: 4, blocked_app: 2, move_off: 2 },
+          chats: 9,
+          ordered: 2,
+          lastAt: ago(2),
+        },
+        {
+          storeId: "s2",
+          storeName: "Adire House",
+          storeUsername: "adire-house",
+          flags: 9,
+          blocked: 5,
+          sent: 4,
+          bySeller: 2,
+          byBuyer: 7,
+          kinds: { blocked_phone: 5, contact_ask: 4 },
+          chats: 7,
+          ordered: 5,
+          lastAt: ago(20),
+        },
+      ],
+    };
+  }
   if (p === "/api/staff/disputes") return demoDisputes;
   if (p.startsWith("/api/staff/disputes/")) {
     const action = (init?.body as { action?: string })?.action;

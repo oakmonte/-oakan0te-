@@ -80,6 +80,7 @@ import { Route as ShopStoreUsernameRouteImport } from './routes/shop.$storeUsern
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StaffDisputesRouteImport } from './routes/staff.disputes'
 import { Route as StaffNewStoreRouteImport } from './routes/staff.new-store'
+import { Route as StaffSignalsRouteImport } from './routes/staff.signals'
 import { Route as StaffTeamRouteImport } from './routes/staff.team'
 import { Route as StoreProfileStoreUsernameRouteImport } from './routes/store-profile.$storeUsername'
 import { Route as StoreIndexRouteImport } from './routes/store.index'
@@ -127,6 +128,7 @@ import { Route as ApiStaffDisputesRouteImport } from './routes/api.staff.dispute
 import { Route as ApiStaffInboxRouteImport } from './routes/api.staff.inbox'
 import { Route as ApiStaffMeRouteImport } from './routes/api.staff.me'
 import { Route as ApiStaffOpenAsRouteImport } from './routes/api.staff.open-as'
+import { Route as ApiStaffSignalsRouteImport } from './routes/api.staff.signals'
 import { Route as ApiStaffStoresRouteImport } from './routes/api.staff.stores'
 import { Route as ApiStaffTeamRouteImport } from './routes/api.staff.team'
 import { Route as ApiStaffUsersRouteImport } from './routes/api.staff.users'
@@ -536,6 +538,11 @@ const StaffNewStoreRoute = StaffNewStoreRouteImport.update({
   path: '/new-store',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffSignalsRoute = StaffSignalsRouteImport.update({
+  id: '/signals',
+  path: '/signals',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffTeamRoute = StaffTeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -771,6 +778,11 @@ const ApiStaffMeRoute = ApiStaffMeRouteImport.update({
 const ApiStaffOpenAsRoute = ApiStaffOpenAsRouteImport.update({
   id: '/api/staff/open-as',
   path: '/api/staff/open-as',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStaffSignalsRoute = ApiStaffSignalsRouteImport.update({
+  id: '/api/staff/signals',
+  path: '/api/staff/signals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStaffStoresRoute = ApiStaffStoresRouteImport.update({
@@ -1112,6 +1124,7 @@ export interface FileRoutesByFullPath {
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
+  '/staff/signals': typeof StaffSignalsRoute
   '/staff/team': typeof StaffTeamRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
   '/store/collections': typeof StoreCollectionsRoute
@@ -1163,6 +1176,7 @@ export interface FileRoutesByFullPath {
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
+  '/api/staff/signals': typeof ApiStaffSignalsRoute
   '/api/staff/stores': typeof ApiStaffStoresRoute
   '/api/staff/team': typeof ApiStaffTeamRoute
   '/api/staff/users': typeof ApiStaffUsersRouteWithChildren
@@ -1280,6 +1294,7 @@ export interface FileRoutesByTo {
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
+  '/staff/signals': typeof StaffSignalsRoute
   '/staff/team': typeof StaffTeamRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
   '/store/collections': typeof StoreCollectionsRoute
@@ -1331,6 +1346,7 @@ export interface FileRoutesByTo {
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
+  '/api/staff/signals': typeof ApiStaffSignalsRoute
   '/api/staff/stores': typeof ApiStaffStoresRoute
   '/api/staff/team': typeof ApiStaffTeamRoute
   '/api/staff/users': typeof ApiStaffUsersRouteWithChildren
@@ -1453,6 +1469,7 @@ export interface FileRoutesById {
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
+  '/staff/signals': typeof StaffSignalsRoute
   '/staff/team': typeof StaffTeamRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
   '/store/collections': typeof StoreCollectionsRoute
@@ -1504,6 +1521,7 @@ export interface FileRoutesById {
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
+  '/api/staff/signals': typeof ApiStaffSignalsRoute
   '/api/staff/stores': typeof ApiStaffStoresRoute
   '/api/staff/team': typeof ApiStaffTeamRoute
   '/api/staff/users': typeof ApiStaffUsersRouteWithChildren
@@ -1627,6 +1645,7 @@ export interface FileRouteTypes {
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
+    | '/staff/signals'
     | '/staff/team'
     | '/store-profile/$storeUsername'
     | '/store/collections'
@@ -1678,6 +1697,7 @@ export interface FileRouteTypes {
     | '/api/staff/inbox'
     | '/api/staff/me'
     | '/api/staff/open-as'
+    | '/api/staff/signals'
     | '/api/staff/stores'
     | '/api/staff/team'
     | '/api/staff/users'
@@ -1795,6 +1815,7 @@ export interface FileRouteTypes {
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
+    | '/staff/signals'
     | '/staff/team'
     | '/store-profile/$storeUsername'
     | '/store/collections'
@@ -1846,6 +1867,7 @@ export interface FileRouteTypes {
     | '/api/staff/inbox'
     | '/api/staff/me'
     | '/api/staff/open-as'
+    | '/api/staff/signals'
     | '/api/staff/stores'
     | '/api/staff/team'
     | '/api/staff/users'
@@ -1967,6 +1989,7 @@ export interface FileRouteTypes {
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
+    | '/staff/signals'
     | '/staff/team'
     | '/store-profile/$storeUsername'
     | '/store/collections'
@@ -2018,6 +2041,7 @@ export interface FileRouteTypes {
     | '/api/staff/inbox'
     | '/api/staff/me'
     | '/api/staff/open-as'
+    | '/api/staff/signals'
     | '/api/staff/stores'
     | '/api/staff/team'
     | '/api/staff/users'
@@ -2165,6 +2189,7 @@ export interface RootRouteChildren {
   ApiStaffInboxRoute: typeof ApiStaffInboxRoute
   ApiStaffMeRoute: typeof ApiStaffMeRoute
   ApiStaffOpenAsRoute: typeof ApiStaffOpenAsRoute
+  ApiStaffSignalsRoute: typeof ApiStaffSignalsRoute
   ApiStaffStoresRoute: typeof ApiStaffStoresRoute
   ApiStaffTeamRoute: typeof ApiStaffTeamRoute
   ApiStaffUsersRoute: typeof ApiStaffUsersRouteWithChildren
@@ -2688,6 +2713,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffNewStoreRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/signals': {
+      id: '/staff/signals'
+      path: '/signals'
+      fullPath: '/staff/signals'
+      preLoaderRoute: typeof StaffSignalsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/team': {
       id: '/staff/team'
       path: '/team'
@@ -3015,6 +3047,13 @@ declare module '@tanstack/react-router' {
       path: '/api/staff/open-as'
       fullPath: '/api/staff/open-as'
       preLoaderRoute: typeof ApiStaffOpenAsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/staff/signals': {
+      id: '/api/staff/signals'
+      path: '/api/staff/signals'
+      fullPath: '/api/staff/signals'
+      preLoaderRoute: typeof ApiStaffSignalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/staff/stores': {
@@ -3426,6 +3465,7 @@ const CreateRouteWithChildren =
 interface StaffRouteChildren {
   StaffDisputesRoute: typeof StaffDisputesRoute
   StaffNewStoreRoute: typeof StaffNewStoreRoute
+  StaffSignalsRoute: typeof StaffSignalsRoute
   StaffTeamRoute: typeof StaffTeamRoute
   StaffIndexRoute: typeof StaffIndexRoute
   StaffInboxUserIdRoute: typeof StaffInboxUserIdRoute
@@ -3436,6 +3476,7 @@ interface StaffRouteChildren {
 const StaffRouteChildren: StaffRouteChildren = {
   StaffDisputesRoute: StaffDisputesRoute,
   StaffNewStoreRoute: StaffNewStoreRoute,
+  StaffSignalsRoute: StaffSignalsRoute,
   StaffTeamRoute: StaffTeamRoute,
   StaffIndexRoute: StaffIndexRoute,
   StaffInboxUserIdRoute: StaffInboxUserIdRoute,
@@ -3704,6 +3745,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStaffInboxRoute: ApiStaffInboxRoute,
   ApiStaffMeRoute: ApiStaffMeRoute,
   ApiStaffOpenAsRoute: ApiStaffOpenAsRoute,
+  ApiStaffSignalsRoute: ApiStaffSignalsRoute,
   ApiStaffStoresRoute: ApiStaffStoresRoute,
   ApiStaffTeamRoute: ApiStaffTeamRoute,
   ApiStaffUsersRoute: ApiStaffUsersRouteWithChildren,

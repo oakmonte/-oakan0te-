@@ -28,6 +28,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useBagToast } from "@/components/cart/BagToast";
 import { addToCart } from "@/lib/cart";
 import { COLOR_SWATCHES } from "@/lib/color-options";
+import { OFF_PLATFORM_WARNING } from "@/lib/features";
+import { findOffPlatformNudge, OFF_PLATFORM_NOTE } from "@/lib/chat/off-platform";
 
 /** Where a bubble sits in a run of same-sender messages: decides which
  *  corners are tight, like WhatsApp and iMessage. */
@@ -550,6 +552,15 @@ export const MessageBubble = memo(function MessageBubble({
           Not sent · Tap to retry
         </button>
       )}
+      {OFF_PLATFORM_WARNING &&
+        !mine &&
+        !deleted &&
+        message.kind === "text" &&
+        findOffPlatformNudge(message.body) && (
+          <p className="mt-1 max-w-[82%] px-1 text-[11.5px] leading-snug text-chat-muted">
+            {OFF_PLATFORM_NOTE}
+          </p>
+        )}
     </div>
   );
 });

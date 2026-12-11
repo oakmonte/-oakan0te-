@@ -23,6 +23,7 @@ const TABS = [
   { to: "/staff", label: "Inbox", exact: true },
   { to: "/staff/users", label: "Lookup", exact: false },
   { to: "/staff/disputes", label: "Disputes & payouts", exact: false },
+  { to: "/staff/signals", label: "Signals", exact: false },
   { to: "/staff/new-store", label: "New store", exact: false },
 ] as const;
 const ADMIN_TABS = [{ to: "/staff/team", label: "Team", exact: false }] as const;

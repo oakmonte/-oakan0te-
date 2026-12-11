@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CONTACT_BLOCKED_MESSAGE, findContactDetails } from "@/lib/chat/contact-filter";
+import { recordFlag } from "@/lib/chat/flags.server";
+import { findOffPlatformNudge } from "@/lib/chat/off-platform";
 import type { Json } from "@/lib/integrations/my-supabase/types";
 import type { MessageKind } from "@/lib/chat/db";
 import {
@@ -113,11 +115,17 @@ export const Route = createFileRoute("/api/chat/messages")({
         const check = validateBody(input.body, kind === "text");
         if (!check.ok) return chatError(check.error, 400);
         const body = check.body;
-        if (
-          body &&
-          findContactDetails(body) &&
-          (await guardsContacts(caller.value.db, { conversationId }))
-        ) {
+        const contact = body ? findContactDetails(body) : null;
+        if (contact && (await guardsContacts(caller.value.db, { conversationId }))) {
+          // Counted for staff (message_flags), never stored as text.
+          await withTimeout(
+            recordFlag({
+              conversationId,
+              senderId: caller.value.me,
+              kind: `blocked_${contact}`,
+              blocked: true,
+            }),
+          );
           return chatError(CONTACT_BLOCKED_MESSAGE, 422, "contact_details");
         }
 
@@ -132,6 +140,20 @@ export const Route = createFileRoute("/api/chat/messages")({
             replyToId: replyToId ?? null,
             forwarded: input.forwarded === true,
           });
+          // A sent message that steers the sale off Oakmonte without a
+          // contact detail in it: flagged for staff counts, not refused.
+          const nudge = findOffPlatformNudge(body);
+          if (nudge) {
+            await withTimeout(
+              recordFlag({
+                conversationId,
+                messageId: id,
+                senderId: caller.value.me,
+                kind: nudge,
+                blocked: false,
+              }),
+            );
+          }
           // The other side's phone, if they have the app. Capped and
           // error-proof: the message is already sent either way.
           await withTimeout(
@@ -160,14 +182,32 @@ export const Route = createFileRoute("/api/chat/messages")({
         if (!check.ok || !check.body)
           return chatError(check.ok ? "Message is empty" : check.error, 400);
         const body = check.body;
-        if (
-          findContactDetails(body) &&
-          (await guardsContacts(caller.value.db, { messageId: input.id }))
-        ) {
+        const contact = findContactDetails(body);
+        if (contact && (await guardsContacts(caller.value.db, { messageId: input.id }))) {
+          await withTimeout(
+            recordFlag({
+              messageId: input.id,
+              senderId: caller.value.me,
+              kind: `blocked_${contact}`,
+              blocked: true,
+            }),
+          );
           return chatError(CONTACT_BLOCKED_MESSAGE, 422, "contact_details");
         }
         try {
           await editMessage(caller.value.db, input.id, body);
+          // Editing a harmless message into a nudge counts the same as sending one.
+          const nudge = findOffPlatformNudge(body);
+          if (nudge) {
+            await withTimeout(
+              recordFlag({
+                messageId: input.id,
+                senderId: caller.value.me,
+                kind: nudge,
+                blocked: false,
+              }),
+            );
+          }
           return privateJson({ ok: true });
         } catch (err) {
           return failure(err, "Could not edit the message");

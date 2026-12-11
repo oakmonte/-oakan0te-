@@ -29,3 +29,10 @@ export const MESSAGES_PEOPLE_RAIL_ENABLED = false;
 /** The search button on a profile's top bar and the inline search box it
  *  opens. Parked 2026-12-09 (Diadem). */
 export const PROFILE_SEARCH_ENABLED = false;
+
+/** A small note under a chat message from the other side that steers the
+ *  sale off Oakmonte ("pay me directly", "check my bio"): "Payments made
+ *  outside Oakmonte aren't protected." Same check the server flags with
+ *  (lib/chat/off-platform.ts), run in the browser; nothing is sent. Off until
+ *  the Signals tab has shown how often it would fire. */
+export const OFF_PLATFORM_WARNING = false;
