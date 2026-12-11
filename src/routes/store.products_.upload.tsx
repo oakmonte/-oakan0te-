@@ -1,15 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ChevronDown,
-  ChevronRight,
-  Download,
-  ShoppingBag,
-  Store,
-  Upload,
-  Check,
-  X,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, ShoppingBag, Store, Upload, Check, X } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { authedFetch } from "@/lib/authed-fetch";
 import { useActiveStoreId } from "@/hooks/use-own-store";
@@ -88,86 +79,51 @@ function JobBanner({ job, onDismiss }: { job: JobStatus; onDismiss: () => void }
   );
 }
 
-// Inside an expanded Shopify/Bumpa section, "connect" and "upload a CSV" are
-// two separate ways to do the same job. Each gets its own card with an "or"
-// between them, so a seller skimming past the first can't miss that a second,
-// actually-working option sits right below it.
-function OptionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-sd-accent-ink">
-      {children}
-    </p>
-  );
-}
-
-function OptionCard({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-2xl border border-sd-line bg-sd-elevated p-4">{children}</div>;
-}
-
-function OrDivider() {
-  return (
-    <div className="flex items-center gap-3" aria-hidden>
-      <span className="h-px flex-1 bg-sd-line" />
-      <span className="text-xs font-medium uppercase tracking-wide text-sd-ink-faint">or</span>
-      <span className="h-px flex-1 bg-sd-line" />
-    </div>
-  );
-}
-
-// Blue for what moves you forward (the connect buttons, the icons), quiet
-// for everything else.
+// Plain on purpose: one list, quiet colours, and blue only on the one button
+// that moves you forward (Connect). Everything else is the dashboard's ink.
 const INPUT =
-  "rounded-xl border border-sd-line bg-sd-surface px-3.5 py-3 text-base text-sd-ink outline-none transition-colors duration-150 focus:border-sd-accent";
+  "h-12 w-full rounded-xl border border-sd-line bg-sd-surface px-3.5 text-base text-sd-ink outline-none transition-colors duration-150 focus:border-sd-ink-faint";
 const PRIMARY =
-  "w-full rounded-xl bg-sd-accent py-3 text-sm font-semibold text-sd-on-accent disabled:opacity-40 oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed";
+  "h-12 w-full rounded-xl bg-sd-accent text-[15px] font-semibold text-sd-on-accent disabled:opacity-40 oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed";
 const SECONDARY =
-  "w-full rounded-xl border border-sd-accent/40 bg-sd-accent-tint py-3 text-sm font-semibold text-sd-accent-ink disabled:opacity-40 oak-motion-control active:scale-[0.98]";
+  "flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-sd-line text-[15px] font-semibold text-sd-ink disabled:opacity-40 oak-motion-control active:scale-[0.98]";
 
 function SourceIcon({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sd-accent-tint text-sd-accent-ink">
+    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sd-elevated text-sd-ink">
       {children}
     </div>
   );
 }
 
-function ConnectedNote() {
-  return (
-    <p className="mt-2 flex items-center gap-1.5 text-[12px] text-sd-ink-muted">
-      <Check size={13} className="text-sd-accent-ink" /> Connected. Tap import to bring products in.
-    </p>
-  );
-}
-
-/** A file pick that looks like a drop zone: dashed blue edge, upload icon. */
-function UploadButton({
+/** The CSV route under a connect form: a quiet button and where to get the file. */
+function CsvOption({
   label,
+  hint,
   disabled,
   onClick,
 }: {
   label: string;
+  hint?: string;
   disabled: boolean;
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-sd-accent/50 bg-sd-accent-tint px-3 py-3.5 text-sm font-semibold text-sd-accent-ink oak-motion-control active:scale-[0.98] disabled:opacity-40"
-    >
-      <Upload size={16} />
-      {label}
-    </button>
+    <div className="mt-5 border-t border-sd-line pt-5">
+      <p className="mb-2.5 text-[14px] text-sd-ink-muted">Or upload a CSV file instead</p>
+      <button type="button" onClick={onClick} disabled={disabled} className={SECONDARY}>
+        <Upload size={17} />
+        {label}
+      </button>
+      {hint && <p className="mt-2 text-[13px] text-sd-ink-faint">{hint}</p>}
+    </div>
   );
 }
 
-/** One place products can come from: a header row that opens to its options.
- *  Open, its edge turns blue. */
+/** One place products can come from: a row that opens to its options. */
 function SourceCard({
   icon,
   title,
-  subtitle,
   connected,
   open,
   onToggle,
@@ -175,45 +131,35 @@ function SourceCard({
 }: {
   icon: React.ReactNode;
   title: string;
-  subtitle: string;
   connected: boolean;
   open: boolean;
   onToggle: () => void;
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className={`overflow-hidden rounded-2xl border bg-sd-surface transition-colors duration-200 ${
-        open ? "border-sd-accent/60" : "border-sd-line"
-      }`}
-    >
+    <div className="overflow-hidden rounded-2xl border border-sd-line bg-sd-surface">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-3.5 p-4 text-left oak-motion-control"
+        className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left oak-motion-control"
       >
         <SourceIcon>{icon}</SourceIcon>
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-[15px] font-semibold text-sd-ink">
-            {title}
-            {connected && (
-              <span className="rounded-full bg-sd-accent-tint px-2 py-0.5 text-[11px] font-semibold text-sd-accent-ink">
-                Connected
-              </span>
-            )}
-          </p>
-          <p className="mt-0.5 text-[13px] text-sd-ink-muted">{subtitle}</p>
-        </div>
+        <p className="min-w-0 flex-1 text-[16px] font-semibold text-sd-ink">{title}</p>
+        {connected && (
+          <span className="flex items-center gap-1 text-[13px] text-sd-ink-muted">
+            <Check size={14} /> Connected
+          </span>
+        )}
         <ChevronDown
           size={18}
-          className={`shrink-0 transition-transform duration-200 ${
-            open ? "rotate-180 text-sd-accent-ink" : "text-sd-ink-faint"
+          className={`shrink-0 text-sd-ink-faint transition-transform duration-200 ${
+            open ? "rotate-180" : ""
           }`}
         />
       </button>
       {open && (
-        <div className="flex flex-col gap-3 border-t border-sd-line px-4 py-4 animate-in fade-in slide-in-from-top-2 duration-200 ease-out">
+        <div className="px-4 pb-5 pt-1 animate-in fade-in slide-in-from-top-2 duration-200 ease-out">
           {children}
         </div>
       )}
@@ -471,148 +417,113 @@ function ProductsUpload() {
         )}
 
         <div className="px-4 pt-5">
-          {/* The intro: what this page is for, on a blue wash. */}
-          <div className="relative overflow-hidden rounded-3xl bg-sd-accent-tint p-5">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-sd-accent opacity-[0.12]"
-            />
-            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-sd-accent text-sd-on-accent shadow-[0_6px_18px_-6px_var(--sd-accent)]">
-              <Download size={20} />
-            </div>
-            <p className="mt-4 text-[20px] font-semibold leading-tight tracking-[-0.01em] text-sd-ink">
-              Bring your products over
-            </p>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-sd-ink-muted">
-              Already selling somewhere else? Bring your products in instead of listing them again.
-            </p>
-          </div>
-
-          <p className="mt-7 mb-3 px-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-sd-ink-muted">
-            Where are they now?
+          <p className="px-1 text-[15px] leading-relaxed text-sd-ink-muted">
+            Selling somewhere else already? Bring your products here instead of listing them again.
+            Pick where they are now.
           </p>
 
-          <div className="flex flex-col gap-3">
+          <div className="mt-5 flex flex-col gap-3">
             <SourceCard
               icon={<ShoppingBag size={20} />}
               title="Shopify"
-              subtitle="Connect your store or upload a CSV."
               connected={connected.shopify}
               open={openSection === "shopify"}
               onToggle={() => setOpenSection((v) => (v === "shopify" ? null : "shopify"))}
             >
-              <OptionCard>
-                <OptionLabel>Connect directly</OptionLabel>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-xs text-sd-ink-faint">Shop domain</span>
-                  <input
-                    value={shopDomain}
-                    onChange={(e) => setShopDomain(e.target.value)}
-                    placeholder="mystore or mystore.myshopify.com"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    className={INPUT}
-                  />
-                </label>
+              {connected.shopify ? (
                 <button
                   type="button"
-                  onClick={connectShopify}
-                  disabled={busy || !shopDomain.trim()}
-                  className={`mt-3 ${PRIMARY}`}
-                >
-                  Connect Shopify
-                </button>
-                {connected.shopify && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => startImport("shopify")}
-                      disabled={busy}
-                      className={`mt-2 ${SECONDARY}`}
-                    >
-                      Import my Shopify products
-                    </button>
-                    <ConnectedNote />
-                  </>
-                )}
-              </OptionCard>
-              <OrDivider />
-              <OptionCard>
-                <OptionLabel>Upload a CSV</OptionLabel>
-                <UploadButton
-                  label="Upload Shopify CSV export"
+                  onClick={() => startImport("shopify")}
                   disabled={busy}
-                  onClick={async () => {
-                    const file = await shopifyPicker.pick();
-                    if (file) uploadCsv(file, "csv", "shopify");
-                  }}
-                />
-                <p className="mt-2 text-[12px] text-sd-ink-faint">
-                  From Shopify admin: Products → Export.
-                </p>
-              </OptionCard>
+                  className={PRIMARY}
+                >
+                  Import my Shopify products
+                </button>
+              ) : (
+                <>
+                  <label className="block text-[14px] text-sd-ink-muted" htmlFor="shop-domain">
+                    Your Shopify address
+                  </label>
+                  <input
+                    id="shop-domain"
+                    value={shopDomain}
+                    onChange={(e) => setShopDomain(e.target.value)}
+                    placeholder="mystore.myshopify.com"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    className={`mt-2 ${INPUT}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={connectShopify}
+                    disabled={busy || !shopDomain.trim()}
+                    className={`mt-3 ${PRIMARY}`}
+                  >
+                    Connect Shopify
+                  </button>
+                </>
+              )}
+              <CsvOption
+                label="Upload Shopify CSV"
+                hint="In Shopify: Products → Export."
+                disabled={busy}
+                onClick={async () => {
+                  const file = await shopifyPicker.pick();
+                  if (file) uploadCsv(file, "csv", "shopify");
+                }}
+              />
             </SourceCard>
 
             <SourceCard
               icon={<Store size={20} />}
               title="Bumpa"
-              subtitle="Connect your store or upload a CSV."
               connected={connected.bumpa}
               open={openSection === "bumpa"}
               onToggle={() => setOpenSection((v) => (v === "bumpa" ? null : "bumpa"))}
             >
-              <OptionCard>
-                <OptionLabel>Connect directly</OptionLabel>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-xs text-sd-ink-faint">Bumpa API key</span>
+              {connected.bumpa ? (
+                <button
+                  type="button"
+                  onClick={() => startImport("bumpa-api")}
+                  disabled={busy}
+                  className={PRIMARY}
+                >
+                  Import my Bumpa products
+                </button>
+              ) : (
+                <>
+                  <label className="block text-[14px] text-sd-ink-muted" htmlFor="bumpa-key">
+                    Your Bumpa API key
+                  </label>
                   <input
+                    id="bumpa-key"
                     value={bumpaKey}
                     onChange={(e) => setBumpaKey(e.target.value)}
                     placeholder="Paste your API key"
                     type="password"
                     autoCapitalize="none"
                     autoCorrect="off"
-                    className={INPUT}
+                    className={`mt-2 ${INPUT}`}
                   />
-                </label>
-                <button
-                  type="button"
-                  onClick={connectBumpa}
-                  disabled={busy || !bumpaKey.trim()}
-                  className={`mt-3 ${PRIMARY}`}
-                >
-                  Connect Bumpa
-                </button>
-                {connected.bumpa ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => startImport("bumpa-api")}
-                      disabled={busy}
-                      className={`mt-2 ${SECONDARY}`}
-                    >
-                      Import my Bumpa products
-                    </button>
-                    <ConnectedNote />
-                  </>
-                ) : (
-                  <p className="mt-2 text-[12px] text-sd-ink-faint">
-                    Found in your Bumpa dashboard under API settings.
-                  </p>
-                )}
-              </OptionCard>
-              <OrDivider />
-              <OptionCard>
-                <OptionLabel>Upload a CSV</OptionLabel>
-                <UploadButton
-                  label="Upload Bumpa CSV export"
-                  disabled={busy}
-                  onClick={async () => {
-                    const file = await bumpaPicker.pick();
-                    if (file) uploadCsv(file, "bumpa");
-                  }}
-                />
-              </OptionCard>
+                  <p className="mt-2 text-[13px] text-sd-ink-faint">In Bumpa: Settings → API.</p>
+                  <button
+                    type="button"
+                    onClick={connectBumpa}
+                    disabled={busy || !bumpaKey.trim()}
+                    className={`mt-3 ${PRIMARY}`}
+                  >
+                    Connect Bumpa
+                  </button>
+                </>
+              )}
+              <CsvOption
+                label="Upload Bumpa CSV"
+                disabled={busy}
+                onClick={async () => {
+                  const file = await bumpaPicker.pick();
+                  if (file) uploadCsv(file, "bumpa");
+                }}
+              />
             </SourceCard>
 
             {/* Universal CSV */}
@@ -623,18 +534,16 @@ function ProductsUpload() {
                 if (file) uploadCsv(file, "csv");
               }}
               disabled={busy}
-              className="flex items-center gap-3.5 rounded-2xl border border-sd-line bg-sd-surface p-4 text-left oak-motion-control active:scale-[0.99] disabled:opacity-40"
+              className="flex items-center gap-3.5 rounded-2xl border border-sd-line bg-sd-surface px-4 py-3.5 text-left oak-motion-control active:scale-[0.99] disabled:opacity-40"
             >
               <SourceIcon>
                 <Upload size={20} />
               </SourceIcon>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold text-sd-ink">Import from anywhere else</p>
-                <p className="mt-0.5 text-[13px] text-sd-ink-muted">
-                  Any CSV — we'll match the columns automatically.
-                </p>
+                <p className="text-[16px] font-semibold text-sd-ink">Somewhere else</p>
+                <p className="mt-0.5 text-[13px] text-sd-ink-muted">Upload any CSV file</p>
               </div>
-              <ChevronRight size={18} className="shrink-0 text-sd-accent-ink" />
+              <ChevronRight size={18} className="shrink-0 text-sd-ink-faint" />
             </button>
           </div>
         </div>
