@@ -128,9 +128,11 @@ import { Route as ApiStaffDisputesRouteImport } from './routes/api.staff.dispute
 import { Route as ApiStaffInboxRouteImport } from './routes/api.staff.inbox'
 import { Route as ApiStaffMeRouteImport } from './routes/api.staff.me'
 import { Route as ApiStaffOpenAsRouteImport } from './routes/api.staff.open-as'
+import { Route as ApiStaffProductsRouteImport } from './routes/api.staff.products'
 import { Route as ApiStaffSignalsRouteImport } from './routes/api.staff.signals'
 import { Route as ApiStaffStoresRouteImport } from './routes/api.staff.stores'
 import { Route as ApiStaffTeamRouteImport } from './routes/api.staff.team'
+import { Route as ApiStaffUploadImageRouteImport } from './routes/api.staff.upload-image'
 import { Route as ApiStaffUsersRouteImport } from './routes/api.staff.users'
 import { Route as ApiStorePiecesUploadImageRouteImport } from './routes/api.store-pieces.upload-image'
 import { Route as ApiStoreThemeUploadImageRouteImport } from './routes/api.store-theme.upload-image'
@@ -151,6 +153,7 @@ import { Route as CreateAfterShotIndexRouteImport } from './routes/create.after-
 import { Route as CreateAfterShotPublishRouteImport } from './routes/create.after-shot.publish'
 import { Route as CreateAfterShotStudioRouteImport } from './routes/create.after-shot.studio'
 import { Route as StaffInboxUserIdRouteImport } from './routes/staff.inbox.$userId'
+import { Route as StaffStoresStoreIdRouteImport } from './routes/staff.stores.$storeId'
 import { Route as StaffUsersIndexRouteImport } from './routes/staff.users.index'
 import { Route as StaffUsersUserIdRouteImport } from './routes/staff.users.$userId'
 import { Route as StoreCollectionsIdRouteImport } from './routes/store.collections_.$id'
@@ -780,6 +783,11 @@ const ApiStaffOpenAsRoute = ApiStaffOpenAsRouteImport.update({
   path: '/api/staff/open-as',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStaffProductsRoute = ApiStaffProductsRouteImport.update({
+  id: '/api/staff/products',
+  path: '/api/staff/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStaffSignalsRoute = ApiStaffSignalsRouteImport.update({
   id: '/api/staff/signals',
   path: '/api/staff/signals',
@@ -793,6 +801,11 @@ const ApiStaffStoresRoute = ApiStaffStoresRouteImport.update({
 const ApiStaffTeamRoute = ApiStaffTeamRouteImport.update({
   id: '/api/staff/team',
   path: '/api/staff/team',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStaffUploadImageRoute = ApiStaffUploadImageRouteImport.update({
+  id: '/api/staff/upload-image',
+  path: '/api/staff/upload-image',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStaffUsersRoute = ApiStaffUsersRouteImport.update({
@@ -895,6 +908,11 @@ const CreateAfterShotStudioRoute = CreateAfterShotStudioRouteImport.update({
 const StaffInboxUserIdRoute = StaffInboxUserIdRouteImport.update({
   id: '/inbox/$userId',
   path: '/inbox/$userId',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffStoresStoreIdRoute = StaffStoresStoreIdRouteImport.update({
+  id: '/stores/$storeId',
+  path: '/stores/$storeId',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffUsersIndexRoute = StaffUsersIndexRouteImport.update({
@@ -1176,9 +1194,11 @@ export interface FileRoutesByFullPath {
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
+  '/api/staff/products': typeof ApiStaffProductsRoute
   '/api/staff/signals': typeof ApiStaffSignalsRoute
   '/api/staff/stores': typeof ApiStaffStoresRoute
   '/api/staff/team': typeof ApiStaffTeamRoute
+  '/api/staff/upload-image': typeof ApiStaffUploadImageRoute
   '/api/staff/users': typeof ApiStaffUsersRouteWithChildren
   '/api/store-pieces/upload-image': typeof ApiStorePiecesUploadImageRoute
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
@@ -1198,6 +1218,7 @@ export interface FileRoutesByFullPath {
   '/create/after-shot/publish': typeof CreateAfterShotPublishRoute
   '/create/after-shot/studio': typeof CreateAfterShotStudioRoute
   '/staff/inbox/$userId': typeof StaffInboxUserIdRoute
+  '/staff/stores/$storeId': typeof StaffStoresStoreIdRoute
   '/staff/users/$userId': typeof StaffUsersUserIdRoute
   '/store/collections/$id': typeof StoreCollectionsIdRoute
   '/store/collections/new': typeof StoreCollectionsNewRoute
@@ -1346,9 +1367,11 @@ export interface FileRoutesByTo {
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
+  '/api/staff/products': typeof ApiStaffProductsRoute
   '/api/staff/signals': typeof ApiStaffSignalsRoute
   '/api/staff/stores': typeof ApiStaffStoresRoute
   '/api/staff/team': typeof ApiStaffTeamRoute
+  '/api/staff/upload-image': typeof ApiStaffUploadImageRoute
   '/api/staff/users': typeof ApiStaffUsersRouteWithChildren
   '/api/store-pieces/upload-image': typeof ApiStorePiecesUploadImageRoute
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
@@ -1368,6 +1391,7 @@ export interface FileRoutesByTo {
   '/create/after-shot/publish': typeof CreateAfterShotPublishRoute
   '/create/after-shot/studio': typeof CreateAfterShotStudioRoute
   '/staff/inbox/$userId': typeof StaffInboxUserIdRoute
+  '/staff/stores/$storeId': typeof StaffStoresStoreIdRoute
   '/staff/users/$userId': typeof StaffUsersUserIdRoute
   '/store/collections/$id': typeof StoreCollectionsIdRoute
   '/store/collections/new': typeof StoreCollectionsNewRoute
@@ -1521,9 +1545,11 @@ export interface FileRoutesById {
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
+  '/api/staff/products': typeof ApiStaffProductsRoute
   '/api/staff/signals': typeof ApiStaffSignalsRoute
   '/api/staff/stores': typeof ApiStaffStoresRoute
   '/api/staff/team': typeof ApiStaffTeamRoute
+  '/api/staff/upload-image': typeof ApiStaffUploadImageRoute
   '/api/staff/users': typeof ApiStaffUsersRouteWithChildren
   '/api/store-pieces/upload-image': typeof ApiStorePiecesUploadImageRoute
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
@@ -1543,6 +1569,7 @@ export interface FileRoutesById {
   '/create/after-shot/publish': typeof CreateAfterShotPublishRoute
   '/create/after-shot/studio': typeof CreateAfterShotStudioRoute
   '/staff/inbox/$userId': typeof StaffInboxUserIdRoute
+  '/staff/stores/$storeId': typeof StaffStoresStoreIdRoute
   '/staff/users/$userId': typeof StaffUsersUserIdRoute
   '/store/collections_/$id': typeof StoreCollectionsIdRoute
   '/store/collections_/new': typeof StoreCollectionsNewRoute
@@ -1697,9 +1724,11 @@ export interface FileRouteTypes {
     | '/api/staff/inbox'
     | '/api/staff/me'
     | '/api/staff/open-as'
+    | '/api/staff/products'
     | '/api/staff/signals'
     | '/api/staff/stores'
     | '/api/staff/team'
+    | '/api/staff/upload-image'
     | '/api/staff/users'
     | '/api/store-pieces/upload-image'
     | '/api/store-theme/upload-image'
@@ -1719,6 +1748,7 @@ export interface FileRouteTypes {
     | '/create/after-shot/publish'
     | '/create/after-shot/studio'
     | '/staff/inbox/$userId'
+    | '/staff/stores/$storeId'
     | '/staff/users/$userId'
     | '/store/collections/$id'
     | '/store/collections/new'
@@ -1867,9 +1897,11 @@ export interface FileRouteTypes {
     | '/api/staff/inbox'
     | '/api/staff/me'
     | '/api/staff/open-as'
+    | '/api/staff/products'
     | '/api/staff/signals'
     | '/api/staff/stores'
     | '/api/staff/team'
+    | '/api/staff/upload-image'
     | '/api/staff/users'
     | '/api/store-pieces/upload-image'
     | '/api/store-theme/upload-image'
@@ -1889,6 +1921,7 @@ export interface FileRouteTypes {
     | '/create/after-shot/publish'
     | '/create/after-shot/studio'
     | '/staff/inbox/$userId'
+    | '/staff/stores/$storeId'
     | '/staff/users/$userId'
     | '/store/collections/$id'
     | '/store/collections/new'
@@ -2041,9 +2074,11 @@ export interface FileRouteTypes {
     | '/api/staff/inbox'
     | '/api/staff/me'
     | '/api/staff/open-as'
+    | '/api/staff/products'
     | '/api/staff/signals'
     | '/api/staff/stores'
     | '/api/staff/team'
+    | '/api/staff/upload-image'
     | '/api/staff/users'
     | '/api/store-pieces/upload-image'
     | '/api/store-theme/upload-image'
@@ -2063,6 +2098,7 @@ export interface FileRouteTypes {
     | '/create/after-shot/publish'
     | '/create/after-shot/studio'
     | '/staff/inbox/$userId'
+    | '/staff/stores/$storeId'
     | '/staff/users/$userId'
     | '/store/collections_/$id'
     | '/store/collections_/new'
@@ -2189,9 +2225,11 @@ export interface RootRouteChildren {
   ApiStaffInboxRoute: typeof ApiStaffInboxRoute
   ApiStaffMeRoute: typeof ApiStaffMeRoute
   ApiStaffOpenAsRoute: typeof ApiStaffOpenAsRoute
+  ApiStaffProductsRoute: typeof ApiStaffProductsRoute
   ApiStaffSignalsRoute: typeof ApiStaffSignalsRoute
   ApiStaffStoresRoute: typeof ApiStaffStoresRoute
   ApiStaffTeamRoute: typeof ApiStaffTeamRoute
+  ApiStaffUploadImageRoute: typeof ApiStaffUploadImageRoute
   ApiStaffUsersRoute: typeof ApiStaffUsersRouteWithChildren
   ApiStorePiecesUploadImageRoute: typeof ApiStorePiecesUploadImageRoute
   ApiStoreThemeUploadImageRoute: typeof ApiStoreThemeUploadImageRoute
@@ -3049,6 +3087,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStaffOpenAsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/staff/products': {
+      id: '/api/staff/products'
+      path: '/api/staff/products'
+      fullPath: '/api/staff/products'
+      preLoaderRoute: typeof ApiStaffProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/staff/signals': {
       id: '/api/staff/signals'
       path: '/api/staff/signals'
@@ -3068,6 +3113,13 @@ declare module '@tanstack/react-router' {
       path: '/api/staff/team'
       fullPath: '/api/staff/team'
       preLoaderRoute: typeof ApiStaffTeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/staff/upload-image': {
+      id: '/api/staff/upload-image'
+      path: '/api/staff/upload-image'
+      fullPath: '/api/staff/upload-image'
+      preLoaderRoute: typeof ApiStaffUploadImageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/staff/users': {
@@ -3208,6 +3260,13 @@ declare module '@tanstack/react-router' {
       path: '/inbox/$userId'
       fullPath: '/staff/inbox/$userId'
       preLoaderRoute: typeof StaffInboxUserIdRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/stores/$storeId': {
+      id: '/staff/stores/$storeId'
+      path: '/stores/$storeId'
+      fullPath: '/staff/stores/$storeId'
+      preLoaderRoute: typeof StaffStoresStoreIdRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/users/': {
@@ -3469,6 +3528,7 @@ interface StaffRouteChildren {
   StaffTeamRoute: typeof StaffTeamRoute
   StaffIndexRoute: typeof StaffIndexRoute
   StaffInboxUserIdRoute: typeof StaffInboxUserIdRoute
+  StaffStoresStoreIdRoute: typeof StaffStoresStoreIdRoute
   StaffUsersUserIdRoute: typeof StaffUsersUserIdRoute
   StaffUsersIndexRoute: typeof StaffUsersIndexRoute
 }
@@ -3480,6 +3540,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffTeamRoute: StaffTeamRoute,
   StaffIndexRoute: StaffIndexRoute,
   StaffInboxUserIdRoute: StaffInboxUserIdRoute,
+  StaffStoresStoreIdRoute: StaffStoresStoreIdRoute,
   StaffUsersUserIdRoute: StaffUsersUserIdRoute,
   StaffUsersIndexRoute: StaffUsersIndexRoute,
 }
@@ -3745,9 +3806,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStaffInboxRoute: ApiStaffInboxRoute,
   ApiStaffMeRoute: ApiStaffMeRoute,
   ApiStaffOpenAsRoute: ApiStaffOpenAsRoute,
+  ApiStaffProductsRoute: ApiStaffProductsRoute,
   ApiStaffSignalsRoute: ApiStaffSignalsRoute,
   ApiStaffStoresRoute: ApiStaffStoresRoute,
   ApiStaffTeamRoute: ApiStaffTeamRoute,
+  ApiStaffUploadImageRoute: ApiStaffUploadImageRoute,
   ApiStaffUsersRoute: ApiStaffUsersRouteWithChildren,
   ApiStorePiecesUploadImageRoute: ApiStorePiecesUploadImageRoute,
   ApiStoreThemeUploadImageRoute: ApiStoreThemeUploadImageRoute,

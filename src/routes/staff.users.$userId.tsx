@@ -174,6 +174,13 @@ function StaffUser() {
                 </Field>
                 <Field label="Created">{when(s.created_at)}</Field>
               </dl>
+              <Link
+                to="/staff/stores/$storeId"
+                params={{ storeId: s.id }}
+                className="mt-3 inline-block text-sm underline"
+              >
+                Add products & theme
+              </Link>
             </Card>
           ))}
 

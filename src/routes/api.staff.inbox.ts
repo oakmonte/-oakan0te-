@@ -6,10 +6,11 @@ import { requireStaff, staffError, staffJson } from "@/lib/staff.server";
 // activity first, with whether the last word was theirs (needs a reply).
 //
 // Grouped here from the most recent messages rather than with a DISTINCT ON
-// view, so this needs no extra migration. WINDOW messages comfortably covers
-// every live thread at today's volume; raise it, or move to a view, when the
-// inbox starts missing old threads.
-const WINDOW = 2000;
+// view, so this needs no extra migration. It reads the newest PAGE * MAX_PAGES
+// messages (20,000), a page at a time because the API caps one response at
+// 1,000 rows; move to a view when the inbox starts missing old threads.
+const PAGE = 1000;
+const MAX_PAGES = 20;
 
 type Row = {
   user_id: string;
@@ -26,21 +27,26 @@ export const Route = createFileRoute("/api/staff/inbox")({
         const auth = await requireStaff(request);
         if (!auth.ok) return auth.response;
 
-        const { data, error } = await supabaseAdmin
-          .from("support_messages")
-          .select("user_id, body, sender, created_at, media_path")
-          .order("created_at", { ascending: false })
-          .limit(WINDOW);
-        if (error) {
-          console.error("staff inbox: load failed", error);
-          return staffError("Could not load the inbox", 500);
+        const data: Row[] = [];
+        for (let page = 0; page < MAX_PAGES; page++) {
+          const { data: rows, error } = await supabaseAdmin
+            .from("support_messages")
+            .select("user_id, body, sender, created_at, media_path")
+            .order("created_at", { ascending: false })
+            .range(page * PAGE, page * PAGE + PAGE - 1);
+          if (error) {
+            console.error("staff inbox: load failed", error);
+            return staffError("Could not load the inbox", 500);
+          }
+          data.push(...((rows ?? []) as Row[]));
+          if (!rows || rows.length < PAGE) break;
         }
 
         const threads = new Map<
           string,
           { user_id: string; last: Row; count: number; awaiting: number }
         >();
-        for (const row of (data ?? []) as Row[]) {
+        for (const row of data) {
           const t = threads.get(row.user_id);
           if (!t) {
             threads.set(row.user_id, {

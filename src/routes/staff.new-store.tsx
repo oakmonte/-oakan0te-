@@ -83,9 +83,16 @@ function StaffNewStore() {
               {created.created_account ? " (new account)" : " (their existing account)"}.
             </p>
             <p className="text-neutral-600">
-              Next, add their products and finish the theme in their dashboard. Tell the client to
-              sign in with this email: they'll get a code, then set their own password.
+              Add their products and pick the theme right here. Tell the client to sign in with this
+              email: they'll get a code, then set their own password.
             </p>
+            <Link
+              to="/staff/stores/$storeId"
+              params={{ storeId: created.store_id }}
+              className="inline-flex rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
+            >
+              Add products & theme now
+            </Link>
             <OpenAsClient userId={created.user_id} />
             <div className="flex gap-4 pt-2">
               <Link
