@@ -27,6 +27,7 @@ import type { EnquiryProduct, PrivatePriceCard } from "@/lib/chat/model";
 import { useNavigate } from "@tanstack/react-router";
 import { useBagToast } from "@/components/cart/BagToast";
 import { addToCart } from "@/lib/cart";
+import { COLOR_SWATCHES } from "@/lib/color-options";
 
 /** Where a bubble sits in a run of same-sender messages: decides which
  *  corners are tight, like WhatsApp and iMessage. */
@@ -495,19 +496,25 @@ export const MessageBubble = memo(function MessageBubble({
                 <>
                   {message.meta.product && <ProductCard product={message.meta.product} />}
                   {message.meta.offer && <PrivatePrice offer={message.meta.offer} mine={mine} />}
-                  <p className="whitespace-pre-wrap break-words text-[15.5px] leading-[1.35]">
-                    <HighlightedText text={message.body ?? ""} query={highlight} />
-                    {/* Reserves room on the last line so the stamp never sits on
-                      top of text; the stamp itself is pinned bottom-right. */}
-                    <span
-                      className="inline-block"
-                      style={{ width: message.editedAt ? 104 : mine ? 66 : 46 }}
-                      aria-hidden
-                    />
-                    <span className="absolute bottom-[6px] right-3">
+                  {message.meta.offer && isAutoOfferLine(message.body) ? (
+                    <p className="flex justify-end pb-0.5 pt-1">
                       <Stamp message={message} tick={tick} mine={mine} />
-                    </span>
-                  </p>
+                    </p>
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words text-[15.5px] leading-[1.35]">
+                      <HighlightedText text={message.body ?? ""} query={highlight} />
+                      {/* Reserves room on the last line so the stamp never sits on
+                      top of text; the stamp itself is pinned bottom-right. */}
+                      <span
+                        className="inline-block"
+                        style={{ width: message.editedAt ? 104 : mine ? 66 : 46 }}
+                        aria-hidden
+                      />
+                      <span className="absolute bottom-[6px] right-3">
+                        <Stamp message={message} tick={tick} mine={mine} />
+                      </span>
+                    </p>
+                  )}
                 </>
               )}
             </div>
@@ -607,40 +614,73 @@ function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean 
     showBagToast(
       added > 0
         ? {
-            title: "Added to your bag",
+            title: "Added to cart",
             detail: `${offer.title} · ${offer.quantity > 1 ? `${offer.quantity} × ` : ""}${naira(offer.price)}, your private price`,
             image: offer.image,
             viewBag: true,
           }
-        : { title: "Already in your bag", detail: offer.title, image: offer.image, viewBag: true },
+        : { title: "Already in your cart", detail: offer.title, image: offer.image, viewBag: true },
     );
   }
 
+  const parts = (offer.variantLabel ?? "").split(" / ").filter(Boolean);
+  const total = offer.price * offer.quantity;
+
   return (
-    <div className="-mx-1 mb-1.5 w-[236px] overflow-hidden rounded-[14px] bg-black/20">
+    <div className="-mx-1 mb-0.5 w-[272px] overflow-hidden rounded-[18px] bg-black/20">
       {offer.image && (
         <img src={offer.image} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
       )}
-      <div className="px-2.5 py-2">
-        <p className="text-[11.5px] font-semibold uppercase tracking-wide opacity-70">
+      <div className="px-4 pb-4 pt-3.5">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] opacity-60">
           {mine ? "Private price · only they see it" : "Your private price"}
         </p>
-        <p className="mt-0.5 truncate text-[14px] font-semibold">{offer.title}</p>
-        {offer.variantLabel && (
-          <p className="truncate text-[12.5px] opacity-70">{offer.variantLabel}</p>
+        <p className="mt-1.5 text-[19px] font-semibold leading-tight">{offer.title}</p>
+
+        {parts.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {parts.map((part) => {
+              const swatch = SWATCH.get(part.trim().toLowerCase());
+              return (
+                <span
+                  key={part}
+                  className="flex h-8 items-center gap-1.5 rounded-full bg-black/15 px-3 text-[14px] font-medium"
+                >
+                  {swatch && (
+                    <span
+                      aria-hidden
+                      className="h-3.5 w-3.5 rounded-full border border-black/20"
+                      style={{ background: swatch }}
+                    />
+                  )}
+                  {part}
+                </span>
+              );
+            })}
+          </div>
         )}
-        <p className="mt-0.5 text-[14px]">
-          <span className="font-semibold">{naira(offer.price)}</span>
-          {cut && <span className="ml-1.5 line-through opacity-60">{naira(offer.listPrice!)}</span>}
-          {offer.quantity > 1 && <span className="opacity-70"> each</span>}
-        </p>
-        {offer.quantity > 1 && (
-          <p className="text-[12.5px] opacity-70">
-            For {offer.quantity} pieces · {naira(offer.price * offer.quantity)} in all
+
+        <div className="mt-4 flex items-baseline gap-2">
+          <span className="text-[26px] font-bold leading-none tabular-nums">
+            {naira(offer.price)}
+          </span>
+          {offer.quantity > 1 && <span className="text-[15px] opacity-60">each</span>}
+        </div>
+        {cut && (
+          <p className="mt-1.5 text-[14px] opacity-60">
+            Was <span className="line-through">{naira(offer.listPrice!)}</span>
           </p>
         )}
+
+        {offer.quantity > 1 && (
+          <div className="mt-3.5 flex items-center justify-between border-t border-current/15 pt-3 text-[15px]">
+            <span className="opacity-70">{offer.quantity} pieces</span>
+            <span className="font-semibold tabular-nums">{naira(total)} in all</span>
+          </div>
+        )}
+
         {!mine && (
-          <div className="mt-2 flex flex-col gap-1.5">
+          <div className="mt-4 flex flex-col gap-2">
             <button
               type="button"
               onPointerDown={own}
@@ -652,10 +692,10 @@ function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean 
                   search: { variant: offer.variantId, offer: offer.id },
                 });
               }}
-              className="flex h-10 w-full items-center justify-center rounded-full bg-chat-text text-[14.5px] font-semibold text-chat-inverse active:scale-[0.98]"
+              className="flex h-12 w-full items-center justify-center rounded-full bg-chat-text text-[16px] font-semibold text-chat-inverse active:scale-[0.98]"
             >
               {offer.quantity > 1
-                ? `Buy ${offer.quantity} for ${naira(offer.price * offer.quantity)}`
+                ? `Buy ${offer.quantity} for ${naira(total)}`
                 : `Buy for ${naira(offer.price)}`}
             </button>
             {offer.storeId && (
@@ -666,9 +706,9 @@ function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean 
                   own(event);
                   addToBag();
                 }}
-                className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-chat-text/30 text-[14.5px] font-semibold active:scale-[0.98]"
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-chat-text/30 text-[16px] font-semibold active:scale-[0.98]"
               >
-                <ShoppingBag size={16} /> Add to bag
+                <ShoppingBag size={18} /> Add to cart
               </button>
             )}
           </div>
@@ -677,4 +717,13 @@ function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean 
       {toast}
     </div>
   );
+}
+
+// Colour names, any case, to their swatch: "Gunmetal / M" shows a dot.
+const SWATCH = new Map(Object.entries(COLOR_SWATCHES).map(([k, v]) => [k.toLowerCase(), v]));
+
+/** The line the server writes under a private price when the seller left no
+ *  note -- it only repeats the card, so the card stands alone. */
+function isAutoOfferLine(body: string | null | undefined): boolean {
+  return !body || body.startsWith("A price just for you");
 }
