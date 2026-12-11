@@ -2,7 +2,7 @@ import { StatusPicker } from "@/components/product-form/StatusPicker";
 import { DraftWarningDialog } from "@/components/product-form/DraftWarningDialog";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Check, Plus } from "lucide-react";
+import { ChevronRight, Check, ImageIcon, Plus } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { pathTarget } from "@/lib/nav-hierarchy";
 import { supabase } from "@/lib/integrations/my-supabase/client";
@@ -22,6 +22,22 @@ export const Route = createFileRoute("/store/collections_/new")({
   component: NewCollection,
 });
 
+type ProductRow = { id: string; title: string | null; main_image_url: string | null };
+
+/** Same lookup as the edit page, for the list of picked products. */
+async function loadProductRows(ids: string[]): Promise<ProductRow[]> {
+  if (ids.length === 0) return [];
+  const { data } = await supabase
+    .from("products")
+    .select("id, title, product_variants(main_image_url)")
+    .in("id", ids);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    main_image_url: r.product_variants?.[0]?.main_image_url ?? null,
+  }));
+}
+
 function stripHtml(html: string) {
   return html
     .replace(/<[^>]*>/g, " ")
@@ -40,6 +56,7 @@ function NewCollection() {
   const [descriptionSheetOpen, setDescriptionSheetOpen] = useState(false);
   const [productIds, setProductIds] = useState<string[]>([]);
   const [productsSheetOpen, setProductsSheetOpen] = useState(false);
+  const [rows, setRows] = useState<Record<string, ProductRow>>({});
   // Starts as a draft, same as a new product -- saving one asks first (see
   // DraftWarningDialog), so nobody ends up with an invisible collection
   // without knowing it.
@@ -55,6 +72,16 @@ function NewCollection() {
   const [createdCollectionId, setCreatedCollectionId] = useState<string | null>(null);
 
   const hasDescription = stripHtml(description).length > 0;
+  const shown = productIds.map((pid) => rows[pid]).filter((r): r is ProductRow => !!r);
+
+  async function handleApplyProducts(nextIds: string[]) {
+    setProductsSheetOpen(false);
+    setProductIds(nextIds);
+    const unknown = nextIds.filter((pid) => !rows[pid]);
+    if (unknown.length === 0) return;
+    const found = await loadProductRows(unknown);
+    setRows((r) => ({ ...r, ...Object.fromEntries(found.map((p) => [p.id, p])) }));
+  }
   // Reached from the new-product OR the edit-product form's Collections
   // picker — return to whichever one stashed a draft (with it intact) instead
   // of the products list, both on save and on cancel, so the in-progress
@@ -204,23 +231,10 @@ function NewCollection() {
           className="text-sm text-sd-ink-muted flex items-center gap-0.5 -ml-1"
         />
         <span className="font-semibold text-[15px]">New Collection</span>
-        <button
-          onClick={() => handleSave()}
-          disabled={saving || !storeId}
-          type="button"
-          className="text-sm font-medium text-sd-ink disabled:text-sd-ink-faint"
-        >
-          Save
-        </button>
+        <span className="w-6" />
       </div>
       {/* Desktop: the form in the outlined panel, under the sticky bar. */}
       <DesktopPanel narrow>
-        {error && (
-          <p className="px-4 pt-3 text-sm text-sd-danger-ink animate-in fade-in slide-in-from-top-1 duration-200">
-            {error}
-          </p>
-        )}
-
         {/* On a wide screen the photo card is a centred block rather than a
           full-width strip, the same as the product form. */}
         <div
@@ -237,51 +251,104 @@ function NewCollection() {
           />
         </div>
 
-        <div className="mx-4 mt-3 rounded-2xl border border-sd-ink/25 bg-sd-surface overflow-hidden">
-          <div className="px-4 py-4">
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Collection title"
-              className="w-full text-[28px] leading-tight font-semibold text-sd-ink placeholder:text-sd-ink-muted outline-none pt-3 pb-6 border-b border-sd-ink/25"
-            />
-
-            <button
-              type="button"
-              onClick={() => setDescriptionSheetOpen(true)}
-              className="w-full flex items-center justify-between py-4 text-left"
-            >
-              <span className="flex items-center gap-3 text-[15px] text-sd-ink">
-                {hasDescription ? (
-                  <Check size={18} className="text-sd-ink" />
-                ) : (
-                  <Plus size={18} className="text-sd-ink-faint" />
-                )}
-                {hasDescription ? "Description" : "Add description"}
-              </span>
-              <ChevronRight size={16} className="text-sd-ink-faint shrink-0" />
-            </button>
-          </div>
-        </div>
-
-        <div className="mx-4 mt-3 rounded-2xl border border-sd-ink/25 bg-sd-surface overflow-hidden">
+        {/* The same cards, in the same order, as the edit page
+            (store.collections_.$id.tsx). What only a new collection has --
+            the description -- stays, as a row under the name. */}
+        <div className="mx-4 mt-4 rounded-2xl border border-sd-ink/25 bg-sd-surface px-4 pt-4">
+          <label htmlFor="collection-name" className="text-xs font-medium text-sd-ink-muted">
+            Collection name
+          </label>
+          <input
+            id="collection-name"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+            maxLength={80}
+            placeholder="e.g. Aura"
+            className="mt-1 w-full bg-transparent pb-4 text-[22px] font-semibold leading-tight text-sd-ink placeholder:text-sd-ink-faint outline-none"
+          />
           <button
             type="button"
-            onClick={() => setProductsSheetOpen(true)}
-            className="w-full flex items-center justify-between px-4 py-4 text-left"
+            onClick={() => setDescriptionSheetOpen(true)}
+            className="-mx-4 flex w-[calc(100%+2rem)] items-center justify-between border-t border-sd-line px-4 py-3.5 text-left"
           >
-            <span className="text-[15px] text-sd-ink">Products</span>
-            <span className="flex items-center gap-1 shrink-0">
-              {productIds.length > 0 && (
-                <span className="text-xs text-sd-ink-faint">{productIds.length} selected</span>
+            <span className="flex items-center gap-3 text-[15px] text-sd-ink">
+              {hasDescription ? (
+                <Check size={18} className="text-sd-ink" />
+              ) : (
+                <Plus size={18} className="text-sd-ink-faint" />
               )}
-              <ChevronRight size={16} className="text-sd-ink-faint" />
+              {hasDescription ? "Description" : "Add description"}
             </span>
+            <ChevronRight size={16} className="shrink-0 text-sd-ink-faint" />
           </button>
         </div>
 
-        <div className="mx-4 mt-3">
+        <div className="px-4 pt-4">
           <StatusPicker label="Collection Status" value={status} onChange={setStatus} />
+          {status === "draft" && (
+            <p className="mt-2 text-[13px] text-sd-ink-faint">
+              Inactive collections don't show on your storefront.
+            </p>
+          )}
+        </div>
+
+        <div className="mx-4 mt-4 overflow-hidden rounded-2xl border border-sd-ink/25 bg-sd-surface">
+          <div className="flex items-center justify-between px-4 py-3.5">
+            <p className="text-[15px] font-semibold text-sd-ink">
+              Products
+              {productIds.length > 0 && (
+                <span className="ml-1.5 font-normal text-sd-ink-muted">{productIds.length}</span>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => setProductsSheetOpen(true)}
+              disabled={!storeId}
+              className="flex items-center gap-1.5 rounded-full border border-sd-ink/25 px-3.5 py-2 text-[13px] font-medium text-sd-ink oak-motion-control active:scale-[0.97] disabled:opacity-40"
+            >
+              <Plus size={15} />
+              Add products
+            </button>
+          </div>
+          {shown.length === 0 ? (
+            <div className="border-t border-sd-line py-10 text-center text-sm text-sd-ink-faint">
+              No products in this collection yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-sd-line border-t border-sd-line animate-in fade-in duration-300">
+              {shown.map((p) => (
+                <div key={p.id} className="flex w-full items-center gap-3 px-4 py-3">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sd-soft">
+                    {p.main_image_url ? (
+                      <img src={p.main_image_url} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <ImageIcon size={16} className="text-sd-ink-faint" />
+                    )}
+                  </span>
+                  <span className="truncate text-sm font-medium">{p.title ?? "Untitled"}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="px-4 pt-6">
+          {error && (
+            <p role="alert" className="mb-3 text-center text-sm text-sd-danger-ink">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={saving || !storeId}
+            className="mx-auto block w-full md:max-w-sm bg-sd-ink text-sd-bg text-sm font-semibold rounded-full py-3.5 disabled:opacity-50 oak-motion-control active:scale-[0.98]"
+          >
+            {saving ? "Saving…" : "Save"}
+          </button>
         </div>
 
         {draftWarningOpen && (
@@ -316,10 +383,7 @@ function NewCollection() {
           <ProductsSheet
             storeId={storeId}
             selectedIds={productIds}
-            onDone={(ids) => {
-              setProductIds(ids);
-              setProductsSheetOpen(false);
-            }}
+            onDone={(ids) => void handleApplyProducts(ids)}
             onClose={() => setProductsSheetOpen(false)}
             excludeId={editingProductId}
           />
