@@ -28,6 +28,7 @@ import { notifyCourierCancelled, withTimeout } from "@/lib/push.server";
 
 import { AUTO_RELEASE_DAYS, autoReleaseDue, isSelfDelivered } from "@/lib/self-delivery";
 import { heldPayoutDue, REPORT_WINDOW_HOURS, reportDeadline } from "@/lib/delivery-code";
+import { openDispute, SETTLEMENT_KINDS } from "@/lib/disputes";
 
 // Defined beside the self-delivery rules so the seller's screens can say it.
 export { AUTO_RELEASE_DAYS };
@@ -233,8 +234,33 @@ export async function releaseOverdueOrders(now = new Date()): Promise<number> {
     }
   }
 
+  // A self-delivered order the buyer reported while it was on its way waits
+  // for Oakmonte (the disputes desk), never the clock.
+  const selfIds = orders.filter((o) => isSelfDelivered(o.delivery_method)).map((o) => o.id);
+  const disputedIds = new Set<string>();
+  if (selfIds.length > 0) {
+    const { data: evs, error: evErr } = await supabaseAdmin
+      .from("order_events")
+      .select("order_id, kind, note, created_at")
+      .in("order_id", selfIds)
+      .in("kind", ["disputed", ...SETTLEMENT_KINDS]);
+    if (evErr) {
+      // Can't tell which are reported: release none of them this run.
+      console.error("releaseOverdueOrders: report lookup failed", evErr);
+      for (const id of selfIds) disputedIds.add(id);
+    }
+    const byOrder = new Map<string, { kind: string; note: string | null; at: string }[]>();
+    for (const e of evs ?? []) {
+      const list = byOrder.get(e.order_id) ?? [];
+      list.push({ kind: e.kind, note: e.note, at: e.created_at });
+      byOrder.set(e.order_id, list);
+    }
+    for (const [id, list] of byOrder) if (openDispute(list)) disputedIds.add(id);
+  }
+
   let released = 0;
   for (const o of orders) {
+    if (disputedIds.has(o.id)) continue;
     const selfDelivered = isSelfDelivered(o.delivery_method);
     const due = autoReleaseDue(
       { selfDelivered, shippedAt: o.updated_at, collectedAt: collectedAt.get(o.id) ?? null },

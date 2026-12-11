@@ -10,6 +10,7 @@ import { isSelfDelivered } from "@/lib/self-delivery";
 import { codeIsLive, ensureDeliveryCode } from "@/lib/delivery-code.server";
 import { loadPayoutHold } from "@/lib/delivery-release.server";
 import { unsentView } from "@/lib/unsent-orders.server";
+import { openDispute } from "@/lib/disputes";
 
 // One order, for the buyer who placed it: a signed-in owner, or a guest holding
 // the guest_token from their link. Anything else is a 404 (never a 403, so ids
@@ -175,6 +176,12 @@ export const Route = createFileRoute("/api/orders/$orderId")({
           }),
           viewerIsBuyer: isOwner,
           unsent,
+          // A seller-delivered order on its way: the buyer can report a
+          // problem, which stops the 7-day auto-release until Oakmonte decides.
+          selfProblem:
+            order.status === "shipped" && isSelfDelivered(order.delivery_method)
+              ? { reported: openDispute(events) !== null }
+              : null,
           deliveryCode: code && !code.confirmed_at ? code.code : null,
           // Delivered by the courier with no code: the seller is paid once
           // the window closes, unless the buyer reports a problem first.

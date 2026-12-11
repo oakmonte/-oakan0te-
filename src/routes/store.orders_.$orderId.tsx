@@ -118,9 +118,11 @@ const HEADLINE: Record<string, { title: string; note: (o: Detail) => string }> =
   shipped: {
     title: "On its way",
     note: (o) =>
-      o.selfDelivered
-        ? `You're delivering it. Enter the buyer's delivery code at oakmonte.store/rider (tap Deliver) and you're paid at once. Otherwise it's when they confirm they've got it, or automatically ${AUTO_RELEASE_DAYS} days after you sent it.`
-        : `Handed to ${o.courierName ?? "the courier"}. If their rider enters the buyer's code, you're paid at once; if not, ${REPORT_WINDOW_HOURS} hours after the courier confirms delivery, unless the buyer reports a problem.`,
+      o.selfDelivered && o.payoutHold?.dispute
+        ? "The buyer reported a problem, so this won't be paid automatically. Talk to them; it's paid once they give you their code or confirm, or Oakmonte settles it."
+        : o.selfDelivered
+          ? `You're delivering it. Enter the buyer's delivery code at oakmonte.store/rider (tap Deliver) and you're paid at once. Otherwise it's when they confirm they've got it, or automatically ${AUTO_RELEASE_DAYS} days after you sent it.`
+          : `Handed to ${o.courierName ?? "the courier"}. If their rider enters the buyer's code, you're paid at once; if not, ${REPORT_WINDOW_HOURS} hours after the courier confirms delivery, unless the buyer reports a problem.`,
   },
   delivered: {
     title: "Delivered",

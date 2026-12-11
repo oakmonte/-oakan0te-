@@ -11,6 +11,10 @@
  *  the held payout was paid, or the order closed with the money going back. */
 export const SETTLEMENT_KINDS = [
   "released",
+  // A self-delivered order reported while on its way (it's the only kind
+  // that can be) is settled once it's delivered: the code, the buyer's
+  // "I've received it", or staff releasing it.
+  "delivered",
   "refund_started",
   "refund_manual",
   "cancelled",
@@ -47,11 +51,16 @@ export function disputeActions(facts: {
   status: string;
   open: boolean;
   sellerPaid: boolean;
+  /** A seller-delivered order can be reported while still "shipped". */
+  selfDelivered?: boolean;
 }): DisputeActions {
   const none = (blocked: string): DisputeActions => ({ release: false, refund: false, blocked });
   if (!facts.open) return none("Already settled.");
   if (facts.sellerPaid) {
     return none("The seller's payout has already started. See Payouts owed below.");
+  }
+  if (facts.status === "shipped" && facts.selfDelivered) {
+    return { release: true, refund: true, blocked: null };
   }
   if (facts.status !== "delivered") {
     return none(`The order is ${facts.status.replace(/_/g, " ")}. Check it by hand.`);

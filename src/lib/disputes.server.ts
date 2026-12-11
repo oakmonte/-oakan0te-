@@ -1,6 +1,12 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { listOrderEvents, loadPaymentStatuses, recordOrderEvent } from "@/lib/order-events.server";
-import { loadPayoutHold, releaseHeldPayout, type PayoutHold } from "@/lib/delivery-release.server";
+import {
+  loadPayoutHold,
+  markDelivered,
+  releaseHeldPayout,
+  type PayoutHold,
+} from "@/lib/delivery-release.server";
+import { isSelfDelivered } from "@/lib/self-delivery";
 import { refundOrderPayment, type RefundOutcome } from "@/lib/refunds.server";
 import { sellerPayoutKobo } from "@/lib/self-delivery";
 import { disputeActions, openDispute, type DisputeActions } from "@/lib/disputes";
@@ -151,7 +157,12 @@ export async function loadOpenDisputes(): Promise<DisputeRow[]> {
       report: dispute.note,
       hold,
       payout: paid ? { status: paid.status, amountKobo: paid.amount_kobo, note: paid.note } : null,
-      actions: disputeActions({ status: o.status, open: true, sellerPaid: !!paid }),
+      actions: disputeActions({
+        status: o.status,
+        open: true,
+        sellerPaid: !!paid,
+        selfDelivered: isSelfDelivered(o.delivery_method),
+      }),
     });
   }
   return rows;
@@ -175,6 +186,7 @@ type Loaded = {
     store_id: string | null;
     updated_at: string;
     total_kobo: number;
+    delivery_method: string | null;
   };
   actions: DisputeActions;
 };
@@ -183,7 +195,7 @@ type Loaded = {
 async function loadForAction(orderId: string): Promise<Loaded | null> {
   const { data: order, error } = await supabaseAdmin
     .from("orders")
-    .select("id, status, store_id, updated_at, total_kobo")
+    .select("id, status, store_id, updated_at, total_kobo, delivery_method")
     .eq("id", orderId)
     .maybeSingle();
   if (error) throw new Error(`order read failed: ${error.message}`);
@@ -198,6 +210,7 @@ async function loadForAction(orderId: string): Promise<Loaded | null> {
       status: order.status,
       open: openDispute(events) !== null,
       sellerPaid: paid !== null,
+      selfDelivered: isSelfDelivered(order.delivery_method),
     }),
   };
 }
@@ -216,7 +229,12 @@ export async function releaseDispute(
   if (!loaded.actions.release) {
     return { ok: false, status: 409, error: loaded.actions.blocked ?? "Can't release this one." };
   }
-  const paid = await releaseHeldPayout(orderId, "Released by Oakmonte staff");
+  // A self-delivered order reported while on its way is still "shipped":
+  // releasing it delivers it, which pays the seller.
+  const paid =
+    loaded.order.status === "shipped"
+      ? await markDelivered(orderId, "Released by Oakmonte staff")
+      : await releaseHeldPayout(orderId, "Released by Oakmonte staff");
   const row = await sellerLedgerRow(orderId);
   if (!paid) {
     return {
@@ -256,7 +274,8 @@ export async function refundDispute(
     .from("orders")
     .update({ status: "cancelled", updated_at: new Date().toISOString() })
     .eq("id", orderId)
-    .eq("status", "delivered")
+    // Delivered, or a self-delivered order reported while still on its way.
+    .eq("status", order.status === "shipped" ? "shipped" : "delivered")
     .select("id");
   if (claimErr) {
     console.error("dispute refund: claim failed", orderId, claimErr);
@@ -279,7 +298,7 @@ export async function refundDispute(
   if (payoutRow !== null) {
     await supabaseAdmin
       .from("orders")
-      .update({ status: "delivered", updated_at: order.updated_at })
+      .update({ status: order.status, updated_at: order.updated_at })
       .eq("id", orderId)
       .eq("status", "cancelled");
     return {

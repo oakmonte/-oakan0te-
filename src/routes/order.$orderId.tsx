@@ -58,6 +58,8 @@ type OrderView = {
   payoutHold: { reportUntil: string | null; reported: boolean; canReport: boolean } | null;
   /** Paid, not sent yet (unsent-orders.ts): after 7 days the buyer may ask
    *  Oakmonte for their money back. Asking refunds nothing by itself. */
+  /** A seller-delivered order on its way, where the buyer may report a problem. */
+  selfProblem: { reported: boolean } | null;
   unsent: {
     days: number;
     requestFrom: string;
@@ -419,6 +421,56 @@ function OrderPage() {
                     </button>
                     {confirmError && (
                       <p className="mt-2 text-center text-[13px] text-chat-muted">{confirmError}</p>
+                    )}
+                    {order.selfProblem?.reported && (
+                      <p className="mt-3 text-[14px] leading-relaxed text-chat-muted">
+                        You reported a problem, so the seller isn&apos;t paid until Oakmonte sorts
+                        it out. Message the seller below in the meantime.
+                      </p>
+                    )}
+                    {order.selfProblem && !order.selfProblem.reported && !reporting && (
+                      <button
+                        type="button"
+                        onClick={() => setReporting(true)}
+                        className="mt-2 flex h-11 w-full items-center justify-center text-[14px] font-semibold text-chat-muted active:opacity-70"
+                      >
+                        Report a problem
+                      </button>
+                    )}
+                    {order.selfProblem && !order.selfProblem.reported && reporting && (
+                      <div className="mt-3 flex flex-col gap-2">
+                        <textarea
+                          value={problem}
+                          onChange={(e) => setProblem(e.target.value.slice(0, 1000))}
+                          rows={4}
+                          autoFocus
+                          placeholder="What's wrong? For example: it never arrived, or the seller stopped replying."
+                          className="w-full resize-none rounded-2xl border border-chat-border bg-chat-bg p-3 text-[16px] leading-snug outline-none placeholder:text-chat-faint focus:border-chat-text"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReporting(false);
+                              setProblemError(null);
+                            }}
+                            className="flex h-11 flex-1 items-center justify-center rounded-full bg-chat-soft text-[15px] font-semibold active:scale-[0.98]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void sendProblem()}
+                            disabled={sendingProblem || problem.trim().length < 3}
+                            className="flex h-11 flex-1 items-center justify-center rounded-full bg-chat-text text-[15px] font-semibold text-chat-inverse active:scale-[0.98] disabled:opacity-40"
+                          >
+                            {sendingProblem ? "Sending…" : "Send report"}
+                          </button>
+                        </div>
+                        {problemError && (
+                          <p className="text-center text-[13px] text-chat-muted">{problemError}</p>
+                        )}
+                      </div>
                     )}
                   </>
                 )}

@@ -174,6 +174,7 @@ function holdText(d: Dispute): string {
     return d.payout.status === "paid" ? "Seller already paid" : "Seller's payout has started";
   }
   if (d.hold.held) return "Held: the seller hasn't been paid";
+  if (d.status === "shipped") return "Held: on its way, the seller hasn't been paid";
   return "Not held";
 }
 

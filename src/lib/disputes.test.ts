@@ -169,3 +169,26 @@ describe("planTransferRetry", () => {
     expect(planTransferRetry(ID, [...all, missing])).toEqual({ kind: "exhausted" });
   });
 });
+
+describe("self-delivered orders reported on the way", () => {
+  test("staff may release or refund a shipped self-delivered order", () => {
+    expect(
+      disputeActions({ status: "shipped", open: true, sellerPaid: false, selfDelivered: true }),
+    ).toEqual({ release: true, refund: true, blocked: null });
+  });
+  test("a shipped courier order still needs a person", () => {
+    expect(disputeActions({ status: "shipped", open: true, sellerPaid: false }).blocked).toMatch(
+      /shipped/,
+    );
+  });
+  test("delivering it later settles the report", () => {
+    const at = "2026-12-02T12:00:00Z";
+    const later = "2026-12-03T12:00:00Z";
+    expect(
+      openDispute([
+        { kind: "disputed", note: "x", at },
+        { kind: "delivered", note: null, at: later },
+      ]),
+    ).toBeNull();
+  });
+});

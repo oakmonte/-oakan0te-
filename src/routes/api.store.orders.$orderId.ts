@@ -10,6 +10,7 @@ import { isSelfDelivered } from "@/lib/self-delivery";
 import { codeIsLive, ensureDeliveryCode, pickupForSeller } from "@/lib/delivery-code.server";
 import { loadPayoutHold } from "@/lib/delivery-release.server";
 import { visibleBooking } from "@/lib/booking-claim";
+import { openDispute } from "@/lib/disputes";
 import { unsentView } from "@/lib/unsent-orders.server";
 
 // One of the caller's own store's orders, with everything the seller's order
@@ -177,7 +178,12 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
           // The 6-digit PIN the seller hands whoever delivers it, with the
           // parcel, until a rider has entered it.
           pickup: pickupForSeller(code, order),
-          payoutHold: hold.held ? { reportUntil: hold.reportUntil, dispute: hold.dispute } : null,
+          payoutHold: hold.held
+            ? { reportUntil: hold.reportUntil, dispute: hold.dispute }
+            : // A buyer's report on a self-delivered order still on its way.
+              order.status === "shipped" && selfDelivered && openDispute(events)
+              ? { reportUntil: null, dispute: openDispute(events) }
+              : null,
           // Paid and not sent yet: how long the buyer has waited, and whether
           // they've asked Oakmonte for their money back (unsent-orders.ts).
           unsent: unsent

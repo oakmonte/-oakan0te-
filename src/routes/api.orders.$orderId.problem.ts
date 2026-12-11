@@ -5,9 +5,13 @@ import { isOrderId, orderRef } from "@/lib/order-status";
 import { listOrderEvents, recordOrderEvent } from "@/lib/order-events.server";
 import { loadPayoutHold } from "@/lib/delivery-release.server";
 import { notifyProblemReported, withTimeout } from "@/lib/push.server";
+import { isSelfDelivered } from "@/lib/self-delivery";
+import { openDispute } from "@/lib/disputes";
 
 // The buyer's "Report a problem", in the window after a courier delivery that
-// no code confirmed (delivery-code.ts). The "disputed" event is the hold: the
+// no code confirmed (delivery-code.ts), or while a seller-delivered order is
+// on its way (it would otherwise auto-release AUTO_RELEASE_DAYS after the
+// seller marked it sent; a report stops that, releaseOverdueOrders). The "disputed" event is the hold: the
 // cron won't pay a disputed order (releaseHeldPayouts), so if it can't be
 // written the report fails rather than looking sent. The seller hears by push;
 // a buyer with an account also lands in Oakmonte's support inbox, with the
@@ -40,9 +44,13 @@ export const Route = createFileRoute("/api/orders/$orderId/problem")({
         if (!order || (!isOwner && !hasToken)) return json({ error: "Not found" }, 404);
 
         const events = await listOrderEvents(order.id);
+        const selfOnWay = order.status === "shipped" && isSelfDelivered(order.delivery_method);
         const hold = await loadPayoutHold({ ...order, events });
-        if (hold.dispute) return json({ ok: true });
-        if (!hold.held || !hold.reportUntil || Date.now() >= new Date(hold.reportUntil).getTime()) {
+        if (selfOnWay ? openDispute(events) : hold.dispute) return json({ ok: true });
+        if (
+          !selfOnWay &&
+          (!hold.held || !hold.reportUntil || Date.now() >= new Date(hold.reportUntil).getTime())
+        ) {
           return json(
             {
               error:
@@ -64,7 +72,7 @@ export const Route = createFileRoute("/api/orders/$orderId/problem")({
           const { error } = await supabaseAdmin.from("support_messages").insert({
             user_id: order.buyer_id,
             sender: "user",
-            body: `Problem with order ${orderRef(order.id)} (${order.id}), delivered by the courier:\n\n${text}`,
+            body: `Problem with order ${orderRef(order.id)} (${order.id}), ${selfOnWay ? "being delivered by the seller" : "delivered by the courier"}:\n\n${text}`,
           });
           if (error) console.error("problem report: support message failed", order.id, error);
           supportNotified = !error;
