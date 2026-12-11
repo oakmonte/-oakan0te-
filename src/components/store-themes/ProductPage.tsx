@@ -20,6 +20,8 @@ import type { StorefrontLook } from "./storefront-look";
 import { EnquirySheet } from "./EnquirySheet";
 import { useStorefrontChat } from "@/lib/buyer-session";
 import { useLockedBanner } from "@/components/LockedBanner";
+import { dropLocks, type DropLock } from "@/lib/drop-lock";
+import { formatCountdown } from "@/lib/drops";
 
 const PUSH = "cubic-bezier(0.32, 0.72, 0, 1)";
 const OPEN_MS = 380;
@@ -220,6 +222,29 @@ export function ProductPage({
       cancelAnimationFrame(raf);
     };
   }, [tile.id]);
+
+  // In a drop that hasn't started: seen, not bought, until it starts
+  // (drop-lock.ts). The server refuses it too; this is so the page says so.
+  const [dropLock, setDropLock] = useState<DropLock | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    let cancelled = false;
+    void dropLocks(supabase, [tile.id])
+      .then((locks) => {
+        if (!cancelled) setDropLock(locks.get(tile.id) ?? null);
+      })
+      .catch((err) => console.error("product page: drop lock lookup failed", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [tile.id]);
+  const lockMsLeft = dropLock ? new Date(dropLock.startsAt).getTime() - now : 0;
+  const dropLocked = lockMsLeft > 0;
+  useEffect(() => {
+    if (!dropLocked) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [dropLocked]);
 
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function close() {
@@ -483,12 +508,16 @@ export function ProductPage({
                     <div className="col-span-2 flex gap-2.5">
                       <button
                         type="button"
-                        disabled={soldOut}
+                        disabled={soldOut || dropLocked}
                         onClick={() => void buyNow()}
-                        className="h-14 min-w-0 flex-1 rounded-2xl text-[18px] font-semibold disabled:opacity-40"
+                        className="h-14 min-w-0 flex-1 rounded-2xl text-[18px] font-semibold tabular-nums disabled:opacity-40"
                         style={btn}
                       >
-                        {soldOut ? "Sold out" : "Buy Now"}
+                        {soldOut
+                          ? "Sold out"
+                          : dropLocked
+                            ? `Starts in ${formatCountdown(lockMsLeft)}`
+                            : "Buy Now"}
                       </button>
                       {data && (
                         <button
@@ -512,7 +541,7 @@ export function ProductPage({
                     {OFFERS_ENABLED && (
                       <button
                         type="button"
-                        disabled={soldOut || !variant?.price}
+                        disabled={soldOut || dropLocked || !variant?.price}
                         onClick={() => setOfferOpen(true)}
                         className="h-14 rounded-2xl text-[16px] font-semibold disabled:opacity-40"
                         style={btn}
@@ -522,7 +551,7 @@ export function ProductPage({
                     )}
                     <button
                       type="button"
-                      disabled={soldOut || !data || !variant?.price}
+                      disabled={soldOut || dropLocked || !data || !variant?.price}
                       onClick={addToBag}
                       // The whole row when Make Offer is hidden (OFFERS_ENABLED).
                       className={`h-14 rounded-2xl text-[16px] font-semibold disabled:opacity-40 ${OFFERS_ENABLED ? "" : "col-span-2"}`}

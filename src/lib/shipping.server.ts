@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { packageItems, priceLines, type OrderLine, type PricedLine } from "@/lib/order-lines";
+import { dropLocks, type DropLock } from "@/lib/drop-lock";
 import {
   DELIVERY_COLUMNS,
   SELF_SERVICE_CODE,
@@ -140,6 +141,25 @@ export async function fetchRates(input: RatesInput): Promise<{
   const priced = priceLines(lines, products ?? [], legacy);
   if (!priced.ok) throw new ShippingError(priced.error, priced.status);
   const { items, storeId } = priced;
+
+  // Nothing in a drop that hasn't started can be bought (drop-lock.ts).
+  // Every quote and every order passes here. A failed lookup refuses rather
+  // than sells.
+  let locks: Map<string, DropLock>;
+  try {
+    locks = await dropLocks(supabaseAdmin, [...new Set(items.map((i) => i.productId))]);
+  } catch (err) {
+    console.error("fetchRates: drop lock lookup failed", err);
+    throw new ShippingError("Couldn't check this order. Try again in a moment.", 503);
+  }
+  const locked = items.find((i) => locks.has(i.productId));
+  if (locked) {
+    const lock = locks.get(locked.productId)!;
+    throw new ShippingError(
+      `${locked.title} is part of ${lock.dropTitle}, which hasn't started yet. You can buy it once the drop starts.`,
+      409,
+    );
+  }
 
   const { data: deliveryRows } = await supabaseAdmin
     .from("products")
