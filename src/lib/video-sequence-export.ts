@@ -10,8 +10,6 @@ import {
   AudioBufferSource,
   QUALITY_HIGH,
   QUALITY_MEDIUM,
-  getFirstEncodableVideoCodec,
-  getFirstEncodableAudioCodec,
 } from "mediabunny";
 import { compileFilter, type CompiledFilter } from "@/lib/canvas-filter";
 import { applyFilterToContext, gpuFilterAvailable } from "@/lib/gl-filter";
@@ -28,6 +26,7 @@ import {
   type ProjectRatio,
 } from "@/lib/video-sequence";
 import { buildSequenceAudio, type MusicTrack } from "@/lib/video-sequence-audio";
+import { pickAudioCodec, pickVideoCodec } from "@/lib/codec-pick";
 
 // Turning a timeline of clips into ONE video file.
 //
@@ -137,7 +136,7 @@ export async function exportSequence(
   // mediabunny marks `bitrate` deprecated in favour of `quality`, but a
   // Quality is a tier, not a number, and the number is the point here.
   const rate = safe ? { bitrate: 5_000_000 } : { quality: QUALITY_HIGH };
-  const videoCodec = await getFirstEncodableVideoCodec(format.getSupportedVideoCodecs(), {
+  const videoCodec = await pickVideoCodec(format.getSupportedVideoCodecs(), {
     width,
     height,
     ...rate,
@@ -158,7 +157,7 @@ export async function exportSequence(
   const { buffer: mixed, musicIncluded } = await buildSequenceAudio(clips, music, clipBlob);
   let audioSource: AudioBufferSource | null = null;
   if (mixed) {
-    const audioCodec = await getFirstEncodableAudioCodec(format.getSupportedAudioCodecs(), {
+    const audioCodec = await pickAudioCodec(format.getSupportedAudioCodecs(), {
       numberOfChannels: mixed.numberOfChannels,
       sampleRate: mixed.sampleRate,
     });

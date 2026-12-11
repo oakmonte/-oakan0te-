@@ -10,8 +10,8 @@ import {
   EncodedPacketSink,
   EncodedAudioPacketSource,
   QUALITY_HIGH,
-  getFirstEncodableVideoCodec,
 } from "mediabunny";
+import { pickVideoCodec } from "@/lib/codec-pick";
 import { compileFilter, type CompiledFilter } from "@/lib/canvas-filter";
 import { applyFilterToContext, gpuFilterAvailable } from "@/lib/gl-filter";
 import { drawVignette } from "@/lib/vignette";
@@ -234,7 +234,7 @@ async function exportVideoAt(
 
   // Only offer the encoder codecs this container can actually hold — asking for
   // VP8-in-MP4 gets you a file nothing will play.
-  const codec = await getFirstEncodableVideoCodec(format.getSupportedVideoCodecs(), {
+  const codec = await pickVideoCodec(format.getSupportedVideoCodecs(), {
     width,
     height,
     quality: QUALITY_HIGH,

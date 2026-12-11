@@ -1,0 +1,38 @@
+import { getFirstEncodableAudioCodec, getFirstEncodableVideoCodec } from "mediabunny";
+
+// Choosing an encoder codec, safely, for every export path (Studio, the clip
+// editor, after-shot). Use these, never getFirstEncodable*Codec directly.
+//
+// mediabunny's check is VideoEncoder.isConfigSupported, which iOS Safari can
+// answer with a bare TypeError ("Type error @ isConfigSupported") instead of
+// "no" -- and the rejected promise stays cached for the page's life, so "Try
+// again" failed the same way. A check that throws says nothing about whether
+// encoding works, so fall back to the codec every phone encodes (H.264 / AAC)
+// and let the real encoder have its say. Studio had this guard first; the
+// clip editor and after-shot didn't, and showed "Couldn't make your video".
+
+type VideoCodecs = Parameters<typeof getFirstEncodableVideoCodec>[0];
+type VideoOptions = NonNullable<Parameters<typeof getFirstEncodableVideoCodec>[1]>;
+type AudioCodecs = Parameters<typeof getFirstEncodableAudioCodec>[0];
+type AudioOptions = NonNullable<Parameters<typeof getFirstEncodableAudioCodec>[1]>;
+
+export async function pickVideoCodec(codecs: VideoCodecs, options: VideoOptions) {
+  try {
+    return await getFirstEncodableVideoCodec(codecs, options);
+  } catch (err) {
+    console.warn(
+      `video codec check threw at ${options.width}x${options.height}; trying avc directly`,
+      err,
+    );
+    return codecs.includes("avc") ? ("avc" as const) : (codecs[0] ?? null);
+  }
+}
+
+export async function pickAudioCodec(codecs: AudioCodecs, options: AudioOptions) {
+  try {
+    return await getFirstEncodableAudioCodec(codecs, options);
+  } catch (err) {
+    console.warn("audio codec check threw; trying aac directly", err);
+    return codecs.includes("aac") ? ("aac" as const) : (codecs[0] ?? null);
+  }
+}
