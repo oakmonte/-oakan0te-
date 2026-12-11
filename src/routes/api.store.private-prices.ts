@@ -227,7 +227,10 @@ export const Route = createFileRoute("/api/store/private-prices")({
           .eq("id", conversationId)
           .maybeSingle();
         if (!convo || convo.kind !== "direct") return chatError("Not found", 404);
-        const { data: members } = await db
+        // Read past RLS: a member can only see their OWN membership row, so
+        // the caller's client always counted one member and every send came
+        // back "Not found". Membership itself was settled by the read above.
+        const { data: members } = await supabaseAdmin
           .from("conversation_members")
           .select("user_id")
           .eq("conversation_id", conversationId);
