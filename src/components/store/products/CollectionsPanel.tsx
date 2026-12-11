@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ListSkeleton } from "@/components/store/ListSkeleton";
 import { recall, remember } from "@/lib/remembered";
 import { useEffect, useState } from "react";
-import { Plus, ImageIcon, Check, Trash2, X } from "lucide-react";
+import { Search, Plus, ImageIcon, Check, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useActiveStoreId } from "@/hooks/use-own-store";
 import { useLongPress } from "@/hooks/use-long-press";
@@ -35,6 +35,7 @@ export function CollectionsPanel() {
   const { storeId, loading: storeLoading } = useActiveStoreId();
   const [collections, setCollections] = useState<CollectionRow[] | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const selectMode = selectedIds.size > 0;
   // The select bar takes the bottom of the screen while it's up.
@@ -120,9 +121,12 @@ export function CollectionsPanel() {
 
   const hasCollections = collections !== null && collections.length > 0;
   // "Inactive" is the label for the "draft" status in the database.
+  // The whole list is already loaded, so search filters it here.
+  const needle = search.trim().toLowerCase();
   const shown = (collections ?? []).filter(
     (c) =>
-      filter === "All" || (filter === "Inactive" ? c.status === "draft" : c.status !== "draft"),
+      (filter === "All" || (filter === "Inactive" ? c.status === "draft" : c.status !== "draft")) &&
+      (!needle || c.title.toLowerCase().includes(needle)),
   );
 
   return (
@@ -133,12 +137,23 @@ export function CollectionsPanel() {
           same thing up in the corner is a button with nothing to justify
           it. */}
       {hasCollections && (
-        <div className="flex items-center justify-end mb-4">
+        <div className="flex items-center gap-2 mb-4">
+          {/* Search to the left of +, the same row as on Products. */}
+          <div className="flex-1 min-w-0 flex h-11 items-center gap-2 rounded-full bg-sd-soft px-4">
+            <Search size={17} className="text-sd-ink-faint shrink-0" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search collections"
+              className="w-full min-w-0 bg-transparent text-base outline-none"
+            />
+          </div>
           <button
             type="button"
             onClick={() => navigate({ to: "/store/collections/new" })}
             aria-label="Add collection"
-            className="oak-tap grid h-11 w-11 place-items-center rounded-full bg-sd-ink text-sd-bg oak-motion-control active:scale-90"
+            className="oak-tap grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sd-ink text-sd-bg oak-motion-control active:scale-90"
           >
             <Plus size={18} />
           </button>
@@ -185,7 +200,9 @@ export function CollectionsPanel() {
         <div className="flex flex-col gap-3 animate-in fade-in duration-300 md:grid md:grid-cols-2">
           {shown.length === 0 && (
             <p className="text-[15px] text-sd-ink-faint text-center py-12 md:col-span-2">
-              No {filter.toLowerCase()} collections.
+              {needle
+                ? `No collections match “${search.trim()}”.`
+                : `No ${filter.toLowerCase()} collections.`}
             </p>
           )}
           {shown.map((c) => (
