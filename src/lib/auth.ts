@@ -1,5 +1,5 @@
 import type { User } from "@supabase/supabase-js";
-import { GOOGLE_CLIENT_ID, randomToken, sha256Hex } from "@/lib/oauth-shared";
+import { forgetBuyerReturn, GOOGLE_CLIENT_ID, randomToken, sha256Hex } from "@/lib/oauth-shared";
 import { forgetRemembered } from "@/lib/remembered";
 import { clearSavedPages } from "@/lib/offline-app";
 import { supabase } from "@/lib/integrations/my-supabase/client";
@@ -450,6 +450,7 @@ export const APPLE_SIGN_IN_ENABLED = true;
  *  already falls back to the chosen username, so nothing downstream breaks --
  *  don't "fix" it by reaching for user_metadata.full_name here. */
 export async function signInWithApple() {
+  forgetBuyerReturn();
   // The iOS app: Apple's own sheet with Face ID, no browser round trip, signed
   // in on return (src/lib/native/apple-sign-in.ts). The caller finishes like a
   // passkey sign-in when `userId` comes back. Builds without the plugin, and

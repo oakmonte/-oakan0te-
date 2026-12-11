@@ -9,6 +9,7 @@ import {
   buyerReturnFromState,
   decodeBuyerReturn,
   isKnownReturnHost,
+  takeBuyerReturn,
 } from "@/lib/oauth-shared";
 
 /** A store shopper's Google/Apple return (buyer-session.ts): the store page to
@@ -20,7 +21,14 @@ function buyerBounce(here: URL): URL | null {
     google.hash = here.hash;
     return google;
   }
-  const apple = decodeBuyerReturn(here.searchParams.get(BUYER_RETURN_PARAM));
+  // Apple's return names the store page in the query -- or, when Supabase
+  // dropped that, in the cookie the store page left (oauth-shared.ts). Only
+  // for an Apple-shaped return (a code or an error), so a stale cookie can
+  // never catch an ordinary visit here.
+  const fromQuery = decodeBuyerReturn(here.searchParams.get(BUYER_RETURN_PARAM));
+  const appleShaped = here.searchParams.has("code") || here.searchParams.has("error");
+  const fromCookie = appleShaped ? takeBuyerReturn() : null;
+  const apple = fromQuery ?? fromCookie;
   if (!apple) return null;
   for (const key of ["code", "error", "error_code", "error_description"]) {
     const value = here.searchParams.get(key);

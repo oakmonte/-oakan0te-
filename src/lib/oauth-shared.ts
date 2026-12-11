@@ -56,6 +56,38 @@ export function encodeBuyerReturn(url: string): string {
   return toBase64Url(url);
 }
 
+// A copy of the store page in a cookie shared by oakmonte.store and every
+// store subdomain. Supabase sent an Apple return to its Site URL without the
+// BUYER_RETURN_PARAM (2026-12-11): the callback then took the shopper for an
+// Oakmonte seller and failed. The cookie gets them back to the store anyway.
+const BUYER_RETURN_COOKIE = "oak_buyer_return";
+
+function cookieDomain(): string | null {
+  const host = window.location.hostname;
+  return host === ROOT_DOMAIN || host.endsWith(`.${ROOT_DOMAIN}`) ? ROOT_DOMAIN : null;
+}
+
+/** Remembers the store page for 15 minutes, while the shopper is at Apple. */
+export function rememberBuyerReturn(url: string): void {
+  const domain = cookieDomain();
+  const scope = domain ? `; Domain=${domain}; Secure` : "";
+  document.cookie = `${BUYER_RETURN_COOKIE}=${encodeBuyerReturn(url)}; Path=/; Max-Age=900; SameSite=Lax${scope}`;
+}
+
+/** The remembered store page, if any, forgotten as it's read. */
+export function takeBuyerReturn(): URL | null {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${BUYER_RETURN_COOKIE}=([^;]*)`));
+  forgetBuyerReturn();
+  return decodeBuyerReturn(match?.[1]);
+}
+
+/** Drops it: an Oakmonte sign-in starting must never be bounced to a store. */
+export function forgetBuyerReturn(): void {
+  const domain = cookieDomain();
+  const scope = domain ? `; Domain=${domain}; Secure` : "";
+  document.cookie = `${BUYER_RETURN_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${scope}`;
+}
+
 /** The store page an encoded return names, or null if it isn't a URL. */
 export function decodeBuyerReturn(encoded: string | null | undefined): URL | null {
   if (!encoded) return null;

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useSession } from "@/hooks/use-session";
 import {
   BUYER_RETURN_PARAM,
+  rememberBuyerReturn,
   BUYER_STATE_PREFIX,
   GOOGLE_CLIENT_ID,
   buyerRelayOrigin,
@@ -304,6 +305,7 @@ export async function signInBuyerWithApple(): Promise<void> {
     at: Date.now(),
   };
   localStorage.setItem(BUYER_OAUTH_KEY, JSON.stringify(pending));
+  rememberBuyerReturn(returnHere());
   const back = encodeURIComponent(encodeBuyerReturn(returnHere()));
   const { error } = await client.auth.signInWithOAuth({
     provider: "apple",
