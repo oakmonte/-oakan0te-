@@ -1028,6 +1028,7 @@ export type Database = {
           list_price_kobo: number;
           order_id: string | null;
           product_id: string;
+          quantity: number;
           status: string;
           store_id: string;
           updated_at: string;
@@ -1044,6 +1045,7 @@ export type Database = {
           list_price_kobo: number;
           order_id?: string | null;
           product_id: string;
+          quantity?: number;
           status?: string;
           store_id: string;
           updated_at?: string;
@@ -1059,6 +1061,7 @@ export type Database = {
           list_price_kobo?: number;
           order_id?: string | null;
           product_id?: string;
+          quantity?: number;
           status?: string;
           store_id?: string;
           updated_at?: string;
@@ -1091,6 +1094,54 @@ export type Database = {
             columns: ["variant_id"];
             isOneToOne: false;
             referencedRelation: "product_variants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      order_delivery_codes: {
+        Row: {
+          attempts: number;
+          code: string;
+          collected_at: string | null;
+          confirmed_at: string | null;
+          created_at: string;
+          order_id: string;
+          pickup_attempts: number;
+          pickup_code: string;
+          rider_device: string | null;
+          rider_key: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          code: string;
+          collected_at?: string | null;
+          confirmed_at?: string | null;
+          created_at?: string;
+          order_id: string;
+          pickup_attempts?: number;
+          pickup_code: string;
+          rider_device?: string | null;
+          rider_key: string;
+        };
+        Update: {
+          attempts?: number;
+          code?: string;
+          collected_at?: string | null;
+          confirmed_at?: string | null;
+          created_at?: string;
+          order_id?: string;
+          pickup_attempts?: number;
+          pickup_code?: string;
+          rider_device?: string | null;
+          rider_key?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "order_delivery_codes_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: true;
+            referencedRelation: "orders";
             referencedColumns: ["id"];
           },
         ];
@@ -2057,6 +2108,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      rider_code_tries: {
+        Row: {
+          at: string;
+          id: number;
+          who: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          at?: string;
+          id?: never;
+          who: string;
+        };
+        Update: {
+          at?: string;
+          id?: never;
+          who?: string;
+        };
+        Relationships: [];
+      };
       staff_actions: {
         Row: {
           action: string;
@@ -2844,6 +2914,14 @@ export type Database = {
       owns_tag: { Args: { tid: string }; Returns: boolean };
       owns_variant: { Args: { vid: string }; Returns: boolean };
       read_receipts_enabled: { Args: { uid: string }; Returns: boolean };
+      rider_forget_try: { Args: { p_id: number }; Returns: undefined };
+      rider_note_try: {
+        Args: { p_cap: number; p_who: string };
+        Returns: {
+          tries_left: number;
+          try_id: number;
+        }[];
+      };
       save_product_edit: {
         Args: {
           p_collection_ids: string[];
