@@ -331,6 +331,23 @@ export async function notifyUnsentReminder(orderId: string, days: number): Promi
   }
 }
 
+/** An order was paid for more units than were in stock (two buyers at once). */
+export async function notifyOversold(orderId: string): Promise<void> {
+  try {
+    const owner = await orderSeller(orderId);
+    if (!owner) return;
+    await sendToUser(owner, {
+      title: "Check your stock",
+      body: "This order was paid for more than you had left. Send it if you can, or decline it so the buyer gets their money back.",
+      url: `/store/orders/${orderId}`,
+      kind: "order",
+      channel: "orders",
+    });
+  } catch (err) {
+    console.error("push: oversold notification failed", err);
+  }
+}
+
 /** The buyer of an unsent order asked Oakmonte for their money back. */
 export async function notifyRefundRequested(orderId: string): Promise<void> {
   try {

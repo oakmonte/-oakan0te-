@@ -2,7 +2,8 @@ import { markOfferUsed } from "@/lib/offers.server";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { applyTopUpPayment } from "@/lib/delivery-topup.server";
 import { isTopUpReference } from "@/lib/self-delivery";
-import { notifyNewOrder, withTimeout } from "@/lib/push.server";
+import { notifyNewOrder, notifyOversold, withTimeout } from "@/lib/push.server";
+import { changeStock } from "@/lib/stock.server";
 
 // Settles an order from a confirmed Paystack payment. Called from the signed
 // webhook and from the return-page verify; both can fire for one payment, so
@@ -60,22 +61,30 @@ export async function settlePaystackPayment(input: {
     .from("order_items")
     .select("variant_id, quantity")
     .eq("order_id", payment.order_id);
+  // Two buyers can pay for the last unit at once (checkout checks stock but
+  // reserves nothing). Each decrement counts (changeStock), and an order that
+  // took more than was left is flagged to the seller, who can send it or
+  // decline it (which refunds the buyer).
+  let oversold = false;
   for (const it of items ?? []) {
     if (!it.variant_id) continue;
-    const { data: v } = await supabaseAdmin
-      .from("product_variants")
-      .select("stock_qty, continue_selling_out_of_stock")
-      .eq("id", it.variant_id)
-      .maybeSingle();
-    if (v && v.stock_qty != null) {
-      await supabaseAdmin
+    const change = await changeStock(it.variant_id, -it.quantity);
+    if (change.tracked && "short" in change && change.short > 0) {
+      const { data: v } = await supabaseAdmin
         .from("product_variants")
-        .update({ stock_qty: Math.max(0, v.stock_qty - it.quantity) })
-        .eq("id", it.variant_id);
+        .select("continue_selling_out_of_stock")
+        .eq("id", it.variant_id)
+        .maybeSingle();
+      // A variant the seller sells past zero on purpose isn't oversold.
+      if (!v?.continue_selling_out_of_stock) oversold = true;
     }
   }
   // Exactly once per order: only the caller that won the claim above gets
   // here. Capped so a slow push service never holds up Paystack's webhook.
   await withTimeout(notifyNewOrder(payment.order_id));
+  if (oversold) {
+    console.error("order paid past stock", payment.order_id);
+    await withTimeout(notifyOversold(payment.order_id));
+  }
   return "settled";
 }

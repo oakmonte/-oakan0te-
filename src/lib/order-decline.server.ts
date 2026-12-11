@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
 import { refundOrderPayment, type RefundOutcome } from "@/lib/refunds.server";
+import { changeStock } from "@/lib/stock.server";
 
 // A seller turning down a paid order: close it, put the units back, return the
 // money. The caller has already resolved storeId from the session.
@@ -68,9 +69,8 @@ export async function declineOrder(input: {
 }
 
 /** Puts a declined order's units back on the shelf -- the mirror of the stock
- *  settlePaystackPayment took out when the order was paid. Same read-then-write
- *  shape as that function (there is no increment RPC), and variants without
- *  stock tracking (stock_qty null) are skipped there and here alike. */
+ *  settlePaystackPayment took out when the order was paid (both through
+ *  changeStock, so neither loses the other's update). */
 async function restockOrderItems(orderId: string) {
   const { data: items } = await supabaseAdmin
     .from("order_items")
@@ -78,16 +78,9 @@ async function restockOrderItems(orderId: string) {
     .eq("order_id", orderId);
   for (const it of items ?? []) {
     if (!it.variant_id) continue;
-    const { data: v } = await supabaseAdmin
-      .from("product_variants")
-      .select("stock_qty")
-      .eq("id", it.variant_id)
-      .maybeSingle();
-    if (!v || v.stock_qty == null) continue;
-    const { error } = await supabaseAdmin
-      .from("product_variants")
-      .update({ stock_qty: v.stock_qty + it.quantity })
-      .eq("id", it.variant_id);
-    if (error) console.error("decline: restock failed", orderId, it.variant_id, error);
+    const change = await changeStock(it.variant_id, it.quantity);
+    if (change.tracked && "failed" in change) {
+      console.error("decline: restock failed", orderId, it.variant_id);
+    }
   }
 }
