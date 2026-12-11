@@ -19,29 +19,74 @@
 // because package.json declares "sideEffects": false -- which is how the
 // first version of this fix never reached a phone.
 
-type CheckFn<C, S> = (config: C) => Promise<S>;
+type Config = Record<string, unknown>;
+type Support = { supported?: boolean; config?: unknown };
+type CheckFn = (config: Config) => Promise<Support>;
+type EncoderClass = {
+  isConfigSupported: CheckFn;
+  prototype: { configure: (config: Config) => void };
+};
 
-function guard<C, S>(target: { isConfigSupported: CheckFn<C, S> } | undefined) {
-  if (!target || typeof target.isConfigSupported !== "function") return;
-  if ((target.isConfigSupported as { __oakGuarded?: boolean }).__oakGuarded) return;
-  const original = target.isConfigSupported.bind(target) as CheckFn<C, S>;
-  const wrapped: CheckFn<C, S> = async (config) => {
+// Settings a phone can encode without. A browser that throws on one of them
+// (an enum value it doesn't know) is asked again with them left out.
+const OPTIONAL_KEYS = [
+  "bitrateMode",
+  "latencyMode",
+  "alpha",
+  "hardwareAcceleration",
+  "contentHint",
+  "scalabilityMode",
+] as const;
+
+/** The config with only what every encoder understands. */
+export function basicConfig(config: Config): Config {
+  const out: Config = { ...config };
+  for (const key of OPTIONAL_KEYS) delete out[key];
+  return out;
+}
+
+const GUARDED = Symbol.for("oakmonte.encoderGuard");
+
+function guard(Encoder: EncoderClass | undefined) {
+  if (!Encoder || typeof Encoder.isConfigSupported !== "function") return;
+  const marked = Encoder as unknown as Record<symbol, boolean>;
+  if (marked[GUARDED]) return;
+  marked[GUARDED] = true;
+
+  const check = Encoder.isConfigSupported.bind(Encoder) as CheckFn;
+  Encoder.isConfigSupported = async (config: Config) => {
     try {
-      return await original(config);
+      return await check(config);
     } catch (err) {
-      if (err instanceof TypeError) {
-        console.warn(
-          "encoder config check threw a TypeError; treating it as unsupported",
-          config,
-          err,
-        );
-        return { supported: false, config } as S;
+      if (!(err instanceof TypeError)) throw err;
+      console.warn("encoder config check threw a TypeError", config, err);
+      // Quantizer encoding needs bitrateMode "quantizer" itself, so leaving
+      // it out would be a different config: just say no, and mediabunny
+      // moves on to its plain-bitrate one.
+      if (config?.bitrateMode === "quantizer") return { supported: false, config };
+      // Anything else: ask about the basic version. configure() below drops
+      // the same settings if the browser throws on them there too.
+      try {
+        const basic = await check(basicConfig(config));
+        return { supported: !!basic.supported, config };
+      } catch {
+        return { supported: false, config };
       }
-      throw err;
     }
   };
-  (wrapped as { __oakGuarded?: boolean }).__oakGuarded = true;
-  target.isConfigSupported = wrapped;
+
+  const configure = Encoder.prototype.configure;
+  if (typeof configure === "function") {
+    Encoder.prototype.configure = function (this: unknown, config: Config) {
+      try {
+        configure.call(this, config);
+      } catch (err) {
+        if (!(err instanceof TypeError)) throw err;
+        console.warn("encoder configure threw a TypeError; using basic settings", config, err);
+        configure.call(this, basicConfig(config));
+      }
+    };
+  }
 }
 
 let installed = false;
@@ -51,10 +96,7 @@ let installed = false;
 export function installEncoderGuard(): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
-  const g = globalThis as {
-    VideoEncoder?: { isConfigSupported: CheckFn<unknown, unknown> };
-    AudioEncoder?: { isConfigSupported: CheckFn<unknown, unknown> };
-  };
+  const g = globalThis as unknown as { VideoEncoder?: EncoderClass; AudioEncoder?: EncoderClass };
   guard(g.VideoEncoder);
   guard(g.AudioEncoder);
 }
