@@ -5,6 +5,12 @@
 //
 // Which store a custom domain shows is decided in server.ts (storeForDomain
 // below); stores.custom_domain is set only by api.store.domain.ts.
+//
+// Ownership: saving a domain proves nothing (anyone can type amaka.com), so a
+// domain only shows a store once its DNS carries that store's TXT record
+// (_oakmonte.<domain> = oakmonte-verify=<token>). Only whoever controls the
+// domain's DNS can add it. Until then another store may take the domain over
+// (api.store.domain.ts), so a seller can't squat a brand's name.
 
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { ROOT_DOMAIN } from "@/lib/store-host";
@@ -64,6 +70,44 @@ async function vercel(path: string, init: RequestInit = {}) {
 
 export type DnsRecord = { type: string; name: string; value: string };
 
+const VERIFY_LABEL = "_oakmonte";
+
+/** The TXT value that proves a store controls a domain. Derived from the
+ *  store id, so it needs no storage; it doesn't need to be secret, because
+ *  only the domain's owner can publish it. */
+async function verifyValue(storeId: string): Promise<string> {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`oakmonte-domain:${storeId}`),
+  );
+  const hex = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `oakmonte-verify=${hex.slice(0, 32)}`;
+}
+
+/** The TXT records at a name, through DNS over HTTPS (Cloudflare). Empty on
+ *  any failure: unverified is the safe answer. */
+async function txtRecords(name: string): Promise<string[]> {
+  try {
+    const res = await fetch(
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`,
+      { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(3000) },
+    );
+    if (!res.ok) return [];
+    const body = (await res.json()) as { Answer?: { type: number; data: string }[] };
+    return (body.Answer ?? [])
+      .filter((a) => a.type === 16)
+      .map((a) => a.data.replace(/"\s*"/g, "").replace(/^"|"$/g, ""));
+  } catch {
+    return [];
+  }
+}
+
+/** Whether `domain`'s DNS carries `storeId`'s TXT record. */
+export async function ownsDomain(domain: string, storeId: string): Promise<boolean> {
+  const want = await verifyValue(storeId);
+  return (await txtRecords(`${VERIFY_LABEL}.${domain}`)).includes(want);
+}
+
 export type DomainStatus = {
   domain: string;
   /** DNS points at Vercel and the domain is verified: the store is live there. */
@@ -104,11 +148,12 @@ export async function removeDomain(domain: string): Promise<void> {
 }
 
 /** Whether the domain is live yet, and if not, the records to add. */
-export async function domainStatus(domain: string): Promise<DomainStatus> {
+export async function domainStatus(domain: string, storeId: string): Promise<DomainStatus> {
   const name = encodeURIComponent(domain);
-  const [project, config] = await Promise.all([
+  const [project, config, owned] = await Promise.all([
     vercel(`/v9/projects/${encodeURIComponent(PROJECT())}/domains/${name}`),
     vercel(`/v6/domains/${name}/config`),
+    ownsDomain(domain, storeId),
   ]);
   const verified = project.body.verified === true;
   const misconfigured = config.body.misconfigured !== false;
@@ -142,7 +187,16 @@ export async function domainStatus(domain: string): Promise<DomainStatus> {
     }
   }
 
-  return { domain, connected: verified && !misconfigured, records };
+  // This store's proof that it controls the domain (see the top of the file).
+  if (!owned) {
+    records.push({
+      type: "TXT",
+      name: hostLabel(`${VERIFY_LABEL}.${domain}`, apexName),
+      value: await verifyValue(storeId),
+    });
+  }
+
+  return { domain, connected: verified && !misconfigured && owned, records };
 }
 
 /** "_vercel.amaka.com" on amaka.com -> "_vercel" (what a registrar asks for). */
@@ -161,10 +215,13 @@ export async function storeForDomain(host: string): Promise<string | null> {
   if (hit && Date.now() - hit.at < TTL) return hit.handle;
   const { data } = await supabaseAdmin
     .from("stores")
-    .select("store_username")
+    .select("id, store_username")
     .eq("custom_domain", host)
     .maybeSingle();
-  const handle = (data as { store_username: string | null } | null)?.store_username ?? null;
+  const row = data as { id: string; store_username: string | null } | null;
+  // Only the store that proved it controls the domain is shown on it.
+  const handle =
+    row?.store_username && (await ownsDomain(host, row.id)) ? row.store_username : null;
   cache.set(host, { handle, at: Date.now() });
   return handle;
 }

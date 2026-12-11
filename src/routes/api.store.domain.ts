@@ -6,6 +6,7 @@ import {
   customDomainsReady,
   domainStatus,
   normalizeDomain,
+  ownsDomain,
   removeDomain,
 } from "@/lib/custom-domains.server";
 
@@ -39,7 +40,11 @@ export const Route = createFileRoute("/api/store/domain")({
         if (!domain) return json({ ready: customDomainsReady(), domain: null });
         if (!customDomainsReady()) return json({ ready: false, domain, status: null });
         try {
-          return json({ ready: true, domain, status: await domainStatus(domain) });
+          return json({
+            ready: true,
+            domain,
+            status: await domainStatus(domain, auth.value.storeId),
+          });
         } catch (err) {
           console.error("domain status failed", err);
           return json({ ready: true, domain, status: null });
@@ -61,13 +66,29 @@ export const Route = createFileRoute("/api/store/domain")({
         const domain = normalizeDomain(typeof body?.domain === "string" ? body.domain : "");
         if (!domain) return json({ error: "Enter a domain like amaka.com." }, 400);
 
+        // Another store saved it first. Saving proves nothing, so it keeps
+        // the domain only if its TXT record is in the domain's DNS; otherwise
+        // this store takes it over (the real owner can't be squatted out).
         const { data: taken } = await supabaseAdmin
           .from("stores")
           .select("id")
           .eq("custom_domain", domain)
           .neq("id", auth.value.storeId)
           .maybeSingle();
-        if (taken) return json({ error: "Another store uses that domain." }, 409);
+        if (taken) {
+          if (await ownsDomain(domain, taken.id)) {
+            return json({ error: "Another store uses that domain." }, 409);
+          }
+          const { error: freeErr } = await supabaseAdmin
+            .from("stores")
+            .update({ custom_domain: null })
+            .eq("id", taken.id)
+            .eq("custom_domain", domain);
+          if (freeErr) {
+            console.error("free squatted domain failed", freeErr);
+            return json({ error: "Couldn't save the domain." }, 500);
+          }
+        }
 
         const previous = await currentDomain(auth.value.storeId);
         const added = await addDomain(domain);
@@ -80,7 +101,10 @@ export const Route = createFileRoute("/api/store/domain")({
           return json({ error: "Couldn't save the domain." }, 500);
         }
         if (previous && previous !== domain) await removeDomain(previous);
-        return json({ domain, status: await domainStatus(domain).catch(() => null) });
+        return json({
+          domain,
+          status: await domainStatus(domain, auth.value.storeId).catch(() => null),
+        });
       },
 
       DELETE: async ({ request }: { request: Request }) => {
