@@ -1,4 +1,4 @@
-import "@/lib/encoder-guard";
+import { installEncoderGuard } from "@/lib/encoder-guard";
 import {
   Input,
   Output,
@@ -27,6 +27,10 @@ import {
   isNeutralAdjust,
 } from "@/lib/photo-adjust";
 import { type CropRect, isCropNoop } from "@/lib/crop-rect";
+
+// Called, not a bare import: package.json's sideEffects:false drops bare
+// imports from the production build (see encoder-guard.ts).
+installEncoderGuard();
 
 // The single place a finished post is produced. Everything the after-shot screen
 // lets you do — crop, filter, text, drawings, stickers — lands on the frame in

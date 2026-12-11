@@ -1,4 +1,4 @@
-import "@/lib/encoder-guard";
+import { installEncoderGuard } from "@/lib/encoder-guard";
 // Lossless trim. The studio's exporter falls back to this whenever the only edit
 // on the timeline is a trim, because a remux beats anything a re-encode can do.
 // Wraps mediabunny's Conversion
@@ -15,6 +15,10 @@ import {
   Mp4OutputFormat,
   EncodedPacketSink,
 } from "mediabunny";
+
+// Called, not a bare import: package.json's sideEffects:false drops bare
+// imports from the production build (see encoder-guard.ts).
+installEncoderGuard();
 
 export async function getVideoKeyframes(
   blob: Blob,

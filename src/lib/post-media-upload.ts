@@ -1,6 +1,10 @@
-import "@/lib/encoder-guard";
+import { installEncoderGuard } from "@/lib/encoder-guard";
 import { authedFetch } from "@/lib/authed-fetch";
 import { fitForUpload } from "@/lib/upload-image-file";
+
+// Called, not a bare import: package.json's sideEffects:false drops bare
+// imports from the production build (see encoder-guard.ts).
+installEncoderGuard();
 
 // Gets a post's media into Bunny BEFORE the post is created, one file at a
 // time, so no single request is anywhere near Vercel's 4.5 MB body limit:

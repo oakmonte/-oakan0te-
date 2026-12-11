@@ -1,4 +1,4 @@
-import "@/lib/encoder-guard";
+import { installEncoderGuard } from "@/lib/encoder-guard";
 // Baking a StudioProject into one file.
 //
 // This is the studio's counterpart to after-shot-export.ts and it follows the
@@ -55,6 +55,10 @@ import {
   type StudioSource,
   type VideoClip,
 } from "./types";
+
+// Called, not a bare import: package.json's sideEffects:false drops bare
+// imports from the production build (see encoder-guard.ts).
+installEncoderGuard();
 
 export type ExportProgress = (ratio: number) => void;
 

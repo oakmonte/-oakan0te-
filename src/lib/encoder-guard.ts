@@ -13,6 +13,11 @@
 // So the check is wrapped once, for the whole page: a TypeError from it becomes
 // the "no" it means, and mediabunny moves on to a config the phone encodes.
 // Anything else (a real "no", other errors) passes through untouched.
+//
+// Every export module CALLS installEncoderGuard() at its top level. A bare
+// `import "@/lib/encoder-guard"` is dropped from the production build,
+// because package.json declares "sideEffects": false -- which is how the
+// first version of this fix never reached a phone.
 
 type CheckFn<C, S> = (config: C) => Promise<S>;
 
@@ -53,5 +58,3 @@ export function installEncoderGuard(): void {
   guard(g.VideoEncoder);
   guard(g.AudioEncoder);
 }
-
-installEncoderGuard();

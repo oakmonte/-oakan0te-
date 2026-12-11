@@ -1,5 +1,9 @@
-import "@/lib/encoder-guard";
+import { installEncoderGuard } from "@/lib/encoder-guard";
 import { getFirstEncodableAudioCodec, getFirstEncodableVideoCodec } from "mediabunny";
+
+// Called, not a bare import: package.json's sideEffects:false drops bare
+// imports from the production build (see encoder-guard.ts).
+installEncoderGuard();
 
 // Choosing an encoder codec, safely, for every export path (Studio, the clip
 // editor, after-shot). Use these, never getFirstEncodable*Codec directly.

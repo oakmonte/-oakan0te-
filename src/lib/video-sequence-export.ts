@@ -1,4 +1,4 @@
-import "@/lib/encoder-guard";
+import { installEncoderGuard } from "@/lib/encoder-guard";
 import {
   Input,
   Output,
@@ -28,6 +28,10 @@ import {
 } from "@/lib/video-sequence";
 import { buildSequenceAudio, type MusicTrack } from "@/lib/video-sequence-audio";
 import { pickAudioCodec, pickVideoCodec } from "@/lib/codec-pick";
+
+// Called, not a bare import: package.json's sideEffects:false drops bare
+// imports from the production build (see encoder-guard.ts).
+installEncoderGuard();
 
 // Turning a timeline of clips into ONE video file.
 //
