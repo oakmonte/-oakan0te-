@@ -51,6 +51,9 @@ function CheckoutPage() {
   const { variant, offer } = Route.useSearch();
   const navigate = useNavigate();
   const [summary, setSummary] = useState<Summary | null | undefined>(undefined);
+  // A private price can cover several pieces; the server charges the offer's
+  // own number either way, this is so the page (and the courier quote) match.
+  const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
     void loadSummary(productId, variant).then(async (s) => {
@@ -60,10 +63,11 @@ function CheckoutPage() {
         try {
           const res = await authedFetch("/api/offers", {}, await checkoutAuthClient(productId));
           const body = (await res.json()) as {
-            offers?: { id: string; agreed: number | null; status: string }[];
+            offers?: { id: string; agreed: number | null; status: string; quantity?: number }[];
           };
           const o = body.offers?.find((x) => x.id === offer && x.status === "accepted");
           if (o?.agreed != null) s = { ...s, price: o.agreed };
+          if (o?.quantity && o.quantity > 1) setQuantity(o.quantity);
         } catch {
           // Shows the list price; the order still uses the offer's.
         }
@@ -101,19 +105,28 @@ function CheckoutPage() {
             {summary.variantLabel && (
               <p className="text-[13px] text-white/55">{summary.variantLabel}</p>
             )}
+            {quantity > 1 && summary.price != null && (
+              <p className="text-[13px] text-white/55">
+                {quantity} × ₦{summary.price.toLocaleString()}
+              </p>
+            )}
           </div>
           {summary.price != null && (
-            <p className="text-[15px]">₦{summary.price.toLocaleString()}</p>
+            <p className="text-[15px]">₦{(summary.price * quantity).toLocaleString()}</p>
           )}
         </div>
       )}
 
       <DeliveryCheckout
-        lines={{ productId, variantId: variant }}
+        lines={
+          quantity > 1
+            ? { productId, variantId: variant, quantity }
+            : { productId, variantId: variant }
+        }
         storeId={summary?.storeId ?? null}
         offerId={offer}
-        subtotal={summary?.price ?? null}
-        subtotalLabel="Item"
+        subtotal={summary?.price != null ? summary.price * quantity : null}
+        subtotalLabel={quantity > 1 ? `${quantity} items` : "Item"}
       />
     </CheckoutShell>
   );

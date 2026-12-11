@@ -38,10 +38,14 @@ export function parseOrderLines(body: Record<string, unknown>): ParsedLines {
   if (body.items === undefined) {
     const productId = idOf(body.productId);
     if (!productId) return { ok: false, error: "Missing order details." };
+    // A private price for several pieces sends how many; anything else is one.
+    const q = body.quantity;
+    const quantity =
+      typeof q === "number" && Number.isInteger(q) && q >= 1 && q <= MAX_LINE_QTY ? q : 1;
     return {
       ok: true,
       legacy: true,
-      lines: [{ productId, variantId: idOf(body.variantId) || null, quantity: 1 }],
+      lines: [{ productId, variantId: idOf(body.variantId) || null, quantity }],
     };
   }
 
@@ -70,10 +74,8 @@ export function parseOrderLines(body: Record<string, unknown>): ParsedLines {
     if (prev && prev.productId !== productId) {
       return { ok: false, error: "Missing order details." };
     }
-    // A private price is for one piece, on a line of its own.
-    if (offerId && quantity !== 1) {
-      return { ok: false, error: "A private price is for one piece." };
-    }
+    // A private price is on a line of its own. How many it covers is the
+    // offer's own number; the server charges that, whatever this says.
     if (prev && (offerId || prev.offerId)) {
       return { ok: false, error: "That piece is in your bag twice." };
     }

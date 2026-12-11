@@ -190,6 +190,7 @@ describe("parseMeta: private-price card", () => {
     variantLabel: "M",
     image: "https://example.com/a.jpg",
     price: 25000,
+    quantity: 3,
     listPrice: 31413.62,
     storeId: "s1",
     storeName: "Riuff",
@@ -205,6 +206,7 @@ describe("parseMeta: private-price card", () => {
       variantLabel: _v,
       image: _i,
       listPrice: _l,
+      quantity: _q,
       storeId: _s,
       storeName: _n,
       ...bare
@@ -214,6 +216,7 @@ describe("parseMeta: private-price card", () => {
       title: "Untitled",
       variantLabel: null,
       image: null,
+      quantity: 1,
       listPrice: null,
       storeId: null,
       storeName: null,

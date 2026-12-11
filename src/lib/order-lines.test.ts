@@ -324,11 +324,11 @@ describe("parseOrderLines: private prices", () => {
     });
   });
 
-  test("an offer is for one piece, on its own line", () => {
+  test("an offer can be for several pieces, on its own line", () => {
     expect(
       parseOrderLines({ items: [{ productId: "p1", variantId: "v1", quantity: 2, offerId: "o1" }] })
         .ok,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       parseOrderLines({
         items: [

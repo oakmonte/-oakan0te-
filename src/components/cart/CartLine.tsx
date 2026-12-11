@@ -131,7 +131,8 @@ export function CartLine({
 
         {item.offerId && !blocked && (
           <p className="mt-1 text-[13px] font-medium text-chat-accent">
-            Your private price from the seller · one piece
+            Your private price from the seller ·{" "}
+            {item.quantity === 1 ? "one piece" : `${item.quantity} pieces`}
           </p>
         )}
         {status === "soldout" && <p className="mt-1 text-[13px] text-chat-danger">Sold out</p>}
@@ -158,32 +159,39 @@ export function CartLine({
 
         {!blocked && (
           <div className="mt-2 flex items-center justify-between gap-2">
-            <div className="flex h-10 items-center rounded-full border border-chat-border">
-              <button
-                type="button"
-                onClick={() => setCartQuantity(item.variantId, item.quantity - 1)}
-                disabled={item.quantity <= 1}
-                aria-label="One fewer"
-                className="grid h-10 w-10 place-items-center rounded-full disabled:opacity-30"
-              >
-                <Minus size={16} />
-              </button>
-              <span
-                className="min-w-[22px] text-center text-[15px] tabular-nums"
-                aria-live="polite"
-              >
-                {item.quantity}
+            {/* A private price is for a set number of pieces: no stepper. */}
+            {item.offerId ? (
+              <span className="text-[14px] text-chat-muted tabular-nums">
+                {item.quantity} × {item.unitPrice != null ? naira(item.unitPrice) : "—"}
               </span>
-              <button
-                type="button"
-                onClick={() => setCartQuantity(item.variantId, item.quantity + 1)}
-                disabled={item.quantity >= cap}
-                aria-label="One more"
-                className="grid h-10 w-10 place-items-center rounded-full disabled:opacity-30"
-              >
-                <Plus size={16} />
-              </button>
-            </div>
+            ) : (
+              <div className="flex h-10 items-center rounded-full border border-chat-border">
+                <button
+                  type="button"
+                  onClick={() => setCartQuantity(item.variantId, item.quantity - 1)}
+                  disabled={item.quantity <= 1}
+                  aria-label="One fewer"
+                  className="grid h-10 w-10 place-items-center rounded-full disabled:opacity-30"
+                >
+                  <Minus size={16} />
+                </button>
+                <span
+                  className="min-w-[22px] text-center text-[15px] tabular-nums"
+                  aria-live="polite"
+                >
+                  {item.quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCartQuantity(item.variantId, item.quantity + 1)}
+                  disabled={item.quantity >= cap}
+                  aria-label="One more"
+                  className="grid h-10 w-10 place-items-center rounded-full disabled:opacity-30"
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+            )}
             <p className="text-[15px] font-semibold tabular-nums">
               {lineTotal != null ? naira(lineTotal) : "—"}
             </p>

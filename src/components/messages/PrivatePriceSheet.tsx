@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, Loader2, Search } from "lucide-react";
+import { Check, ChevronLeft, Loader2, Minus, Plus, Search } from "lucide-react";
+import { COLOR_SWATCHES } from "@/lib/color-options";
 import { authedFetch } from "@/lib/authed-fetch";
 import { Sheet } from "./Sheet";
 
@@ -13,8 +14,38 @@ type Piece = {
 
 /** Mirrors MAX_PRIVATE_PRICE_ITEMS there. */
 const MAX_ITEMS = 10;
+/** Mirrors MAX_PRIVATE_PRICE_QTY there. */
+const MAX_QTY = 20;
 
-type PieceChoice = { variantId: string; price: string };
+type PieceChoice = { variantId: string; price: string; quantity: number };
+
+// Colour names, any case, to their swatch.
+const SWATCH = new Map(Object.entries(COLOR_SWATCHES).map(([k, v]) => [k.toLowerCase(), v]));
+
+/** "Pewter / S": each part of an option's name, a colour with its swatch. */
+function VariantName({ label }: { label: string | null }) {
+  const parts = (label ?? "Default").split(" / ");
+  return (
+    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-medium">
+      {parts.map((part, i) => {
+        const swatch = SWATCH.get(part.trim().toLowerCase());
+        return (
+          <span key={i} className="flex items-center gap-1.5">
+            {i > 0 && <span className="text-chat-muted">·</span>}
+            {swatch && (
+              <span
+                aria-hidden
+                className="h-4 w-4 shrink-0 rounded-full border border-black/20"
+                style={{ background: swatch }}
+              />
+            )}
+            {part}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
 
 const naira = (n: number) => `₦${n.toLocaleString()}`;
 const lowestPrice = (p: Piece) => {
@@ -110,12 +141,16 @@ export function PrivatePriceSheet({
             [p.productId]: {
               variantId: p.variants[0].id,
               price: p.variants[0].price != null ? String(p.variants[0].price) : "",
+              quantity: 1,
             },
           },
     );
   }
 
   function update(productId: string, patch: Partial<PieceChoice>) {
+    if (patch.quantity !== undefined) {
+      patch.quantity = Math.max(1, Math.min(MAX_QTY, patch.quantity));
+    }
     setPicks((all) => ({ ...all, [productId]: { ...all[productId], ...patch } }));
   }
 
@@ -134,6 +169,7 @@ export function PrivatePriceSheet({
             productId: p.productId,
             variantId: picks[p.productId].variantId,
             price: Number(picks[p.productId].price),
+            quantity: picks[p.productId].quantity,
           })),
         }),
       });
@@ -306,53 +342,108 @@ export function PrivatePriceSheet({
                     </div>
                   </div>
 
+                  {/* One option per row, its colour shown as a swatch. */}
                   {p.variants.length > 1 && (
                     <div
-                      className="mt-3 flex flex-wrap gap-2"
+                      className="mt-3 flex flex-col overflow-hidden rounded-xl border border-chat-border"
                       role="radiogroup"
                       aria-label={`${p.title} option`}
                     >
-                      {p.variants.map((v) => (
-                        <button
-                          key={v.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={v.id === pick.variantId}
-                          onClick={() => {
-                            // Follow the option's own store price, unless the
-                            // seller already typed one of theirs.
-                            const typedOwn =
-                              pick.price !== "" && Number(pick.price) !== variant.price;
-                            update(p.productId, {
-                              variantId: v.id,
-                              ...(typedOwn || v.price == null ? {} : { price: String(v.price) }),
-                            });
-                          }}
-                          className={`rounded-full border px-3.5 py-1.5 text-[14px] font-medium ${
-                            v.id === pick.variantId
-                              ? "border-chat-text bg-chat-text text-chat-inverse"
-                              : "border-chat-border"
-                          }`}
-                        >
-                          {v.label ?? "Default"}
-                        </button>
-                      ))}
+                      {p.variants.map((v, i) => {
+                        const on = v.id === pick.variantId;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            onClick={() => {
+                              // Follow the option's own store price, unless the
+                              // seller already typed one of theirs.
+                              const typedOwn =
+                                pick.price !== "" && Number(pick.price) !== variant.price;
+                              update(p.productId, {
+                                variantId: v.id,
+                                ...(typedOwn || v.price == null ? {} : { price: String(v.price) }),
+                              });
+                            }}
+                            className={`flex min-h-12 items-center gap-3 px-3.5 py-2.5 text-left transition-colors duration-150 ${
+                              i > 0 ? "border-t border-chat-border" : ""
+                            } ${on ? "bg-chat-text/[0.08]" : "active:bg-chat-text/[0.05]"}`}
+                          >
+                            <span
+                              aria-hidden
+                              className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${
+                                on ? "border-chat-accent" : "border-chat-border"
+                              }`}
+                            >
+                              {on && <span className="h-2.5 w-2.5 rounded-full bg-chat-accent" />}
+                            </span>
+                            <VariantName label={v.label} />
+                            <span className="shrink-0 text-[13px] text-chat-muted tabular-nums">
+                              {v.price != null ? naira(v.price) : ""}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
 
-                  <label className="mt-3 flex h-12 items-center gap-1 rounded-xl bg-chat-soft px-4">
-                    <span className="text-[16px] text-chat-muted">₦</span>
-                    <input
-                      inputMode="decimal"
-                      value={pick.price}
-                      onChange={(e) =>
-                        update(p.productId, { price: e.target.value.replace(/[^0-9.]/g, "") })
-                      }
-                      placeholder="Their price"
-                      aria-label={`Price for ${buyerName}: ${p.title}`}
-                      className="min-w-0 flex-1 bg-transparent text-[17px] font-semibold outline-none"
-                    />
-                  </label>
+                  {/* Their price per piece, and how many pieces it's for. */}
+                  <div className="mt-3 flex items-stretch gap-2">
+                    <label className="flex h-16 min-w-0 flex-1 items-center gap-1.5 rounded-2xl bg-chat-soft px-4">
+                      <span className="text-[20px] text-chat-muted">₦</span>
+                      <input
+                        inputMode="decimal"
+                        value={pick.price}
+                        onChange={(e) =>
+                          update(p.productId, { price: e.target.value.replace(/[^0-9.]/g, "") })
+                        }
+                        placeholder="Their price"
+                        aria-label={`Price for ${buyerName}: ${p.title}`}
+                        className="min-w-0 flex-1 bg-transparent text-[22px] font-semibold tabular-nums outline-none placeholder:text-[17px] placeholder:font-normal"
+                      />
+                    </label>
+                    <div
+                      className="flex h-16 shrink-0 items-center rounded-2xl bg-chat-soft px-1"
+                      aria-label="How many pieces"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => update(p.productId, { quantity: pick.quantity - 1 })}
+                        disabled={pick.quantity <= 1}
+                        aria-label="One fewer piece"
+                        className="grid h-12 w-10 place-items-center rounded-xl active:bg-chat-text/[0.08] disabled:opacity-30"
+                      >
+                        <Minus size={18} />
+                      </button>
+                      <span className="flex w-9 flex-col items-center leading-none">
+                        <span className="text-[20px] font-semibold tabular-nums" aria-live="polite">
+                          {pick.quantity}
+                        </span>
+                        <span className="mt-1 text-[10.5px] text-chat-muted">
+                          {pick.quantity === 1 ? "piece" : "pieces"}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => update(p.productId, { quantity: pick.quantity + 1 })}
+                        disabled={pick.quantity >= MAX_QTY}
+                        aria-label="One more piece"
+                        className="grid h-12 w-10 place-items-center rounded-xl active:bg-chat-text/[0.08] disabled:opacity-30"
+                      >
+                        <Plus size={18} />
+                      </button>
+                    </div>
+                  </div>
+                  {pick.quantity > 1 && validPrice(pick.price) && (
+                    <p className="mt-2 px-1 text-[13px] text-chat-muted tabular-nums">
+                      {pick.quantity} × {naira(Number(pick.price))} ={" "}
+                      <span className="font-semibold text-chat-text">
+                        {naira(Number(pick.price) * pick.quantity)}
+                      </span>
+                    </p>
+                  )}
                 </li>
               );
             })}
@@ -365,7 +456,7 @@ export function PrivatePriceSheet({
               maxLength={300}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Since you're buying two"
-              className="h-12 rounded-xl bg-chat-soft px-4 text-[16px] outline-none"
+              className="h-14 rounded-2xl bg-chat-soft px-4 text-[16px] outline-none"
             />
           </label>
 

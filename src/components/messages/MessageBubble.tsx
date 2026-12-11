@@ -601,13 +601,14 @@ function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean 
       // The bag checks stock when it opens, like any line.
       maxQuantity: null,
       offerId: offer.id,
+      offerQuantity: offer.quantity,
     });
     haptic();
     showBagToast(
       added > 0
         ? {
             title: "Added to your bag",
-            detail: `${offer.title} · ${naira(offer.price)}, your private price`,
+            detail: `${offer.title} · ${offer.quantity > 1 ? `${offer.quantity} × ` : ""}${naira(offer.price)}, your private price`,
             image: offer.image,
             viewBag: true,
           }
@@ -631,7 +632,13 @@ function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean 
         <p className="mt-0.5 text-[14px]">
           <span className="font-semibold">{naira(offer.price)}</span>
           {cut && <span className="ml-1.5 line-through opacity-60">{naira(offer.listPrice!)}</span>}
+          {offer.quantity > 1 && <span className="opacity-70"> each</span>}
         </p>
+        {offer.quantity > 1 && (
+          <p className="text-[12.5px] opacity-70">
+            For {offer.quantity} pieces · {naira(offer.price * offer.quantity)} in all
+          </p>
+        )}
         {!mine && (
           <div className="mt-2 flex flex-col gap-1.5">
             <button
@@ -647,7 +654,9 @@ function PrivatePrice({ offer, mine }: { offer: PrivatePriceCard; mine: boolean 
               }}
               className="flex h-10 w-full items-center justify-center rounded-full bg-chat-text text-[14.5px] font-semibold text-chat-inverse active:scale-[0.98]"
             >
-              Buy for {naira(offer.price)}
+              {offer.quantity > 1
+                ? `Buy ${offer.quantity} for ${naira(offer.price * offer.quantity)}`
+                : `Buy for ${naira(offer.price)}`}
             </button>
             {offer.storeId && (
               <button

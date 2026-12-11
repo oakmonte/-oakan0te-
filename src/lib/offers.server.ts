@@ -17,6 +17,8 @@ export type OfferRow = {
   amount_kobo: number;
   counter_kobo: number | null;
   agreed_kobo: number | null;
+  /** Pieces the agreed price covers (a private price can be for several). */
+  quantity: number;
   status: OfferStatus;
   order_id: string | null;
   created_at: string;
@@ -37,6 +39,7 @@ export type OfferView = {
   amount: number;
   counter: number | null;
   agreed: number | null;
+  quantity: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -46,7 +49,7 @@ export type OfferView = {
 export const MIN_OFFER_SHARE = 0.5;
 
 const COLUMNS =
-  "id, store_id, product_id, variant_id, buyer_id, list_price_kobo, amount_kobo, counter_kobo, agreed_kobo, status, order_id, created_at, updated_at";
+  "id, store_id, product_id, variant_id, buyer_id, list_price_kobo, amount_kobo, counter_kobo, agreed_kobo, quantity, status, order_id, created_at, updated_at";
 
 export const offersTable = () => supabaseAdmin.from("offers");
 
@@ -99,6 +102,7 @@ async function toViews(rows: OfferRow[]): Promise<OfferView[]> {
       amount: r.amount_kobo / 100,
       counter: r.counter_kobo == null ? null : r.counter_kobo / 100,
       agreed: r.agreed_kobo == null ? null : r.agreed_kobo / 100,
+      quantity: r.quantity ?? 1,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
     };
@@ -124,14 +128,15 @@ export async function moveOffer(
   return (data?.length ?? 0) > 0;
 }
 
-/** The agreed price for checkout, if `offerId` is this buyer's accepted offer
- *  on this exact variant. Null otherwise -- checkout then refuses. */
+/** The agreed price per piece, and how many pieces it covers, if `offerId`
+ *  is this buyer's accepted offer on this exact variant. Null otherwise --
+ *  checkout then refuses. */
 export async function agreedPriceFor(input: {
   offerId: string;
   buyerId: string | null;
   productId: string;
   variantId: string | null;
-}): Promise<number | null> {
+}): Promise<{ kobo: number; quantity: number } | null> {
   if (!input.buyerId) return null;
   const offer = await loadOffer(input.offerId);
   if (
@@ -144,7 +149,7 @@ export async function agreedPriceFor(input: {
   ) {
     return null;
   }
-  return offer.agreed_kobo;
+  return { kobo: offer.agreed_kobo, quantity: Math.max(1, offer.quantity ?? 1) };
 }
 
 /** Called when an order is paid: its offer (if any) is spent. */

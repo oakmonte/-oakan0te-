@@ -33,6 +33,8 @@ export type CartItem = {
    *  Only shown here -- checkout sends the id and the server charges the
    *  offer's own price, for this buyer only. */
   offerId?: string;
+  /** How many pieces the private price covers (the line holds exactly this). */
+  offerQuantity?: number;
   addedAt: number;
 };
 
@@ -72,10 +74,16 @@ export function capFor(maxQuantity: number | null | undefined): number {
   return Math.max(0, Math.min(MAX_LINE_QTY, maxQuantity ?? MAX_LINE_QTY));
 }
 
-/** How many of this line the bag will hold: one for a private price, which
- *  covers a single piece. */
-export function lineCap(item: Pick<CartItem, "maxQuantity" | "offerId">): number {
-  return item.offerId ? Math.min(1, capFor(item.maxQuantity)) : capFor(item.maxQuantity);
+/** How many pieces a private price covers: its own number, 1 on old lines. */
+export const offerQty = (item: Pick<CartItem, "offerQuantity">) =>
+  Math.max(1, Math.min(MAX_LINE_QTY, item.offerQuantity ?? 1));
+
+/** How many of this line the bag will hold: for a private price, the number
+ *  of pieces it covers. */
+export function lineCap(item: Pick<CartItem, "maxQuantity" | "offerId" | "offerQuantity">): number {
+  return item.offerId
+    ? Math.min(offerQty(item), capFor(item.maxQuantity))
+    : capFor(item.maxQuantity);
 }
 
 /** Adds `quantity` of a variant, merging into its existing line. Returns how
@@ -89,20 +97,22 @@ export function addLine(
 ): { items: CartItem[]; added: number } {
   const existing = items.find((i) => i.variantId === input.variantId);
   // A private price takes over the variant's line: it's the better price,
-  // and one line per variant is how the bag (and an order) is keyed. It
-  // covers one piece, so the line becomes one.
+  // and one line per variant is how the bag (and an order) is keyed. The
+  // line becomes the number of pieces the price covers.
   if (input.offerId && existing?.offerId !== input.offerId && capFor(input.maxQuantity) >= 1) {
+    const quantity = Math.min(offerQty(input), capFor(input.maxQuantity));
     const line: CartItem = {
       ...input,
       needsChoice: undefined,
-      quantity: 1,
+      quantity,
       addedAt: now,
     };
-    return { items: [line, ...items.filter((i) => i !== existing)], added: 1 };
+    return { items: [line, ...items.filter((i) => i !== existing)], added: quantity };
   }
   const cap = lineCap({
     maxQuantity: input.maxQuantity,
     offerId: existing?.offerId ?? input.offerId,
+    offerQuantity: existing?.offerId ? existing.offerQuantity : input.offerQuantity,
   });
   const have = existing?.quantity ?? 0;
   const next = Math.min(cap, have + Math.max(0, Math.floor(quantity)));
@@ -113,6 +123,7 @@ export function addLine(
       ...input,
       // Adding the public piece again doesn't lose the private price.
       offerId: existing.offerId ?? input.offerId,
+      offerQuantity: existing.offerId ? existing.offerQuantity : input.offerQuantity,
       unitPrice: existing.offerId ? existing.unitPrice : input.unitPrice,
       quantity: next,
       // A size someone picked stays picked; adding it again from the feed
@@ -167,6 +178,7 @@ export function chooseLineVariant(
       needsChoice: undefined,
       // A private price is for one variant; another size is at its own price.
       offerId: undefined,
+      offerQuantity: undefined,
     };
     return items.filter((i) => i !== line).map((i) => (i === target ? merged : i));
   }
@@ -176,6 +188,7 @@ export function chooseLineVariant(
     quantity: Math.min(cap, line.quantity),
     needsChoice: undefined,
     offerId: undefined,
+    offerQuantity: undefined,
   };
   return items.map((i) => (i === line ? switched : i));
 }
@@ -229,7 +242,7 @@ export function reconcileLines(
     }
     const updated: CartItem = {
       ...item,
-      quantity: Math.min(quantity, item.offerId ? 1 : MAX_LINE_QTY),
+      quantity: Math.min(quantity, item.offerId ? offerQty(item) : MAX_LINE_QTY),
       title: product.title,
       variantLabel: variant.label,
       imageUrl: variant.imageUrl ?? item.imageUrl,
@@ -340,6 +353,10 @@ export function parseCart(raw: string | null): CartItem[] {
         maxQuantity: maxQuantity === 0 ? null : maxQuantity,
         needsChoice: r.needsChoice === true || undefined,
         offerId: str(r.offerId) || undefined,
+        offerQuantity:
+          typeof r.offerQuantity === "number" && Number.isInteger(r.offerQuantity)
+            ? r.offerQuantity
+            : undefined,
       },
       quantity,
       typeof r.addedAt === "number" ? r.addedAt : 0,

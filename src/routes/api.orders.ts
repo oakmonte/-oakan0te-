@@ -130,7 +130,7 @@ export const Route = createFileRoute("/api/orders")({
           const offerId = str(body.offerId, 60);
           if (offerId) {
             const only = parsed.lines.length === 1 ? parsed.lines[0] : null;
-            const agreedKobo = only
+            const agreed = only
               ? await agreedPriceFor({
                   offerId,
                   buyerId: user?.id ?? null,
@@ -138,11 +138,11 @@ export const Route = createFileRoute("/api/orders")({
                   variantId: items[0]?.variantId ?? only.variantId,
                 })
               : null;
-            if (!agreedKobo || items.length !== 1) {
+            if (!agreed || items.length !== 1) {
               return json({ error: "That offer can't be used. Open it again from Messages." }, 409);
             }
-            items[0].unitPrice = agreedKobo / 100;
-            items[0].quantity = 1;
+            items[0].unitPrice = agreed.kobo / 100;
+            items[0].quantity = agreed.quantity;
           }
 
           // Bag lines at an agreed price (a seller's private price from
@@ -154,7 +154,7 @@ export const Route = createFileRoute("/api/orders")({
             for (const line of parsed.lines) {
               if (!line.offerId) continue;
               const item = items.find((i) => i.variantId === line.variantId);
-              const agreedKobo = item
+              const agreed = item
                 ? await agreedPriceFor({
                     offerId: line.offerId,
                     buyerId: user?.id ?? null,
@@ -162,7 +162,7 @@ export const Route = createFileRoute("/api/orders")({
                     variantId: item.variantId,
                   })
                 : null;
-              if (!item || !agreedKobo || lineOfferIds.includes(line.offerId)) {
+              if (!item || !agreed || lineOfferIds.includes(line.offerId)) {
                 return json(
                   {
                     error:
@@ -171,10 +171,16 @@ export const Route = createFileRoute("/api/orders")({
                   409,
                 );
               }
-              item.unitPrice = agreedKobo / 100;
-              item.quantity = 1;
+              item.unitPrice = agreed.kobo / 100;
+              item.quantity = agreed.quantity;
               lineOfferIds.push(line.offerId);
             }
+          }
+          // An agreed price can cover several pieces: stock is checked again
+          // for the number it's actually for.
+          if (offerId || lineOfferIds.length > 0) {
+            const offerShortfall = stockProblem(items, parsed.legacy);
+            if (offerShortfall) return json({ error: offerShortfall }, 409);
           }
           const offerIds = offerId ? [offerId] : lineOfferIds;
 

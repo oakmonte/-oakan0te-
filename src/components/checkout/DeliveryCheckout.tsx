@@ -36,7 +36,7 @@ import { track } from "@/lib/analytics";
  *  (see parseOrderLines): one product from Buy Now, or one store's bag lines.
  *  Ids and counts only; the server prices everything. */
 export type CheckoutLines =
-  | { productId: string; variantId?: string }
+  | { productId: string; variantId?: string; quantity?: number }
   | { items: { productId: string; variantId: string; quantity: number; offerId?: string }[] };
 
 type Courier = {

@@ -17,7 +17,8 @@ import type { Json } from "@/lib/integrations/my-supabase/types";
 //
 // GET    ?storeId=   the store's live pieces and their variants, to pick from
 // DELETE { offerId }  takes a price back (its card was deleted for everyone)
-// POST { storeId, conversationId, items: [{ productId, variantId, price }], note? }
+// POST { storeId, conversationId, items: [{ productId, variantId, price, quantity? }], note? }
+//      price is per piece; quantity (1-20, default 1) is how many it covers
 //      one card (message) per piece, each with its own Buy button
 //
 // The store is checked against the session (owner_id), the chat against the
@@ -67,7 +68,10 @@ export type PrivatePricePiece = {
   variants: { id: string; label: string | null; price: number | null; image: string | null }[];
 };
 
-type Item = { productId: string; variantId: string; priceKobo: number };
+type Item = { productId: string; variantId: string; priceKobo: number; quantity: number };
+
+/** Mirrors offers_quantity_range (and MAX_LINE_QTY, one order line's most). */
+export const MAX_PRIVATE_PRICE_QTY = 20;
 
 /** Reads and checks the request's items: ids well-formed, prices sane, no
  *  variant twice. */
@@ -87,8 +91,12 @@ function parseItems(raw: unknown): Item[] | string {
     if (!Number.isFinite(price) || priceKobo < 100 || priceKobo > 2_000_000_000) {
       return "Enter a price for every piece.";
     }
+    const quantity = e.quantity === undefined ? 1 : Number(e.quantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PRIVATE_PRICE_QTY) {
+      return `Pick between 1 and ${MAX_PRIVATE_PRICE_QTY} pieces.`;
+    }
     if (items.some((i) => i.variantId === variantId)) return "That piece is in there twice.";
-    items.push({ productId, variantId, priceKobo });
+    items.push({ productId, variantId, priceKobo, quantity });
   }
   return items;
 }
@@ -245,6 +253,7 @@ export const Route = createFileRoute("/api/store/private-prices")({
               list_price_kobo: listKobo ?? item.priceKobo,
               amount_kobo: item.priceKobo,
               agreed_kobo: item.priceKobo,
+              quantity: item.quantity,
               status: "accepted",
             })
             .select("id")
@@ -253,8 +262,9 @@ export const Route = createFileRoute("/api/store/private-prices")({
             console.error("private price insert failed", offerErr);
             continue;
           }
+          const each = item.quantity > 1 ? ` each for ${item.quantity}` : "";
           const text =
-            index === 0 && note ? note : `A price just for you: ${naira(item.priceKobo)}`;
+            index === 0 && note ? note : `A price just for you: ${naira(item.priceKobo)}${each}`;
           try {
             // Sent as the seller, so the chat's own RLS (membership, blocks)
             // decides whether it goes through.
@@ -274,6 +284,7 @@ export const Route = createFileRoute("/api/store/private-prices")({
                     variantLabel: optionLabel(v),
                     image: v.main_image_url ?? null,
                     price: item.priceKobo / 100,
+                    quantity: item.quantity,
                     listPrice: listKobo == null ? null : listKobo / 100,
                     storeId,
                     storeName: store.name,

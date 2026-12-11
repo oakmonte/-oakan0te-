@@ -72,8 +72,10 @@ export type PrivatePriceCard = {
   title: string;
   variantLabel: string | null;
   image: string | null;
-  /** Naira. */
+  /** Naira, per piece. */
   price: number;
+  /** Pieces the price covers; 1 on cards sent before this existed. */
+  quantity: number;
   listPrice: number | null;
   /** For the bag, which groups lines by store. Missing on the first cards
    *  sent (before Add to bag), which then offer Buy only. */
@@ -148,6 +150,10 @@ export function parseMeta(value: Json | null | undefined): MediaMeta {
       variantLabel: typeof o.variantLabel === "string" ? o.variantLabel : null,
       image: typeof o.image === "string" ? o.image : null,
       price: o.price,
+      quantity:
+        typeof o.quantity === "number" && Number.isInteger(o.quantity) && o.quantity >= 1
+          ? o.quantity
+          : 1,
       listPrice: typeof o.listPrice === "number" ? o.listPrice : null,
       storeId: typeof o.storeId === "string" ? o.storeId : null,
       storeName: typeof o.storeName === "string" ? o.storeName : null,
