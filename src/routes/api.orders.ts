@@ -181,11 +181,13 @@ export const Route = createFileRoute("/api/orders")({
           // (its page restarts payment), and only the order an offer is tied
           // to marks it used, so a second order at the same price could be
           // paid too. Send the buyer back to the one they started instead.
+          // What each offer is tied to now: the claim below only succeeds if
+          // it's still that, so two checkouts racing at one price can't both
+          // tie (and both pay) an order.
+          const tiedBefore = new Map<string, string | null>();
           if (offerIds.length > 0) {
-            const { data: tied } = await offersTable()
-              .select("order_id")
-              .in("id", offerIds)
-              .not("order_id", "is", null);
+            const { data: tied } = await offersTable().select("id, order_id").in("id", offerIds);
+            for (const t of tied ?? []) tiedBefore.set(t.id, t.order_id ?? null);
             const tiedOrderIds = [
               ...new Set((tied ?? []).map((t) => t.order_id).filter((id): id is string => !!id)),
             ];
@@ -257,11 +259,43 @@ export const Route = createFileRoute("/api/orders")({
             return json({ error: "Couldn't create your order. Try again." }, 500);
           }
           // Tie the offers to this order, so paying for it marks them used.
+          // Compare-and-set on what each was tied to when checked: if another
+          // checkout tied one first, this order is withdrawn (the buyer can
+          // finish the other one) and the offers it did claim go back.
           if (offerIds.length > 0) {
-            await offersTable()
-              .update({ order_id: order.id, updated_at: new Date().toISOString() })
-              .in("id", offerIds)
-              .eq("status", "accepted");
+            const claimed: string[] = [];
+            let lost = false;
+            for (const id of offerIds) {
+              const before = tiedBefore.get(id) ?? null;
+              let q = offersTable()
+                .update({ order_id: order.id, updated_at: new Date().toISOString() })
+                .eq("id", id)
+                .eq("status", "accepted");
+              q = before ? q.eq("order_id", before) : q.is("order_id", null);
+              const { data: won, error: tieErr } = await q.select("id");
+              if (tieErr || !won?.length) {
+                lost = true;
+                break;
+              }
+              claimed.push(id);
+            }
+            if (lost) {
+              for (const id of claimed) {
+                const before = tiedBefore.get(id) ?? null;
+                await offersTable()
+                  .update({ order_id: before })
+                  .eq("id", id)
+                  .eq("order_id", order.id);
+              }
+              await supabaseAdmin.from("orders").delete().eq("id", order.id);
+              return json(
+                {
+                  error:
+                    "This price is already being used for another order. Check your orders, or try again in a moment.",
+                },
+                409,
+              );
+            }
           }
 
           const { error: itemErr } = await supabaseAdmin.from("order_items").insert(
