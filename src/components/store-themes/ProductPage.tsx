@@ -642,6 +642,7 @@ export function ProductPage({
             if (storefrontChat) {
               storefrontChat.openMessages();
               close();
+              storefrontChat.afterSend("offer");
             } else showLocked("Offer sent. The answer shows in Messages → Offers.");
           }}
         />
@@ -659,6 +660,7 @@ export function ProductPage({
             setEnquiryOpen(false);
             storefrontChat?.openMessages();
             close();
+            storefrontChat?.afterSend("enquiry");
           }}
         />
       )}

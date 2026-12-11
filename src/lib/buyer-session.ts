@@ -119,6 +119,9 @@ export type StorefrontChat = StorefrontBuyer & {
   ownerId: string | null;
   storeName: string | null;
   openMessages: () => void;
+  /** After the buyer sends the seller something: a signed-out buyer is asked
+   *  to sign in, so the reply can reach them. "chat" asks once per visit. */
+  afterSend: (what: "enquiry" | "offer" | "chat") => void;
 };
 
 export const StorefrontChatContext = createContext<StorefrontChat | null>(null);

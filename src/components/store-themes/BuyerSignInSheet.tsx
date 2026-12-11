@@ -22,9 +22,15 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export function BuyerSignInSheet({
   onClose,
   onDone,
+  title = "Sign in",
+  intro = "Keep your orders and offers, and see them on any phone. No password.",
 }: {
   onClose: () => void;
   onDone?: () => void;
+  /** Heading and line under it on the first step; a prompt after the buyer
+   *  sent something says why it's worth signing in now. */
+  title?: string;
+  intro?: string;
 }) {
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
@@ -104,7 +110,7 @@ export function BuyerSignInSheet({
       >
         <div className="flex items-center justify-between">
           <h2 className="text-[17px] font-semibold">
-            {step === "email" ? "Sign in" : "Enter your code"}
+            {step === "email" ? title : "Enter your code"}
           </h2>
           <button
             type="button"
@@ -117,9 +123,7 @@ export function BuyerSignInSheet({
         </div>
 
         <p className="mt-1 text-[14px] leading-snug text-black/55">
-          {step === "email"
-            ? "Keep your orders and offers, and see them on any phone. No password."
-            : `We sent a code to ${cleanEmail}.`}
+          {step === "email" ? intro : `We sent a code to ${cleanEmail}.`}
         </p>
 
         {step === "email" && providers && (

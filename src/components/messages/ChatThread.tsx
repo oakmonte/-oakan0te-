@@ -29,6 +29,7 @@ import { TypingDots } from "./TypingDots";
 import { Avatar } from "./Avatar";
 import { afterOverlayClose } from "./after-overlay-close";
 import { PrivatePriceSheet } from "./PrivatePriceSheet";
+import { useStorefrontChat } from "@/lib/buyer-session";
 
 type Props = {
   chat: Chat;
@@ -78,6 +79,9 @@ export function ChatThread({
   privatePriceStoreId,
 }: Props) {
   const [priceOpen, setPriceOpen] = useState(false);
+  // Only set inside a store's website: there a signed-out buyer is asked to
+  // sign in after writing, so the seller's reply can reach them.
+  const storefrontChat = useStorefrontChat();
   const canPrice = !!privatePriceStoreId && chat.kind === "direct" && !!chat.peer;
   const viewport = useVisibleViewport(true);
   const scroller = useRef<HTMLDivElement>(null);
@@ -343,6 +347,7 @@ export function ChatThread({
     setContextTarget(null);
     nearBottom.current = true;
     void thread.sendText(text, replyToId);
+    storefrontChat?.afterSend("chat");
   };
 
   const startReply = (message: ChatMessage) => {
@@ -1063,6 +1068,7 @@ export function ChatThread({
           setPendingFiles([]);
           nearBottom.current = true;
           void thread.sendImages(files, caption, replyToId);
+          storefrontChat?.afterSend("chat");
           setContext(null);
           setContextTarget(null);
         }}

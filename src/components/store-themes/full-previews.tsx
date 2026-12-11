@@ -10,6 +10,7 @@ import { StorefrontNav, type StorefrontTab } from "./StorefrontNav";
 import { StorefrontFeed } from "./StorefrontFeed";
 import { StorefrontMessages } from "./StorefrontMessages";
 import { AnonymousBuyerBanner } from "./AnonymousBuyerBanner";
+import { BuyerSignInSheet } from "./BuyerSignInSheet";
 import { StorefrontChatContext, useStorefrontBuyer } from "@/lib/buyer-session";
 import {
   ArrowLeft,
@@ -1230,6 +1231,9 @@ export function PublicStorefront({
   );
   // A chat opened from the Messages tab has its own composer at the bottom.
   const [threadOpen, setThreadOpen] = useState(false);
+  // The sign-in ask after a signed-out buyer sends the seller something.
+  const [signInAsk, setSignInAsk] = useState<"enquiry" | "offer" | "chat" | null>(null);
+  const askedInChat = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   usePaintChrome(
@@ -1368,8 +1372,25 @@ export function PublicStorefront({
           ownerId,
           storeName: brandName || null,
           openMessages: () => setTab("messages"),
+          afterSend: (what) => {
+            // Signed-out buyers only, and not the seller trying their own
+            // store in the editor. A chat line asks once a visit, not per line.
+            if (!buyer.anonymous || preview) return;
+            if (what === "chat") {
+              if (askedInChat.current) return;
+              askedInChat.current = true;
+            }
+            setSignInAsk(what);
+          },
         }}
       >
+        {signInAsk && (
+          <BuyerSignInSheet
+            title={signInAsk === "offer" ? "Offer sent" : "Message sent"}
+            intro={`Sign in so ${brandName || "the seller"}'s reply reaches you, on any phone. No password.`}
+            onClose={() => setSignInAsk(null)}
+          />
+        )}
         {preview && <AnonymousBuyerBanner anonymous={buyer.anonymous} />}
         {/* From md up the nav is a fixed top bar (StorefrontNav), so every tab
           starts 64px down. Phones have no bar here: the pill sits at the bottom. */}

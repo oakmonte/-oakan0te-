@@ -7,6 +7,7 @@ import { useBagToast } from "@/components/cart/BagToast";
 import { useLockedBanner } from "@/components/LockedBanner";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 import { addProductsToCart } from "@/lib/cart-quote";
+import { useStorefrontChat } from "@/lib/buyer-session";
 import { GLASS_RIM, glassDark } from "@/lib/liquid-glass";
 import { variantLabelOf } from "@/lib/order-lines";
 import type { PreviewTile } from "./storefront-catalog";
@@ -48,6 +49,7 @@ export function useProductTileMenu(): {
   const { toast: bagToast, showBagToast } = useBagToast();
   const { banner: lockedBanner, showLocked } = useLockedBanner();
   const [offerFor, setOfferFor] = useState<OfferProduct | null>(null);
+  const storefrontChat = useStorefrontChat();
 
   async function startOffer(tile: PreviewTile) {
     const data = await loadProduct(tile.id).catch(() => null);
@@ -120,6 +122,7 @@ export function useProductTileMenu(): {
           onSent={() => {
             setOfferFor(null);
             showLocked("Offer sent. The answer shows in Messages → Offers.");
+            storefrontChat?.afterSend("offer");
           }}
         />
       )}
