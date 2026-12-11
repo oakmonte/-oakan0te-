@@ -7,6 +7,7 @@ import { useSession } from "@/hooks/use-session";
 import { useBuyerAccount } from "@/lib/buyer-session";
 import { useFreshCart } from "@/components/cart/use-fresh-cart";
 import { useGoRoot } from "@/hooks/use-back";
+import { currentIndex } from "@/lib/nav-stack";
 import {
   groupByStore,
   lineCount,
@@ -57,6 +58,25 @@ function CartPage() {
   const askBuyerSignIn = !sessionLoading && (!user || user.is_anonymous) && !buyerEmail;
   const goRoot = useGoRoot();
   const ready = useCartReady();
+  // Back to the store they were shopping in, not the Oakmonte app: a step
+  // back when this tab came here from somewhere, else straight to the store
+  // (a bag opened fresh had nothing behind it, and back did nothing).
+  const toStore = () => {
+    let store: string | null = null;
+    try {
+      store = localStorage.getItem("oakmonte:last-store");
+    } catch {
+      // Storage blocked: fall through.
+    }
+    if (store) {
+      void navigate({
+        to: "/shop/$storeUsername",
+        params: { storeUsername: store },
+        replace: true,
+      });
+    } else goRoot({ to: "/home" });
+  };
+  const leave = () => (currentIndex() > 0 ? window.history.back() : toStore());
   const items = useCart();
   const { fresh, queried, failed, notices, retry } = useFreshCart(items, ready);
 
@@ -79,7 +99,7 @@ function CartPage() {
                 has no seller tab bar -- just a way back to the store. */}
             <button
               type="button"
-              onClick={() => window.history.back()}
+              onClick={leave}
               aria-label="Back"
               className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full active:bg-chat-text/10"
             >
@@ -108,19 +128,7 @@ function CartPage() {
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  // Back to the store they were shopping in, not the Oakmonte app.
-                  let store: string | null = null;
-                  try {
-                    store = localStorage.getItem("oakmonte:last-store");
-                  } catch {
-                    // Storage blocked: fall through to going back.
-                  }
-                  if (store)
-                    void navigate({ to: "/shop/$storeUsername", params: { storeUsername: store } });
-                  else if (window.history.length > 1) window.history.back();
-                  else goRoot({ to: "/home" });
-                }}
+                onClick={leave}
                 className="mt-6 flex h-12 items-center rounded-full bg-chat-text px-8 text-[16px] font-semibold text-chat-inverse active:scale-[0.98]"
               >
                 Start shopping

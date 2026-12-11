@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ShoppingBag } from "lucide-react";
-import { useGoRoot } from "@/hooks/use-back";
+import { useNavigate } from "@tanstack/react-router";
 import { SwipeUpDismiss } from "@/components/SwipeUpDismiss";
 
 export type BagToastMessage = {
@@ -23,7 +23,7 @@ export function useBagToast(): {
   toast: ReactNode;
   showBagToast: (message: BagToastMessage) => void;
 } {
-  const goRoot = useGoRoot();
+  const navigate = useNavigate();
   const [message, setMessage] = useState<BagToastMessage | null>(null);
   // Bumped per show so a second add while one is up re-runs the entrance and
   // reads as a new confirmation rather than nothing happening.
@@ -102,10 +102,11 @@ export function useBagToast(): {
                   type="button"
                   onClick={() => {
                     setMessage(null);
-                    // The bag is a tab root, so it is reached the way the tab
-                    // bar reaches it: unwind, then replace. A plain push would
-                    // leave it stacked above wherever this toast was shown.
-                    goRoot({ to: "/cart" });
+                    // Pushed on top, as the storefront's bag icon does: the bag
+                    // is a shopper's page whose back button returns to the
+                    // store. Unwinding and replacing (it was once a tab root)
+                    // swapped the store page out, so back had nowhere to go.
+                    void navigate({ to: "/cart" });
                   }}
                   className="h-10 shrink-0 rounded-full bg-black px-4 text-[14px] font-semibold text-white active:scale-[0.97]"
                 >
