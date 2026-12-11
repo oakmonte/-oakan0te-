@@ -380,10 +380,12 @@ export function CatalogTile({
   /** No card around the tile, and a bigger name and price (the seller's
    *  "plain tiles" choice -- see ThemeEditState.plainTiles). */
   plain?: boolean;
-  /** Collections: opens the collection's own page (the glass button). */
+  /** Collections: opens the collection's own page (the glass button when
+   *  there's no menu: the editor's preview). */
   onOpen?: () => void;
-  /** Products: the glass button opens the tile menu (Add to cart / See related
-   *  content / Make offer), given the button's box so it can sit beside it.
+  /** The glass button opens the tile menu -- a product's Add to cart / See
+   *  related content / Make offer, a collection's Add to cart (every piece in
+   *  it) -- given the button's box so it can sit beside it.
    *  Only the live storefront passes it; previews leave the button inert. */
   onMenu?: (tile: PreviewTile, anchor: DOMRect) => void;
   textColor: string;
@@ -552,12 +554,13 @@ export function CatalogTile({
         {(mode === "products" || onOpen) && !isEditing && (
           <button
             type="button"
-            aria-label={mode === "collections" ? `Open ${tile.title}` : `More about ${tile.title}`}
-            aria-haspopup={mode === "products" && onMenu ? "menu" : undefined}
+            aria-label={
+              mode === "collections" && !onMenu ? `Open ${tile.title}` : `More about ${tile.title}`
+            }
+            aria-haspopup={onMenu ? "menu" : undefined}
             onClick={(e) => {
               e.stopPropagation();
-              if (mode === "products" && onMenu)
-                onMenu(tile, e.currentTarget.getBoundingClientRect());
+              if (onMenu) onMenu(tile, e.currentTarget.getBoundingClientRect());
               else onOpen?.();
             }}
             className={`absolute bottom-2 right-2 flex h-[36px] w-[36px] items-center justify-center rounded-full text-white ${GLASS_RIM}`}
@@ -1993,7 +1996,9 @@ export function CollectionsGrid({
               plain={plain}
               onTap={kind === "collections" ? () => openCollection(tile) : () => openProduct(tile)}
               onOpen={kind === "collections" ? () => openCollection(tile) : undefined}
-              onMenu={live ? tileMenu.open : undefined}
+              onMenu={
+                !live ? undefined : kind === "collections" ? tileMenu.openCollection : tileMenu.open
+              }
             />
           ))}
         </div>

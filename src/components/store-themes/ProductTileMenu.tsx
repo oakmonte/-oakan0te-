@@ -10,7 +10,7 @@ import { addProductsToCart } from "@/lib/cart-quote";
 import { useStorefrontChat } from "@/lib/buyer-session";
 import { GLASS_RIM, glassDark } from "@/lib/liquid-glass";
 import { variantLabelOf } from "@/lib/order-lines";
-import type { PreviewTile } from "./storefront-catalog";
+import { loadCollectionPage, type PreviewTile } from "./storefront-catalog";
 import { OfferSheet } from "./OfferSheet";
 import { inStock, loadProduct } from "./ProductPage";
 
@@ -42,9 +42,15 @@ const EDGE = 8;
  *    off (lib/features.ts). */
 export function useProductTileMenu(): {
   open: (tile: PreviewTile, anchor: DOMRect) => void;
+  /** A collection tile's "...": just Add to cart, for every piece in it. */
+  openCollection: (tile: PreviewTile, anchor: DOMRect) => void;
   element: ReactNode;
 } {
-  const [menu, setMenu] = useState<{ tile: PreviewTile; anchor: DOMRect } | null>(null);
+  const [menu, setMenu] = useState<{
+    tile: PreviewTile;
+    anchor: DOMRect;
+    collection?: boolean;
+  } | null>(null);
   const [related, setRelated] = useState<{ id: string; anchor: DOMRect } | null>(null);
   const { toast: bagToast, showBagToast } = useBagToast();
   const { banner: lockedBanner, showLocked } = useLockedBanner();
@@ -97,13 +103,55 @@ export function useProductTileMenu(): {
     }
   }
 
+  // Every active piece in the collection, each on its first available size
+  // (the bag asks for the real size), same as one product's Add to cart.
+  async function addCollectionToCart(tile: PreviewTile) {
+    try {
+      const { products } = await loadCollectionPage(tile.id);
+      if (products.length === 0) {
+        showBagToast({ title: "Nothing to add", detail: "This collection has no pieces yet." });
+        return;
+      }
+      const r = await addProductsToCart(products.map((p) => p.id));
+      if (r.added === 0) {
+        const full = r.atLimit > 0 && r.unavailable === 0;
+        showBagToast({
+          title: full ? "Already in your cart" : "Couldn't add these",
+          detail: full
+            ? "You already have as many as you can add."
+            : "They're sold out or no longer listed.",
+          viewBag: full,
+        });
+        return;
+      }
+      const skipped = r.unavailable + r.atLimit;
+      const parts = [`${r.added} ${r.added === 1 ? "piece" : "pieces"} from ${tile.title}`];
+      if (skipped > 0) parts.push(`${skipped} couldn't be added`);
+      if (r.needChoice > 0) parts.push("pick sizes in the cart");
+      showBagToast({
+        title: "Added to cart",
+        detail: parts.join(" · "),
+        image: tile.photos[0]?.url ?? null,
+        viewBag: true,
+      });
+    } catch {
+      showBagToast({
+        title: "Couldn't add to your cart",
+        detail: "Check your connection and try again.",
+      });
+    }
+  }
+
   const element = (
     <>
       {menu && (
         <TileMenu
           anchor={menu.anchor}
+          collection={menu.collection}
           onClose={() => setMenu(null)}
-          onAddToCart={() => void addToCart(menu.tile)}
+          onAddToCart={() =>
+            void (menu.collection ? addCollectionToCart(menu.tile) : addToCart(menu.tile))
+          }
           onRelated={() => setRelated({ id: menu.tile.id, anchor: menu.anchor })}
           onMakeOffer={() => void startOffer(menu.tile)}
         />
@@ -131,7 +179,11 @@ export function useProductTileMenu(): {
     </>
   );
 
-  return { open: (tile, anchor) => setMenu({ tile, anchor }), element };
+  return {
+    open: (tile, anchor) => setMenu({ tile, anchor }),
+    openCollection: (tile, anchor) => setMenu({ tile, anchor, collection: true }),
+    element,
+  };
 }
 
 function TileMenu({
@@ -140,8 +192,10 @@ function TileMenu({
   onAddToCart,
   onRelated,
   onMakeOffer,
+  collection = false,
 }: {
   anchor: DOMRect;
+  collection?: boolean;
   onClose: () => void;
   onAddToCart: () => void;
   onRelated: () => void;
@@ -174,8 +228,9 @@ function TileMenu({
     Math.max(EDGE, rightward ? anchor.left : anchor.right - MENU_WIDTH),
     window.innerWidth - MENU_WIDTH - EDGE,
   );
-  const above = anchor.top - MENU_HEIGHT - 8 >= EDGE;
-  const top = above ? anchor.top - MENU_HEIGHT - 8 : anchor.bottom + 8;
+  const height = collection ? 46 : MENU_HEIGHT;
+  const above = anchor.top - height - 8 >= EDGE;
+  const top = above ? anchor.top - height - 8 : anchor.bottom + 8;
 
   const row =
     "flex h-[38px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[14px] font-medium text-white transition-colors hover:bg-white/10 active:bg-white/15";
@@ -190,7 +245,7 @@ function TileMenu({
       <div className="fixed inset-0 z-[109]" onClick={onClose} />
       <div
         role="menu"
-        aria-label="Product options"
+        aria-label={collection ? "Collection options" : "Product options"}
         // top-0 left-0 pin it explicitly (a fixed box with no offset class drifts
         // on iOS); the inline left/top below are the real position.
         className={`${GLASS_RIM} fixed left-0 top-0 z-[110] rounded-[14px] p-1 animate-in fade-in zoom-in-95 duration-150`}
@@ -200,11 +255,13 @@ function TileMenu({
           <ShoppingBag size={16} strokeWidth={2} />
           Add to cart
         </button>
-        <button type="button" role="menuitem" className={row} onClick={choose(onRelated)}>
-          <Clapperboard size={16} strokeWidth={2} />
-          See related content
-        </button>
-        {OFFERS_ENABLED && (
+        {!collection && (
+          <button type="button" role="menuitem" className={row} onClick={choose(onRelated)}>
+            <Clapperboard size={16} strokeWidth={2} />
+            See related content
+          </button>
+        )}
+        {OFFERS_ENABLED && !collection && (
           <button type="button" role="menuitem" className={row} onClick={choose(onMakeOffer)}>
             <HandCoins size={16} strokeWidth={2} />
             Make offer
