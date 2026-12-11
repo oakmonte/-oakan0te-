@@ -1,3 +1,6 @@
+// Kept in the build by the named import below, not by this line (package.json
+// sideEffects:false drops bare imports); left as the marker that it loads first.
+// eslint-disable-next-line no-restricted-syntax
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";

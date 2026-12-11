@@ -24,9 +24,8 @@ import {
   CanvasSink,
   CanvasSource,
   AudioBufferSource,
-  QUALITY_HIGH,
 } from "mediabunny";
-import { pickAudioCodec, pickVideoCodec } from "@/lib/codec-pick";
+import { EXPORT_QUALITY, pickAudioCodec, pickVideoCodec } from "@/lib/codec-pick";
 import { compileFilter, IDENTITY_FILTER, type CompiledFilter } from "@/lib/canvas-filter";
 import { applyFilterToContext, gpuFilterAvailable } from "@/lib/gl-filter";
 import { drawLayers, preloadStickers } from "@/lib/layer-bake";
@@ -550,7 +549,7 @@ async function encodeTimeline(
   const videoCodec = await pickVideoCodec(format.getSupportedVideoCodecs(), {
     width,
     height,
-    quality: QUALITY_HIGH,
+    quality: EXPORT_QUALITY,
   });
   if (!videoCodec) {
     throw new Error(`No encodable video codec available on this device (${width}x${height})`);
@@ -565,7 +564,7 @@ async function encodeTimeline(
   const { canvas: outCanvas, ctx: outCtx } = makeCanvas(width, height, false);
   const { canvas: liveCanvas, ctx: liveCtx } = makeCanvas(width, height, anyGraded);
 
-  const canvasSource = new CanvasSource(outCanvas, { codec: videoCodec, quality: QUALITY_HIGH });
+  const canvasSource = new CanvasSource(outCanvas, { codec: videoCodec, quality: EXPORT_QUALITY });
   muxer.addVideoTrack(canvasSource);
 
   onProgress?.(0.02);
@@ -577,10 +576,10 @@ async function encodeTimeline(
     const audioCodec = await pickAudioCodec(format.getSupportedAudioCodecs(), {
       numberOfChannels: mixed.numberOfChannels,
       sampleRate: mixed.sampleRate,
-      quality: QUALITY_HIGH,
+      quality: EXPORT_QUALITY,
     });
     if (audioCodec) {
-      audioSource = new AudioBufferSource({ codec: audioCodec, quality: QUALITY_HIGH });
+      audioSource = new AudioBufferSource({ codec: audioCodec, quality: EXPORT_QUALITY });
       muxer.addAudioTrack(audioSource);
     }
   }

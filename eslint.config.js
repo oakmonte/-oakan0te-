@@ -59,12 +59,44 @@ export default tseslint.config(
               message:
                 "TanStack Start does not use the Next.js `server-only` package. Rename the module to `*.server.ts` or mark it with `@tanstack/react-start/server-only`.",
             },
+            {
+              name: "mediabunny",
+              importNames: [
+                "QUALITY_VERY_LOW",
+                "QUALITY_LOW",
+                "QUALITY_MEDIUM",
+                "QUALITY_HIGH",
+                "QUALITY_VERY_HIGH",
+                "getFirstEncodableVideoCodec",
+                "getFirstEncodableAudioCodec",
+              ],
+              message:
+                "Use EXPORT_QUALITY / pickVideoCodec / pickAudioCodec from @/lib/codec-pick. The presets ask for quantizer encoding first, which iOS Safari throws at ('Couldn't make your video').",
+            },
           ],
+        },
+      ],
+      // package.json declares "sideEffects": false, so the production build
+      // DROPS a bare `import "./x"` of our own code: the iPhone video fix
+      // (encoder-guard.ts) passed every check and never shipped. Import a
+      // named function and call it instead. Stylesheets are exempt.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "ImportDeclaration[specifiers.length=0][source.value=/^(@\\/|\\.{1,2}\\/)(?!.*\\.css$)/]",
+          message:
+            "The build drops bare imports of our own modules (package.json sideEffects:false). Import a named export and call it.",
         },
       ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
     },
+  },
+  {
+    // The one place allowed to call mediabunny's codec checks and presets.
+    files: ["src/lib/codec-pick.ts"],
+    rules: { "no-restricted-imports": "off" },
   },
   eslintPluginPrettier,
 );

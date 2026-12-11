@@ -1,5 +1,5 @@
 import { installEncoderGuard } from "@/lib/encoder-guard";
-import { getFirstEncodableAudioCodec, getFirstEncodableVideoCodec } from "mediabunny";
+import { getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Quality } from "mediabunny";
 
 // Called, not a bare import: package.json's sideEffects:false drops bare
 // imports from the production build (see encoder-guard.ts).
@@ -15,6 +15,13 @@ installEncoderGuard();
 // encoding works, so fall back to the codec every phone encodes (H.264 / AAC)
 // and let the real encoder have its say. Studio had this guard first; the
 // clip editor and after-shot didn't, and showed "Couldn't make your video".
+
+/** The quality every export encodes at: "high", always as a bitrate.
+ *  mediabunny's QUALITY_HIGH asks the encoder for quantizer rate control
+ *  first, and iOS Safari throws a bare TypeError at that request instead of
+ *  saying no -- the "Couldn't make your video" of 2026-12-11. preferBitrate
+ *  never makes that request. Use this, never QUALITY_HIGH, for encoding. */
+export const EXPORT_QUALITY = new Quality({ quality: "high", preferBitrate: true });
 
 type VideoCodecs = Parameters<typeof getFirstEncodableVideoCodec>[0];
 type VideoOptions = NonNullable<Parameters<typeof getFirstEncodableVideoCodec>[1]>;

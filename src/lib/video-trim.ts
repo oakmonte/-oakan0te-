@@ -1,4 +1,5 @@
 import { installEncoderGuard } from "@/lib/encoder-guard";
+import { EXPORT_QUALITY } from "@/lib/codec-pick";
 // Lossless trim. The studio's exporter falls back to this whenever the only edit
 // on the timeline is a trim, because a remux beats anything a re-encode can do.
 // Wraps mediabunny's Conversion
@@ -80,6 +81,11 @@ export async function trimVideo(
     input,
     output,
     trim: { start: startTime, end: endTime },
+    // Only used when a track has to be re-encoded (a lossless copy ignores
+    // it): mediabunny's default asks for quantizer encoding, which iOS Safari
+    // throws at (codec-pick.ts EXPORT_QUALITY).
+    video: { quality: EXPORT_QUALITY },
+    audio: { quality: EXPORT_QUALITY },
   });
 
   if (!conversion.isValid) {

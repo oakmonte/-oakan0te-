@@ -10,9 +10,8 @@ import {
   VideoSampleSink,
   EncodedPacketSink,
   EncodedAudioPacketSource,
-  QUALITY_HIGH,
 } from "mediabunny";
-import { pickVideoCodec } from "@/lib/codec-pick";
+import { EXPORT_QUALITY, pickVideoCodec } from "@/lib/codec-pick";
 import { compileFilter, type CompiledFilter } from "@/lib/canvas-filter";
 import { applyFilterToContext, gpuFilterAvailable } from "@/lib/gl-filter";
 import { drawVignette } from "@/lib/vignette";
@@ -242,11 +241,11 @@ async function exportVideoAt(
   const codec = await pickVideoCodec(format.getSupportedVideoCodecs(), {
     width,
     height,
-    quality: QUALITY_HIGH,
+    quality: EXPORT_QUALITY,
   });
   if (!codec) throw new Error("No encodable video codec available on this device");
 
-  const canvasSource = new CanvasSource(canvas, { codec, quality: QUALITY_HIGH });
+  const canvasSource = new CanvasSource(canvas, { codec, quality: EXPORT_QUALITY });
   output.addVideoTrack(canvasSource);
 
   // Audio rides through untouched as encoded packets. Decoding and re-encoding it

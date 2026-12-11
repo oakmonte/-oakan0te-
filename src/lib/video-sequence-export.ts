@@ -9,8 +9,7 @@ import {
   CanvasSource,
   VideoSampleSink,
   AudioBufferSource,
-  QUALITY_HIGH,
-  QUALITY_MEDIUM,
+  Quality,
 } from "mediabunny";
 import { compileFilter, type CompiledFilter } from "@/lib/canvas-filter";
 import { applyFilterToContext, gpuFilterAvailable } from "@/lib/gl-filter";
@@ -27,7 +26,7 @@ import {
   type ProjectRatio,
 } from "@/lib/video-sequence";
 import { buildSequenceAudio, type MusicTrack } from "@/lib/video-sequence-audio";
-import { pickAudioCodec, pickVideoCodec } from "@/lib/codec-pick";
+import { EXPORT_QUALITY, pickAudioCodec, pickVideoCodec } from "@/lib/codec-pick";
 
 // Called, not a bare import: package.json's sideEffects:false drops bare
 // imports from the production build (see encoder-guard.ts).
@@ -140,7 +139,7 @@ export async function exportSequence(
   // QUALITY_MEDIUM came out at about a third of the bits and visibly softer.
   // mediabunny marks `bitrate` deprecated in favour of `quality`, but a
   // Quality is a tier, not a number, and the number is the point here.
-  const rate = safe ? { bitrate: 5_000_000 } : { quality: QUALITY_HIGH };
+  const rate = safe ? { bitrate: 5_000_000 } : { quality: EXPORT_QUALITY };
   const videoCodec = await pickVideoCodec(format.getSupportedVideoCodecs(), {
     width,
     height,
@@ -167,7 +166,7 @@ export async function exportSequence(
       sampleRate: mixed.sampleRate,
     });
     if (audioCodec) {
-      audioSource = new AudioBufferSource({ codec: audioCodec, quality: QUALITY_MEDIUM });
+      audioSource = new AudioBufferSource({ codec: audioCodec, quality: new Quality("medium") });
       output.addAudioTrack(audioSource);
     }
   }
