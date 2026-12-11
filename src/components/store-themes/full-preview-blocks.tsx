@@ -41,6 +41,7 @@ import { formatCommunityCount, useStoreCommunityCounts } from "./useStoreCommuni
 import { useStorefrontCatalog, type PreviewTile, type TilePhoto } from "./storefront-catalog";
 import { LiveStorefrontContext } from "./live-storefront";
 import { CollectionPage } from "./CollectionPage";
+import { DropPage, OPEN_DROP_EVENT, type OpenDropDetail } from "./DropPage";
 import { ProductPage } from "./ProductPage";
 import { useProductTileMenu } from "./ProductTileMenu";
 import { readStorefrontLook, type StorefrontLook } from "./storefront-look";
@@ -48,7 +49,7 @@ import { readableTextColor } from "./colors";
 import { alpha, isDark } from "./theme-spec";
 import { GLASS_RIM, glassClear } from "@/lib/liquid-glass";
 import { useStoreLiveDrop } from "@/hooks/use-store-live-drop";
-import { dropCountdown, formatCountdown } from "@/lib/drops";
+import { dropCountdown, formatCountdown, type LiveDrop } from "@/lib/drops";
 import {
   liveOrder,
   blocksBelowGrid,
@@ -1879,6 +1880,26 @@ export function CollectionsGrid({
       look: readStorefrontLook(rootRef.current, { textColor, mutedColor, tileBg, accent }),
     });
   }
+  // The drop banner (PromoBanner, a separate block) asks for its drop's page
+  // here, because this grid owns the tiles and the pages they open.
+  const [openedDrop, setOpenedDrop] = useState<{ drop: LiveDrop; look: StorefrontLook } | null>(
+    null,
+  );
+  const lookColors = useRef({ textColor, mutedColor, tileBg, accent });
+  lookColors.current = { textColor, mutedColor, tileBg, accent };
+  useEffect(() => {
+    if (!storeId) return;
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<OpenDropDetail>).detail;
+      if (detail?.storeId !== storeId) return;
+      setOpenedDrop({
+        drop: detail.drop,
+        look: readStorefrontLook(rootRef.current, lookColors.current),
+      });
+    };
+    window.addEventListener(OPEN_DROP_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_DROP_EVENT, onOpen);
+  }, [storeId]);
   // The "..." menu on every product tile (grid and collection page alike).
   const tileMenu = useProductTileMenu();
   // The seller's phone column count (1 or 2) still decides how dense the grid
@@ -1985,6 +2006,39 @@ export function CollectionsGrid({
       <div ref={rootRef}>
         {realCollections.length > 0 && realSection("collections", realCollections)}
         {realProducts.length > 0 && realSection("products", realProducts)}
+        {openedDrop && (
+          <DropPage
+            drop={openedDrop.drop}
+            look={openedDrop.look}
+            onClose={() => setOpenedDrop(null)}
+            renderCollection={(tile) => (
+              <CatalogTile
+                tile={tile}
+                mode="collections"
+                textColor={openedDrop.look.textColor}
+                mutedColor={openedDrop.look.mutedColor}
+                tileBg={openedDrop.look.tileBg}
+                accent={openedDrop.look.accent}
+                plain={plain}
+                onTap={() => openCollection(tile)}
+                onOpen={() => openCollection(tile)}
+              />
+            )}
+            renderProduct={(tile) => (
+              <CatalogTile
+                tile={tile}
+                mode="products"
+                textColor={openedDrop.look.textColor}
+                mutedColor={openedDrop.look.mutedColor}
+                tileBg={openedDrop.look.tileBg}
+                accent={openedDrop.look.accent}
+                plain={plain}
+                onTap={() => openProduct(tile)}
+                onMenu={live ? tileMenu.open : undefined}
+              />
+            )}
+          />
+        )}
         {opened && (
           <CollectionPage
             collection={opened.tile}
@@ -2145,10 +2199,36 @@ export function PromoBanner({
 
   if (!drop) return null;
 
+  // Tapping opens the drop's own page (DropPage, via CollectionsGrid).
+  // Not while editing: the eyebrow is editable text there.
+  const tappable = !editing?.isEditing && !!storeId;
+  function openDrop() {
+    if (!tappable || !drop || !storeId) return;
+    window.dispatchEvent(
+      new CustomEvent<OpenDropDetail>(OPEN_DROP_EVENT, { detail: { storeId, drop } }),
+    );
+  }
+
   return (
     <div
-      className="relative mx-4 mt-5 rounded-2xl p-3.5 @3xl:mx-8 @3xl:mt-10 @3xl:p-6"
+      className={`relative mx-4 mt-5 rounded-2xl p-3.5 @3xl:mx-8 @3xl:mt-10 @3xl:p-6 ${
+        tappable ? "cursor-pointer transition-transform duration-150 active:scale-[0.98]" : ""
+      }`}
       style={{ background: cardBg, border: `1px solid ${accent}55` }}
+      role={tappable ? "button" : undefined}
+      tabIndex={tappable ? 0 : undefined}
+      aria-label={tappable ? `Open ${drop.title}` : undefined}
+      onClick={tappable ? openDrop : undefined}
+      onKeyDown={
+        tappable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openDrop();
+              }
+            }
+          : undefined
+      }
     >
       {editing?.isEditing && (
         <BlockRemoveButton

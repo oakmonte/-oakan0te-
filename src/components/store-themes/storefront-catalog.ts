@@ -116,6 +116,41 @@ export async function loadCollectionPage(
   };
 }
 
+/** What a storefront's drop page shows: the drop's ACTIVE collections and
+ *  ACTIVE products (drop_collections / drop_products), newest first. */
+export async function loadDropPage(
+  dropId: string,
+): Promise<{ collections: PreviewTile[]; products: PreviewTile[] }> {
+  const [cols, prods] = await Promise.all([
+    supabase
+      .from("collections")
+      .select("id, title, image_url, additional_image_urls, drop_collections!inner(drop_id)")
+      .eq("drop_collections.drop_id", dropId)
+      .eq("status", "active")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("products")
+      .select(`${PRODUCT_TILE_SELECT}, drop_products!inner(drop_id)`)
+      .eq("drop_products.drop_id", dropId)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .order("created_at", { referencedTable: "product_variants", ascending: true }),
+  ]);
+  if (cols.error) console.error("drop page: collections", cols.error);
+  if (prods.error) console.error("drop page: products", prods.error);
+  return {
+    collections: (cols.data ?? []).map((c) => ({
+      id: c.id,
+      title: c.title,
+      photos: gallery(c.image_url, c.additional_image_urls).map((url) => ({ url, variant: 0 })),
+      variantCount: 1,
+      price: null,
+      compareAtPrice: null,
+    })),
+    products: (prods.data ?? []).map((p) => productTile(p)),
+  };
+}
+
 /** `client` is the server's anon client when the storefront loader calls
  *  this (lib/storefront-data.ts); the browser's otherwise. */
 export async function fetchCatalog(
