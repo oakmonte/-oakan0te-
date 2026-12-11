@@ -332,6 +332,15 @@ export async function releaseHeldPayouts(now = new Date()): Promise<number> {
       now,
     );
     if (!due) continue;
+    // Read again just before paying: a report that started before the window
+    // closed may have landed after the snapshot above.
+    const { data: late, error: lateErr } = await supabaseAdmin
+      .from("order_events")
+      .select("id")
+      .eq("order_id", o.id)
+      .eq("kind", "disputed")
+      .limit(1);
+    if (lateErr || late?.length) continue;
     const note = `Paid ${REPORT_WINDOW_HOURS} hours after the courier delivered it`;
     if (await releaseHeldPayout(o.id, note)) released++;
   }
