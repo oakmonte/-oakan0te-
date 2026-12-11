@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { BackButton } from "@/components/BackButton";
 import { buttonClass, ErrorNote, inputClass } from "@/components/staff/staff-ui";
 import { staffApi, when } from "@/lib/staff-api";
@@ -9,6 +9,16 @@ import { staffApi, when } from "@/lib/staff-api";
 export const Route = createFileRoute("/staff/inbox/$userId")({
   component: StaffThread,
 });
+
+// One tap drops a starter into the box; staff finish it before sending.
+const QUICK_REPLIES = [
+  "Hi! Thanks for reaching out — I'm looking into this now.",
+  "Sorry about this. Could you share your order number and a photo?",
+  "I've sorted this for you. Let us know if anything else comes up.",
+  "I've passed this to the seller and will update you as soon as they reply.",
+];
+
+type InboxThread = { user_id: string; awaiting: number; last_at: string };
 
 type Message = {
   id: string;
@@ -24,12 +34,25 @@ function StaffThread() {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [nextId, setNextId] = useState<string | null | undefined>(undefined);
   const endRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
-    staffApi<{ messages: Message[] }>(`/api/staff/support/${userId}`)
-      .then((data) => setMessages(data.messages))
-      .catch((err: Error) => setError(err.message));
+    setMessages(null);
+    setNextId(undefined);
+    setDraft("");
+    const load = () =>
+      staffApi<{ messages: Message[] }>(`/api/staff/support/${userId}`)
+        .then((data) => setMessages(data.messages))
+        .catch((err: Error) => setError(err.message));
+    void load();
+    // The customer may still be typing: pick up their follow-ups.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 10_000);
+    return () => window.clearInterval(timer);
   }, [userId]);
 
   useEffect(() => {
@@ -48,11 +71,29 @@ function StaffThread() {
       });
       setMessages((prev) => [...(prev ?? []), message]);
       setDraft("");
+      // Line up the next person waiting, longest wait first.
+      staffApi<{ threads: InboxThread[] }>("/api/staff/inbox")
+        .then(({ threads }) => {
+          const next = threads
+            .filter((t) => t.awaiting > 0 && t.user_id !== userId)
+            .sort((x, y) => x.last_at.localeCompare(y.last_at))[0];
+          setNextId(next?.user_id ?? null);
+        })
+        .catch(() => setNextId(null));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send");
     } finally {
       setSending(false);
     }
+  };
+
+  // Enter sends on a keyboard; Shift+Enter is a new line. On a phone Enter
+  // stays a new line (the Send button is right there).
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    if (window.matchMedia("(pointer: coarse)").matches && !(e.metaKey || e.ctrlKey)) return;
+    e.preventDefault();
+    e.currentTarget.form?.requestSubmit();
   };
 
   return (
@@ -104,8 +145,46 @@ function StaffThread() {
         <div ref={endRef} />
       </div>
 
+      {nextId !== undefined ? (
+        <div className="flex items-center gap-3 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-900">
+          <span>Sent.</span>
+          {nextId ? (
+            <button
+              type="button"
+              className="ml-auto font-medium underline"
+              onClick={() => navigate({ to: "/staff/inbox/$userId", params: { userId: nextId } })}
+            >
+              Next waiting →
+            </button>
+          ) : (
+            <Link to="/staff" className="ml-auto font-medium underline">
+              Inbox is clear — back to inbox
+            </Link>
+          )}
+        </div>
+      ) : null}
+
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {QUICK_REPLIES.map((text) => (
+          <button
+            key={text}
+            type="button"
+            onClick={() => {
+              setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text));
+              boxRef.current?.focus();
+            }}
+            className="max-w-[16rem] shrink-0 truncate rounded-full border border-neutral-300 bg-white px-3 py-1 text-xs text-neutral-700"
+            title={text}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+
       <form onSubmit={send} className="flex items-end gap-2">
         <textarea
+          ref={boxRef}
+          onKeyDown={onKeyDown}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={3}

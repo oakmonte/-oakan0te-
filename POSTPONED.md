@@ -197,8 +197,11 @@ across every route — not worth it before launch, worth knowing.
 `/staff` (support inbox, account lookup, set up a store for a client, "open as client") is gated
 server-side by `requireStaff()` in `src/lib/staff.server.ts` against `public.staff_members`.
 `20261109120000_staff_back_office.sql` was applied 2026-11-09 via the Supabase MCP; Diadem is the
-one `admin` row. Add staff with
-`insert into public.staff_members (user_id, role) values ('<auth user id>', 'support');`.
+one `admin` row. Staff sign in at `/staff` with a name and their own password: the name is
+`<name>@staff.oakmonte.store` (`src/lib/staff-logins.ts`), an ordinary Supabase email/password
+login that never receives mail. An admin adds people in `/staff/team`, which makes the login and
+a one-time `/staff-setup#t=…` link (a recovery token) the person opens to choose their password;
+the same button resets a forgotten one. Only staff-domain logins can get such a link.
 Audit trail: `public.staff_actions` (replies, stores created, every open-as-client link).
 Types regenerated and `staff.server.ts` on typed `.from(...)` (2026-12-08). PostHog is live on production (keys set 2026-12-08; not on the preview twin, so test orders stay out of the numbers). Not done:
 the inbox only groups the newest 2000 support messages (see `api.staff.inbox.ts`).

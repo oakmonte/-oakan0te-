@@ -43,6 +43,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as StaffOpenRouteImport } from './routes/staff-open'
+import { Route as StaffSetupRouteImport } from './routes/staff-setup'
 import { Route as StoreRouteImport } from './routes/store'
 import { Route as SwitchingRolesRouteImport } from './routes/switching-roles'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -79,6 +80,7 @@ import { Route as ShopStoreUsernameRouteImport } from './routes/shop.$storeUsern
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StaffDisputesRouteImport } from './routes/staff.disputes'
 import { Route as StaffNewStoreRouteImport } from './routes/staff.new-store'
+import { Route as StaffTeamRouteImport } from './routes/staff.team'
 import { Route as StoreProfileStoreUsernameRouteImport } from './routes/store-profile.$storeUsername'
 import { Route as StoreIndexRouteImport } from './routes/store.index'
 import { Route as StoreCollectionsRouteImport } from './routes/store.collections'
@@ -126,6 +128,7 @@ import { Route as ApiStaffInboxRouteImport } from './routes/api.staff.inbox'
 import { Route as ApiStaffMeRouteImport } from './routes/api.staff.me'
 import { Route as ApiStaffOpenAsRouteImport } from './routes/api.staff.open-as'
 import { Route as ApiStaffStoresRouteImport } from './routes/api.staff.stores'
+import { Route as ApiStaffTeamRouteImport } from './routes/api.staff.team'
 import { Route as ApiStaffUsersRouteImport } from './routes/api.staff.users'
 import { Route as ApiStorePiecesUploadImageRouteImport } from './routes/api.store-pieces.upload-image'
 import { Route as ApiStoreThemeUploadImageRouteImport } from './routes/api.store-theme.upload-image'
@@ -347,6 +350,11 @@ const StaffOpenRoute = StaffOpenRouteImport.update({
   path: '/staff-open',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StaffSetupRoute = StaffSetupRouteImport.update({
+  id: '/staff-setup',
+  path: '/staff-setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StoreRoute = StoreRouteImport.update({
   id: '/store',
   path: '/store',
@@ -526,6 +534,11 @@ const StaffDisputesRoute = StaffDisputesRouteImport.update({
 const StaffNewStoreRoute = StaffNewStoreRouteImport.update({
   id: '/new-store',
   path: '/new-store',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffTeamRoute = StaffTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => StaffRoute,
 } as any)
 const StoreProfileStoreUsernameRoute =
@@ -763,6 +776,11 @@ const ApiStaffOpenAsRoute = ApiStaffOpenAsRouteImport.update({
 const ApiStaffStoresRoute = ApiStaffStoresRouteImport.update({
   id: '/api/staff/stores',
   path: '/api/staff/stores',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStaffTeamRoute = ApiStaffTeamRouteImport.update({
+  id: '/api/staff/team',
+  path: '/api/staff/team',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStaffUsersRoute = ApiStaffUsersRouteImport.update({
@@ -1061,6 +1079,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/staff': typeof StaffRouteWithChildren
   '/staff-open': typeof StaffOpenRoute
+  '/staff-setup': typeof StaffSetupRoute
   '/store': typeof StoreRouteWithChildren
   '/switching-roles': typeof SwitchingRolesRoute
   '/terms': typeof TermsRoute
@@ -1093,6 +1112,7 @@ export interface FileRoutesByFullPath {
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
+  '/staff/team': typeof StaffTeamRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
   '/store/collections': typeof StoreCollectionsRoute
   '/store/content': typeof StoreContentRoute
@@ -1144,6 +1164,7 @@ export interface FileRoutesByFullPath {
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
   '/api/staff/stores': typeof ApiStaffStoresRoute
+  '/api/staff/team': typeof ApiStaffTeamRoute
   '/api/staff/users': typeof ApiStaffUsersRouteWithChildren
   '/api/store-pieces/upload-image': typeof ApiStorePiecesUploadImageRoute
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
@@ -1228,6 +1249,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/staff-open': typeof StaffOpenRoute
+  '/staff-setup': typeof StaffSetupRoute
   '/switching-roles': typeof SwitchingRolesRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
@@ -1258,6 +1280,7 @@ export interface FileRoutesByTo {
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
+  '/staff/team': typeof StaffTeamRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
   '/store/collections': typeof StoreCollectionsRoute
   '/store/content': typeof StoreContentRoute
@@ -1309,6 +1332,7 @@ export interface FileRoutesByTo {
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
   '/api/staff/stores': typeof ApiStaffStoresRoute
+  '/api/staff/team': typeof ApiStaffTeamRoute
   '/api/staff/users': typeof ApiStaffUsersRouteWithChildren
   '/api/store-pieces/upload-image': typeof ApiStorePiecesUploadImageRoute
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
@@ -1396,6 +1420,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/staff': typeof StaffRouteWithChildren
   '/staff-open': typeof StaffOpenRoute
+  '/staff-setup': typeof StaffSetupRoute
   '/store': typeof StoreRouteWithChildren
   '/switching-roles': typeof SwitchingRolesRoute
   '/terms': typeof TermsRoute
@@ -1428,6 +1453,7 @@ export interface FileRoutesById {
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
+  '/staff/team': typeof StaffTeamRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
   '/store/collections': typeof StoreCollectionsRoute
   '/store/content': typeof StoreContentRoute
@@ -1479,6 +1505,7 @@ export interface FileRoutesById {
   '/api/staff/me': typeof ApiStaffMeRoute
   '/api/staff/open-as': typeof ApiStaffOpenAsRoute
   '/api/staff/stores': typeof ApiStaffStoresRoute
+  '/api/staff/team': typeof ApiStaffTeamRoute
   '/api/staff/users': typeof ApiStaffUsersRouteWithChildren
   '/api/store-pieces/upload-image': typeof ApiStorePiecesUploadImageRoute
   '/api/store-theme/upload-image': typeof ApiStoreThemeUploadImageRoute
@@ -1567,6 +1594,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/staff'
     | '/staff-open'
+    | '/staff-setup'
     | '/store'
     | '/switching-roles'
     | '/terms'
@@ -1599,6 +1627,7 @@ export interface FileRouteTypes {
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
+    | '/staff/team'
     | '/store-profile/$storeUsername'
     | '/store/collections'
     | '/store/content'
@@ -1650,6 +1679,7 @@ export interface FileRouteTypes {
     | '/api/staff/me'
     | '/api/staff/open-as'
     | '/api/staff/stores'
+    | '/api/staff/team'
     | '/api/staff/users'
     | '/api/store-pieces/upload-image'
     | '/api/store-theme/upload-image'
@@ -1734,6 +1764,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sitemap.xml'
     | '/staff-open'
+    | '/staff-setup'
     | '/switching-roles'
     | '/terms'
     | '/welcome'
@@ -1764,6 +1795,7 @@ export interface FileRouteTypes {
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
+    | '/staff/team'
     | '/store-profile/$storeUsername'
     | '/store/collections'
     | '/store/content'
@@ -1815,6 +1847,7 @@ export interface FileRouteTypes {
     | '/api/staff/me'
     | '/api/staff/open-as'
     | '/api/staff/stores'
+    | '/api/staff/team'
     | '/api/staff/users'
     | '/api/store-pieces/upload-image'
     | '/api/store-theme/upload-image'
@@ -1901,6 +1934,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/staff'
     | '/staff-open'
+    | '/staff-setup'
     | '/store'
     | '/switching-roles'
     | '/terms'
@@ -1933,6 +1967,7 @@ export interface FileRouteTypes {
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
+    | '/staff/team'
     | '/store-profile/$storeUsername'
     | '/store/collections'
     | '/store/content'
@@ -1984,6 +2019,7 @@ export interface FileRouteTypes {
     | '/api/staff/me'
     | '/api/staff/open-as'
     | '/api/staff/stores'
+    | '/api/staff/team'
     | '/api/staff/users'
     | '/api/store-pieces/upload-image'
     | '/api/store-theme/upload-image'
@@ -2071,6 +2107,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StaffRoute: typeof StaffRouteWithChildren
   StaffOpenRoute: typeof StaffOpenRoute
+  StaffSetupRoute: typeof StaffSetupRoute
   StoreRoute: typeof StoreRouteWithChildren
   SwitchingRolesRoute: typeof SwitchingRolesRoute
   TermsRoute: typeof TermsRoute
@@ -2129,6 +2166,7 @@ export interface RootRouteChildren {
   ApiStaffMeRoute: typeof ApiStaffMeRoute
   ApiStaffOpenAsRoute: typeof ApiStaffOpenAsRoute
   ApiStaffStoresRoute: typeof ApiStaffStoresRoute
+  ApiStaffTeamRoute: typeof ApiStaffTeamRoute
   ApiStaffUsersRoute: typeof ApiStaffUsersRouteWithChildren
   ApiStorePiecesUploadImageRoute: typeof ApiStorePiecesUploadImageRoute
   ApiStoreThemeUploadImageRoute: typeof ApiStoreThemeUploadImageRoute
@@ -2391,6 +2429,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffOpenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/staff-setup': {
+      id: '/staff-setup'
+      path: '/staff-setup'
+      fullPath: '/staff-setup'
+      preLoaderRoute: typeof StaffSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/store': {
       id: '/store'
       path: '/store'
@@ -2641,6 +2686,13 @@ declare module '@tanstack/react-router' {
       path: '/new-store'
       fullPath: '/staff/new-store'
       preLoaderRoute: typeof StaffNewStoreRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/team': {
+      id: '/staff/team'
+      path: '/team'
+      fullPath: '/staff/team'
+      preLoaderRoute: typeof StaffTeamRouteImport
       parentRoute: typeof StaffRoute
     }
     '/store-profile/$storeUsername': {
@@ -2970,6 +3022,13 @@ declare module '@tanstack/react-router' {
       path: '/api/staff/stores'
       fullPath: '/api/staff/stores'
       preLoaderRoute: typeof ApiStaffStoresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/staff/team': {
+      id: '/api/staff/team'
+      path: '/api/staff/team'
+      fullPath: '/api/staff/team'
+      preLoaderRoute: typeof ApiStaffTeamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/staff/users': {
@@ -3367,6 +3426,7 @@ const CreateRouteWithChildren =
 interface StaffRouteChildren {
   StaffDisputesRoute: typeof StaffDisputesRoute
   StaffNewStoreRoute: typeof StaffNewStoreRoute
+  StaffTeamRoute: typeof StaffTeamRoute
   StaffIndexRoute: typeof StaffIndexRoute
   StaffInboxUserIdRoute: typeof StaffInboxUserIdRoute
   StaffUsersUserIdRoute: typeof StaffUsersUserIdRoute
@@ -3376,6 +3436,7 @@ interface StaffRouteChildren {
 const StaffRouteChildren: StaffRouteChildren = {
   StaffDisputesRoute: StaffDisputesRoute,
   StaffNewStoreRoute: StaffNewStoreRoute,
+  StaffTeamRoute: StaffTeamRoute,
   StaffIndexRoute: StaffIndexRoute,
   StaffInboxUserIdRoute: StaffInboxUserIdRoute,
   StaffUsersUserIdRoute: StaffUsersUserIdRoute,
@@ -3584,6 +3645,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StaffRoute: StaffRouteWithChildren,
   StaffOpenRoute: StaffOpenRoute,
+  StaffSetupRoute: StaffSetupRoute,
   StoreRoute: StoreRouteWithChildren,
   SwitchingRolesRoute: SwitchingRolesRoute,
   TermsRoute: TermsRoute,
@@ -3643,6 +3705,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStaffMeRoute: ApiStaffMeRoute,
   ApiStaffOpenAsRoute: ApiStaffOpenAsRoute,
   ApiStaffStoresRoute: ApiStaffStoresRoute,
+  ApiStaffTeamRoute: ApiStaffTeamRoute,
   ApiStaffUsersRoute: ApiStaffUsersRouteWithChildren,
   ApiStorePiecesUploadImageRoute: ApiStorePiecesUploadImageRoute,
   ApiStoreThemeUploadImageRoute: ApiStoreThemeUploadImageRoute,

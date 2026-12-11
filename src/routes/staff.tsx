@@ -1,6 +1,9 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { buttonClass, ErrorNote, inputClass } from "@/components/staff/staff-ui";
 import { useSession } from "@/hooks/use-session";
+import { signInWithPassword, signOut } from "@/lib/auth";
+import { staffLoginEmail } from "@/lib/staff-logins";
 import { isStaffDemo, StaffApiError, staffApi, unlockStaffDemo } from "@/lib/staff-api";
 
 // The staff back-office shell. Whether to show it is decided by
@@ -22,17 +25,18 @@ const TABS = [
   { to: "/staff/disputes", label: "Disputes & payouts", exact: false },
   { to: "/staff/new-store", label: "New store", exact: false },
 ] as const;
+const ADMIN_TABS = [{ to: "/staff/team", label: "Team", exact: false }] as const;
 
 function StaffLayout() {
   const { session, loading } = useSession();
   const [me, setMe] = useState<Me | null>(null);
-  const [state, setState] = useState<"checking" | "ok" | "denied" | "locked">("checking");
+  const [state, setState] = useState<"checking" | "ok" | "signin" | "locked">("checking");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (loading) return;
     if (!session && !isStaffDemo()) {
-      setState("denied");
+      setState("signin");
       return;
     }
     let cancelled = false;
@@ -46,7 +50,7 @@ function StaffLayout() {
         if (cancelled) return;
         // The sample-data preview answers 401 until its password is entered.
         const locked = isStaffDemo() && err instanceof StaffApiError && err.status === 401;
-        setState(locked ? "locked" : "denied");
+        setState(locked ? "locked" : "signin");
       });
     return () => {
       cancelled = true;
@@ -68,19 +72,19 @@ function StaffLayout() {
     );
   }
 
-  if (state === "denied") {
-    // Same page whether signed out or not staff: don't advertise the back-office.
+  if (state === "signin") {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-white px-6 text-center text-neutral-900">
-        <div>
-          <h1 className="mb-2 text-2xl font-semibold">Page not found</h1>
-          <Link to="/" className="text-sm text-neutral-500 underline">
-            Go home
-          </Link>
-        </div>
-      </div>
+      <StaffSignIn
+        signedInAs={session?.user?.email ?? null}
+        onSignedIn={() => {
+          setState("checking");
+          setAttempt((n) => n + 1);
+        }}
+      />
     );
   }
+
+  const tabs = me?.role === "admin" ? [...TABS, ...ADMIN_TABS] : TABS;
 
   return (
     <div className="min-h-dvh bg-neutral-50 text-neutral-900">
@@ -88,7 +92,7 @@ function StaffLayout() {
         <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
           <span className="text-sm font-semibold">Oakmonte staff</span>
           <nav className="flex gap-1 overflow-x-auto">
-            {TABS.map((tab) => (
+            {tabs.map((tab) => (
               <Link
                 key={tab.to}
                 to={tab.to}
@@ -101,13 +105,109 @@ function StaffLayout() {
             ))}
           </nav>
           <span className="ml-auto hidden truncate text-xs text-neutral-500 sm:block">
-            {me?.email} · {me?.role}
+            {me?.email?.split("@")[0]} · {me?.role}
           </span>
+          <button
+            type="button"
+            onClick={() => void signOut().then(() => window.location.assign("/staff"))}
+            className="ml-auto shrink-0 text-xs text-neutral-500 underline sm:ml-0"
+          >
+            Sign out
+          </button>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
+    </div>
+  );
+}
+
+/** Staff sign-in: a name ("judah") and that person's own password. The name
+ *  maps to <name>@staff.oakmonte.store (see staff-logins.ts); a full email
+ *  also works, for an admin's own account. Being signed in proves nothing by
+ *  itself -- /api/staff/me still has to find a staff_members row. */
+function StaffSignIn({
+  signedInAs,
+  onSignedIn,
+}: {
+  signedInAs: string | null;
+  onSignedIn: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !password || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (signedInAs) await signOut();
+      const { error: signInError } = await signInWithPassword(staffLoginEmail(name), password);
+      if (signInError) {
+        setError("That name and password don't match.");
+        return;
+      }
+      onSignedIn();
+    } catch {
+      setError("Couldn't sign in. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-neutral-50 px-6 text-neutral-900">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-sm space-y-3 rounded-xl border border-neutral-200 bg-white p-6"
+      >
+        <h1 className="text-lg font-semibold">Oakmonte staff</h1>
+        {signedInAs ? (
+          <p className="text-sm text-neutral-600">
+            <strong>{signedInAs}</strong> isn't a staff login. Signing in below signs it out of this
+            browser.
+          </p>
+        ) : null}
+        <input
+          autoFocus
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="username"
+          placeholder="Your name, e.g. judah"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className={inputClass}
+          aria-label="Name"
+        />
+        <input
+          type="password"
+          autoComplete="current-password"
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className={inputClass}
+          aria-label="Password"
+        />
+        <ErrorNote>{error}</ErrorNote>
+        <button
+          type="submit"
+          disabled={busy || !name.trim() || !password}
+          className={`${buttonClass} w-full`}
+        >
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+        <p className="text-xs text-neutral-500">
+          No password yet? Ask an admin for your setup link.{" "}
+          <Link to="/" className="underline">
+            Oakmonte home
+          </Link>
+        </p>
+      </form>
     </div>
   );
 }

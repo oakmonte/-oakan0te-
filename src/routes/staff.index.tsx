@@ -26,12 +26,33 @@ function StaffInbox() {
   const [filter, setFilter] = useState<"open" | "all">("open");
 
   useEffect(() => {
-    staffApi<{ threads: Thread[] }>("/api/staff/inbox")
-      .then((data) => setThreads(data.threads))
-      .catch((err: Error) => setError(err.message));
+    const load = () =>
+      staffApi<{ threads: Thread[] }>("/api/staff/inbox")
+        .then((data) => {
+          setThreads(data.threads);
+          setError(null);
+        })
+        .catch((err: Error) => setError(err.message));
+    void load();
+    // New complaints show up without a reload: every 20s while the tab is in
+    // front, and straight away when staff come back to it.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 20_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
-  const open = (threads ?? []).filter((t) => t.awaiting > 0);
+  // Needs reply: whoever has waited longest first.
+  const open = (threads ?? [])
+    .filter((t) => t.awaiting > 0)
+    .sort((x, y) => x.last_at.localeCompare(y.last_at));
   const shown = filter === "open" ? open : (threads ?? []);
 
   return (

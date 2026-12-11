@@ -67,6 +67,8 @@ const UNMANAGED_PATHS = new Set([
   // Lands a staff "open as client" link in a private window, then replaces
   // itself with /store.
   "/staff-open",
+  // A staff "set your password" link; replaces itself with /staff.
+  "/staff-setup",
 ]);
 
 export function isUnmanaged(pathname: string): boolean {

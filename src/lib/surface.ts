@@ -67,7 +67,12 @@ export function surfaceForPathname(pathname: string): Surface {
   )
     return "marketing";
   // The staff back-office is plain white too, whatever the phone's setting.
-  if (pathname === "/staff" || pathname.startsWith("/staff/") || pathname === "/staff-open")
+  if (
+    pathname === "/staff" ||
+    pathname.startsWith("/staff/") ||
+    pathname === "/staff-open" ||
+    pathname === "/staff-setup"
+  )
     return "marketing";
   return null;
 }
