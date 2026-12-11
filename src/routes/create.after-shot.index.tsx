@@ -1,3 +1,4 @@
+import { reportExportFailed } from "@/lib/export-report";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -335,6 +336,9 @@ function AfterShotIndexPage() {
       navigate({ to: "/create/after-shot/publish" });
     } catch (err) {
       console.error("Export failed:", err);
+      if (media.type === "video") {
+        reportExportFailed(err, { where: "after-shot", extra: { layers: layers.length } });
+      }
       setExportError(
         media.type === "video" ? "Couldn't make your video." : "Couldn't save your photo.",
       );

@@ -1,3 +1,4 @@
+import { reportExportRetried } from "@/lib/export-report";
 import { installEncoderGuard } from "@/lib/encoder-guard";
 import {
   Input,
@@ -162,6 +163,7 @@ export async function exportVideo(
     );
   } catch (err) {
     console.warn("Video export failed at 720p, retrying smaller:", err);
+    reportExportRetried(err, { where: "after-shot", stage: "720p" });
     onProgress?.(0);
     return exportVideoAt(
       RETRY_LONG_EDGE,

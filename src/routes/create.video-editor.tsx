@@ -1,3 +1,4 @@
+import { reportExportFailed, reportExportRetried } from "@/lib/export-report";
 import { MAX_VIDEO_EDITOR_CLIPS } from "@/lib/media-limits";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -945,6 +946,7 @@ function VideoEditor() {
         exported = await exportSequence(clips, layersByClip.current, ratio, music, setProgress);
       } catch (first) {
         console.warn("VideoEditor: export failed, retrying at medium quality", first);
+        reportExportRetried(first, { where: "video-editor", extra: { clips: clips.length } });
         setProgress(0);
         exported = await exportSequence(clips, layersByClip.current, ratio, music, setProgress, {
           safe: true,
@@ -1012,6 +1014,10 @@ function VideoEditor() {
       await navigate({ to: "/create/after-shot/publish" });
     } catch (err) {
       console.error("VideoEditor: export failed", err);
+      reportExportFailed(err, {
+        where: "video-editor",
+        extra: { clips: clips.length, music: !!music },
+      });
       setErrorIsExport(true);
       setErrorDetail(err instanceof Error ? err.message : String(err));
       setError("Couldn't make your video.");

@@ -1,3 +1,4 @@
+import { reportExportRetried } from "@/lib/export-report";
 import { installEncoderGuard } from "@/lib/encoder-guard";
 // Baking a StudioProject into one file.
 //
@@ -500,6 +501,7 @@ export async function exportTimeline(
       // video" for any edited timeline. Try once more at a smaller size before
       // giving up: a slightly softer video beats no video.
       console.warn("Studio: encode failed, retrying at a smaller size", first);
+      reportExportRetried(first, { where: "studio", stage: "full-size" });
       onProgress?.(0);
       return await encodeTimeline(project, sources, onProgress, RETRY_LONG_EDGE);
     }
@@ -510,6 +512,7 @@ export async function exportTimeline(
     // this device, post the clip in its own shape rather than not at all.
     if (!isPlainSingleClip(project, sources)) throw err;
     console.warn("Studio: full encode failed, posting the clip as recorded", err);
+    reportExportRetried(err, { where: "studio", stage: "smaller-size" });
     const clip = project.clips[0];
     const source = sources[clip.sourceId];
     if (clip.inPoint <= 0.001 && clip.outPoint >= source.duration - 0.001) {

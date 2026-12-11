@@ -1,3 +1,4 @@
+import { reportExportFailed } from "@/lib/export-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -932,6 +933,16 @@ export default function StudioEditor({
       });
     } catch (err) {
       console.error("Studio export failed:", stage, err);
+      reportExportFailed(err, {
+        where: "studio",
+        stage,
+        extra: {
+          clips: project.clips.length,
+          audio_tracks: project.audio.length,
+          layers: project.layers.length,
+          seconds: Math.round(projectDuration(project)),
+        },
+      });
       setExportError("Couldn't make your video.");
       // Safari's TypeErrors say only "Type error"; the top of the stack names
       // the call that threw.
