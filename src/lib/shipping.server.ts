@@ -257,7 +257,13 @@ export async function fetchRates(input: RatesInput): Promise<{
     rates = await fetchRatesWith();
   }
 
-  const couriers: Courier[] = ((rates.couriers as Record<string, unknown>[]) ?? []).map((c) => ({
+  // A courier without a real price is dropped: falling back to 0 would let
+  // the buyer ship free while the wallet is debited the courier's charge.
+  const pricedCouriers = ((rates.couriers as Record<string, unknown>[]) ?? []).filter((c) => {
+    const base = Number(c.rate_card_amount ?? c.total);
+    return Number.isFinite(base) && base > 0;
+  });
+  const couriers: Courier[] = pricedCouriers.map((c) => ({
     courierId: String(c.courier_id ?? ""),
     serviceCode: String(c.service_code ?? ""),
     name: String(c.courier_name ?? c.name ?? "Courier"),
@@ -265,7 +271,7 @@ export async function fetchRates(input: RatesInput): Promise<{
     // wallet is debited. They differ only with own courier accounts.
     // Plus the seller's fee for what they deliver themselves, so each option
     // shows what the buyer actually pays for delivery.
-    price: Number(c.rate_card_amount ?? c.total ?? 0) + sellerDeliveryKobo / 100,
+    price: Number(c.rate_card_amount ?? c.total) + sellerDeliveryKobo / 100,
     eta:
       typeof c.delivery_eta === "string"
         ? c.delivery_eta
