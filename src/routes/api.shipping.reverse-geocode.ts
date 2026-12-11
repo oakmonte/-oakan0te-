@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { clientIp } from "@/lib/client-ip";
 import { getRequestUser } from "@/lib/server-auth";
 import {
   nearbyPlaces,
@@ -150,7 +151,7 @@ export const Route = createFileRoute("/api/shipping/reverse-geocode")({
     handlers: {
       POST: async ({ request }: { request: Request }) => {
         const user = await getRequestUser(request);
-        const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+        const ip = clientIp(request);
         if (limited(user?.id ?? ip)) {
           return Response.json({ error: "Too many tries" }, { status: 429 });
         }

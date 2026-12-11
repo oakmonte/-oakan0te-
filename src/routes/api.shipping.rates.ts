@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { clientIp } from "@/lib/client-ip";
 import { fetchRates, ShippingError } from "@/lib/shipping.server";
 import { verifyAddressPlace } from "@/lib/address-place.server";
 import { itemsTotalKobo, parseOrderLines } from "@/lib/order-lines";
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/api/shipping/rates")({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
-        const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+        const ip = clientIp(request);
         if (limited(ip)) return json({ error: "Too many tries. Wait a minute." }, 429);
 
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

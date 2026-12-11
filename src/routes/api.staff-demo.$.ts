@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { clientIp } from "@/lib/client-ip";
+import { forgetTry, hashKey, noteTry } from "@/lib/tries.server";
 import { demoResponse } from "@/lib/staff-demo";
 
 // The staff dashboard's sample-data preview, served behind a shared password so
@@ -12,6 +14,10 @@ import { demoResponse } from "@/lib/staff-demo";
 //
 // Off unless STAFF_DEMO_PASSWORD or STAFF_DEMO_LOGINS is set (see handle()).
 const COOKIE = "oak_staff_demo";
+// Wrong unlock tries per hour: per network, and across everyone (so rotating
+// addresses can't walk the 4-digit per-person codes either).
+const WRONG_PER_NETWORK = 10;
+const WRONG_OVERALL = 60;
 const MAX_AGE = 60 * 60 * 24 * 7;
 
 const NO_STORE = { "Cache-Control": "no-store, private" } as const;
@@ -76,12 +82,27 @@ async function handle(request: Request, splat: string) {
     const who = typeof body.who === "string" ? body.who.toLowerCase() : "";
     const code = typeof body.code === "string" ? body.code : "";
 
+    let tries: { id: number }[];
+    try {
+      const mine = await noteTry(await hashKey("staff-demo", clientIp(request)), WRONG_PER_NETWORK);
+      const all = mine ? await noteTry("staff-demo:all", WRONG_OVERALL) : null;
+      if (!mine || !all) {
+        if (mine) await forgetTry(mine.id);
+        return json({ error: "Too many tries. Wait an hour and try again." }, 429);
+      }
+      tries = [mine, all];
+    } catch (err) {
+      console.error("staff demo: try count failed", err);
+      return json({ error: "Try again in a moment." }, 503);
+    }
+
     let ok = false;
     if (password && given) ok = same(await digest(given), await digest(password));
     if (!ok && who && code && logins.has(who)) {
       ok = same(await digest(code), await digest(logins.get(who) as string));
     }
     if (!ok) return json({ error: "Wrong password" }, 401);
+    for (const t of tries) await forgetTry(t.id);
     return json({ ok: true }, 200, {
       "Set-Cookie": `${COOKIE}=${expected}; Path=/api/staff-demo; Max-Age=${MAX_AGE}; HttpOnly; Secure; SameSite=Strict`,
     });

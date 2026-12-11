@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { clientIp } from "@/lib/client-ip";
 import { isValidPhone } from "@/lib/phone";
 import { agreedPriceFor, offersTable } from "@/lib/offers.server";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
@@ -56,7 +57,7 @@ export const Route = createFileRoute("/api/orders")({
     handlers: {
       POST: async ({ request }: { request: Request }) => {
         const user = await getRequestUser(request);
-        const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+        const ip = clientIp(request);
         if (limited(user?.id ?? ip)) return json({ error: "Too many tries. Wait a minute." }, 429);
 
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

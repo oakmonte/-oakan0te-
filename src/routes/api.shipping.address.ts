@@ -1,6 +1,7 @@
 import { addressAttempts, isAddressMiss } from "@/lib/shipbubble-address";
 import { isValidPhone } from "@/lib/phone";
 import { createFileRoute } from "@tanstack/react-router";
+import { clientIp } from "@/lib/client-ip";
 import { getRequestUser } from "@/lib/server-auth";
 import { shipbubbleName } from "@/lib/shipping.server";
 import { signAddressPlace } from "@/lib/address-place.server";
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/api/shipping/address")({
     handlers: {
       POST: async ({ request }: { request: Request }) => {
         const user = await getRequestUser(request);
-        const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+        const ip = clientIp(request);
         if (limited(user?.id ?? ip)) return json({ error: "Too many tries. Wait a minute." }, 429);
 
         let body: Record<string, unknown>;

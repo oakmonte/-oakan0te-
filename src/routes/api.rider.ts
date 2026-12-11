@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { clientIp } from "@/lib/client-ip";
 import { newRiderKey, readCodeInput } from "@/lib/delivery-code";
 import { riderConfirm, riderDevice, riderWho, type RiderMode } from "@/lib/delivery-code.server";
 
@@ -43,10 +44,7 @@ export const Route = createFileRoute("/api/rider")({
         const mode: RiderMode | null =
           body?.mode === "collect" || body?.mode === "deliver" ? body.mode : null;
         if (!mode) return json({ error: "Bad request" }, 400);
-        const address =
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-          request.headers.get("x-real-ip") ||
-          "unknown";
+        const address = clientIp(request);
         const token = readCookie(request) ?? newRiderKey();
         const result = await riderConfirm(
           mode,

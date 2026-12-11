@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { clientIp } from "@/lib/client-ip";
 import { getRequestUser } from "@/lib/server-auth";
 import { autocomplete, placeAddress, placesLimited } from "@/lib/places.server";
 
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/api/places/autocomplete")({
     handlers: {
       POST: async ({ request }: { request: Request }) => {
         const user = await getRequestUser(request);
-        const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+        const ip = clientIp(request);
         if (placesLimited(user?.id ?? ip)) {
           return Response.json({ suggestions: [] }, { status: 429, headers: NO_STORE });
         }
