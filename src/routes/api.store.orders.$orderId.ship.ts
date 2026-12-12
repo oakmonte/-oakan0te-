@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { requireOwnStore } from "@/lib/server-auth";
-import { shipbubble, ShippingError } from "@/lib/shipping.server";
+import { requoteCourierForOrder, shipbubble, ShippingError } from "@/lib/shipping.server";
+import { pickRebookCourier } from "@/lib/rebook-courier";
+import { courierInstructions, riderPage } from "@/lib/delivery-code";
 import { recordOrderEvent } from "@/lib/order-events.server";
 import { isSelfDelivered, SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 import {
@@ -28,7 +30,7 @@ export const Route = createFileRoute("/api/store/orders/$orderId/ship")({
         const { data: order } = await supabaseAdmin
           .from("orders")
           .select(
-            "id, status, store_id, delivery_method, shipbubble_request_token, courier_service_code, courier_id, shipbubble_order_id",
+            "id, status, store_id, delivery_method, shipbubble_request_token, courier_service_code, courier_id, courier_name, shipbubble_order_id, ship_to, seller_delivery_kobo, delivery_fee_kobo",
           )
           .eq("id", params.orderId)
           .eq("store_id", auth.value.storeId)
@@ -101,41 +103,116 @@ export const Route = createFileRoute("/api/store/orders/$orderId/ship")({
             .eq("id", order.id)
             .eq("shipbubble_order_id", claim);
 
-        let label: Record<string, unknown>;
-        try {
-          label = await shipbubble("/shipping/labels", {
-            method: "POST",
-            body: JSON.stringify({
-              request_token: order.shipbubble_request_token,
-              service_code: order.courier_service_code,
-              courier_id: order.courier_id,
-            }),
-          });
-        } catch (err) {
-          console.error("ship order failed", err);
-          const upstream = err instanceof ShippingError ? err.upstreamStatus : undefined;
-          if (labelOutcomeUnknown(upstream)) {
+        type Attempt =
+          | { kind: "bought"; label: Record<string, unknown> }
+          | { kind: "refused"; message: string }
+          | { kind: "unknown" };
+        const buy = async (
+          token: string,
+          serviceCode: string,
+          courierId: string,
+        ): Promise<Attempt> => {
+          try {
+            const label = await shipbubble("/shipping/labels", {
+              method: "POST",
+              body: JSON.stringify({
+                request_token: token,
+                service_code: serviceCode,
+                courier_id: courierId,
+              }),
+            });
+            return { kind: "bought", label };
+          } catch (err) {
+            console.error("ship order failed", err);
+            const upstream = err instanceof ShippingError ? err.upstreamStatus : undefined;
             // A timeout, a dropped connection or a Shipbubble 5xx: the label
-            // may have been bought. Hold the order as unconfirmed (never
-            // stale) rather than let a retry buy a second one.
-            await markUnconfirmed(Date.now());
+            // may have been bought.
+            if (labelOutcomeUnknown(upstream)) return { kind: "unknown" };
+            return { kind: "refused", message: err instanceof Error ? err.message : String(err) };
+          }
+        };
+        const unconfirmedReply = () =>
+          Response.json(
+            {
+              error:
+                "We couldn't confirm the courier booking. Don't book again: Oakmonte will check it and update this order.",
+            },
+            { status: 502, headers: PRIVATE },
+          );
+
+        let attempt = await buy(
+          order.shipbubble_request_token,
+          order.courier_service_code,
+          order.courier_id,
+        );
+
+        // A clear refusal is most often the checkout quote expiring (sellers
+        // book days later). Quote again from what the order recorded and book
+        // within what the buyer paid for delivery -- never more, or the
+        // wallet makes up the difference.
+        if (attempt.kind === "refused") {
+          let fresh: Awaited<ReturnType<typeof requoteCourierForOrder>> | null = null;
+          try {
+            fresh = await requoteCourierForOrder({
+              ...order,
+              store_id: auth.value.storeId,
+              deliveryInstructions: courierInstructions(riderPage(new URL(request.url).origin)),
+            });
+          } catch (err) {
+            console.error("ship order: re-quote failed", order.id, err);
+          }
+          const pick = fresh
+            ? pickRebookCourier(
+                fresh.couriers,
+                { serviceCode: order.courier_service_code, courierId: order.courier_id },
+                order.delivery_fee_kobo,
+              )
+            : null;
+          if (fresh && !pick) {
+            await release();
             return Response.json(
               {
                 error:
-                  "We couldn't confirm the courier booking. Don't book again: Oakmonte will check it and update this order.",
+                  'Couriers now charge more for this delivery than the buyer paid. Tap "Deliver it myself", or decline the order to refund the buyer.',
+                code: "courier_price_up",
               },
-              { status: 502, headers: PRIVATE },
+              { status: 409, headers: PRIVATE },
             );
           }
+          if (fresh && pick) {
+            // Kept on the order (still under our claim), so the record says
+            // which courier and quote the label came from.
+            await supabaseAdmin
+              .from("orders")
+              .update({
+                shipbubble_request_token: fresh.requestToken,
+                courier_service_code: pick.serviceCode,
+                courier_id: pick.courierId,
+                courier_name: pick.name,
+              })
+              .eq("id", order.id)
+              .eq("shipbubble_order_id", claim);
+            attempt = await buy(fresh.requestToken, pick.serviceCode, pick.courierId);
+          }
+        }
+
+        if (attempt.kind === "unknown") {
+          // Hold the order as unconfirmed (never stale) rather than let a
+          // retry buy a second label.
+          await markUnconfirmed(Date.now());
+          return unconfirmedReply();
+        }
+        if (attempt.kind === "refused") {
           await release();
           return Response.json(
             {
               error:
-                "Couldn't book the courier. The delivery quote may have expired or the shipping wallet needs topping up.",
+                "Couldn't book the courier. The shipping wallet may need topping up -- try again later, or deliver it yourself.",
             },
             { status: 502, headers: PRIVATE },
           );
         }
+        const label = attempt.label;
 
         const labelId =
           typeof label.order_id === "string" || typeof label.order_id === "number"

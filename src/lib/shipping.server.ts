@@ -239,13 +239,63 @@ export async function fetchRates(input: RatesInput): Promise<{
     };
   }
 
+  const { requestToken, couriers } = await quoteCourier({
+    store,
+    loc,
+    items: courierItems,
+    addressCode: input.addressCode,
+    deliveryInstructions: input.deliveryInstructions,
+    sellerDeliveryKobo,
+  });
+  return {
+    item: items[0],
+    items,
+    storeId,
+    requestToken,
+    couriers,
+    sellerDeliveryKobo,
+    selfProductIds,
+    sellerDeliversAll: false,
+  };
+}
+
+type StoreRow = {
+  brand_name: string | null;
+  business_email: string | null;
+  business_phone: string | null;
+};
+type LocRow = {
+  address_line: string | null;
+  address_line2: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  lat: number | null;
+  lng: number | null;
+};
+
+/** Asks Shipbubble what carrying `items` from the store's pickup address to
+ *  `addressCode` costs. Used at checkout (fetchRates) and again when a paid
+ *  order's checkout quote has expired before the courier is booked
+ *  (requoteCourierForOrder). */
+export async function quoteCourier(args: {
+  store: StoreRow;
+  loc: LocRow;
+  items: PricedLine[];
+  addressCode: number;
+  deliveryInstructions?: string;
+  /** Added to every courier's price, so each option is the buyer's whole
+   *  delivery charge (the seller's own part included). */
+  sellerDeliveryKobo: number;
+}): Promise<{ requestToken: string; couriers: Courier[] }> {
+  const { store, loc } = args;
   const senderAddress = [loc.address_line, loc.address_line2, loc.city, loc.state, loc.country]
     .filter(Boolean)
     .join(", ");
   const sender = await shipbubble("/shipping/address/validate", {
     method: "POST",
     body: JSON.stringify({
-      name: shipbubbleName(store.brand_name),
+      name: shipbubbleName(store.brand_name ?? "Oakmonte seller"),
       email: store.business_email ?? "orders@oakmonte.store",
       phone: store.business_phone ?? "08000000000",
       address: senderAddress,
@@ -264,21 +314,21 @@ export async function fetchRates(input: RatesInput): Promise<{
       method: "POST",
       body: JSON.stringify({
         sender_address_code: sender.address_code,
-        reciever_address_code: input.addressCode,
+        reciever_address_code: args.addressCode,
         pickup_date: pickupDate(),
         category_id: category.category_id,
-        package_items: packageItems(courierItems, DEFAULT_WEIGHT_KG),
+        package_items: packageItems(args.items, DEFAULT_WEIGHT_KG),
         package_dimension: DEFAULT_BOX_CM,
         ...(instructions ? { delivery_instructions: instructions } : {}),
       }),
     });
   let rates: Awaited<ReturnType<typeof fetchRatesWith>>;
   try {
-    rates = await fetchRatesWith(input.deliveryInstructions);
+    rates = await fetchRatesWith(args.deliveryInstructions);
   } catch (err) {
     // The note is a nice-to-have; an order must never fail over it. Asked
     // again without it (the buyer can still confirm delivery themselves).
-    if (!input.deliveryInstructions) throw err;
+    if (!args.deliveryInstructions) throw err;
     console.error("Shipbubble refused the delivery note; asking again without it", err);
     rates = await fetchRatesWith();
   }
@@ -297,7 +347,7 @@ export async function fetchRates(input: RatesInput): Promise<{
     // wallet is debited. They differ only with own courier accounts.
     // Plus the seller's fee for what they deliver themselves, so each option
     // shows what the buyer actually pays for delivery.
-    price: Number(c.rate_card_amount ?? c.total) + sellerDeliveryKobo / 100,
+    price: Number(c.rate_card_amount ?? c.total) + args.sellerDeliveryKobo / 100,
     eta:
       typeof c.delivery_eta === "string"
         ? c.delivery_eta
@@ -306,14 +356,67 @@ export async function fetchRates(input: RatesInput): Promise<{
   if (couriers.length === 0) {
     throw new ShippingError("No couriers can deliver to that address right now.", 422);
   }
-  return {
-    item: items[0],
+  return { requestToken: String(rates.request_token), couriers };
+}
+
+/** A fresh quote for a paid order's courier part, from what the order itself
+ *  recorded (its pieces, weights and address) -- not the live catalogue, so a
+ *  product edited, sold out or hidden since doesn't stop its delivery. */
+export async function requoteCourierForOrder(order: {
+  id: string;
+  store_id: string;
+  ship_to: unknown;
+  seller_delivery_kobo: number | null;
+  deliveryInstructions?: string;
+}): Promise<{ requestToken: string; couriers: Courier[] }> {
+  const addressCode = Number((order.ship_to as { addressCode?: unknown } | null)?.addressCode);
+  if (!Number.isFinite(addressCode)) {
+    throw new ShippingError("This order has no delivery address to quote.", 422);
+  }
+  const [{ data: rows }, { data: store }, { data: loc }] = await Promise.all([
+    supabaseAdmin
+      .from("order_items")
+      .select(
+        "product_id, variant_id, title, unit_price_kobo, quantity, weight_grams, self_delivered",
+      )
+      .eq("order_id", order.id),
+    supabaseAdmin
+      .from("stores")
+      .select("brand_name, business_email, business_phone")
+      .eq("id", order.store_id)
+      .maybeSingle(),
+    supabaseAdmin
+      .from("store_locations")
+      .select("address_line, address_line2, city, state, country, lat, lng")
+      .eq("store_id", order.store_id)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (!store || !loc?.address_line) {
+    throw new ShippingError("Your pickup address is missing, so delivery can't be priced.", 422);
+  }
+  const items: PricedLine[] = (rows ?? [])
+    .filter((r) => !r.self_delivered)
+    .map((r) => ({
+      productId: r.product_id ?? "",
+      variantId: r.variant_id ?? "",
+      storeId: order.store_id,
+      title: r.title ?? "Item",
+      variantLabel: null,
+      imageUrl: null,
+      unitPrice: r.unit_price_kobo / 100,
+      quantity: r.quantity,
+      weightGrams: r.weight_grams,
+      stock: null,
+    }));
+  if (items.length === 0) throw new ShippingError("Nothing on this order goes by courier.", 422);
+  return quoteCourier({
+    store,
+    loc,
     items,
-    storeId,
-    requestToken: String(rates.request_token),
-    couriers,
-    sellerDeliveryKobo,
-    selfProductIds,
-    sellerDeliversAll: false,
-  };
+    addressCode,
+    deliveryInstructions: order.deliveryInstructions,
+    sellerDeliveryKobo: order.seller_delivery_kobo ?? 0,
+  });
 }
