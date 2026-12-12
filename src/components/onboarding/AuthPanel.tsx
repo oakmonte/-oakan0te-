@@ -775,7 +775,8 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
                 <p className="font-serif text-2xl">Check your email</p>
                 <p className="mt-2 text-sm text-[#0A0A0A]/70">
                   We sent a 6-digit code to <span className="text-[#0A0A0A]">{email}</span>. It
-                  expires in a few minutes.
+                  expires in a few minutes. Not in your inbox? On Gmail, look under the Updates tab
+                  or in Spam.
                 </p>
               </div>
 

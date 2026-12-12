@@ -123,7 +123,9 @@ export function BuyerSignInSheet({
         </div>
 
         <p className="mt-1 text-[14px] leading-snug text-black/55">
-          {step === "email" ? intro : `We sent a code to ${cleanEmail}.`}
+          {step === "email"
+            ? intro
+            : `We sent a code to ${cleanEmail}. Not there? Check Gmail's Updates tab or Spam.`}
         </p>
 
         {step === "email" && providers && (
