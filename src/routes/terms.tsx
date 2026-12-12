@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { B, LegalPage, List, Mail, type LegalSection } from "@/components/legal/LegalPage";
-import { COMPANY_NAME, LEGAL_UPDATED } from "@/components/legal/legal-facts";
+import { COMPANY_NAME, TERMS_UPDATED } from "@/components/legal/legal-facts";
 
 const DESCRIPTION =
-  "The Terms of Service for Oakmonte, a content-driven fashion marketplace connecting buyers, sellers and creators.";
+  "The Terms of Service for Oakmonte, where fashion sellers build a store website with a video feed and sell with checkout, delivery and payouts built in.";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -19,8 +19,12 @@ export const Route = createFileRoute("/terms")({
   component: TermsPage,
 });
 
-// Pricing facts mirror src/lib/pricing-fees.ts (COMMISSION_RATE and the
-// Paystack constants). Change them there and here together.
+// Every number here is a rule in the code. Change them together:
+//   3% / 1.5%            src/lib/pricing-fees.ts (COMMISSION_RATE, PAYSTACK_RATE),
+//                        applied in sellerPayoutKobo (src/lib/self-delivery.ts)
+//   48 hours             REPORT_WINDOW_HOURS, src/lib/delivery-code.ts
+//   7 days auto-release  AUTO_RELEASE_DAYS, src/lib/self-delivery.ts
+//   7 days unsent        BUYER_REQUEST_DAYS, src/lib/unsent-orders.ts
 const SECTIONS: LegalSection[] = [
   {
     id: "about",
@@ -29,12 +33,14 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           These Terms of Service ("Terms") are an agreement between you and {COMPANY_NAME}, a
-          company being incorporated in the Federal Republic of Nigeria ("Oakmonte", "we", "us" or
-          "our"). They govern your use of the Oakmonte website, web app and related services (the
-          "Platform").
+          company in the Federal Republic of Nigeria ("Oakmonte", "we", "us" or "our"). They cover
+          the Oakmonte website and web app, store websites built on Oakmonte (including those on an
+          oakmonte.store address or a seller's own domain), the Oakmonte apps for Android and iOS,
+          and related services (together, the "Platform").
         </p>
         <p>
-          By creating an account or using the Platform, you agree to these Terms and to our{" "}
+          By creating an account, opening a store, placing an order or otherwise using the Platform,
+          you agree to these Terms and to our{" "}
           <Link to="/privacy" className="underline underline-offset-2">
             Privacy Policy
           </Link>
@@ -45,45 +51,30 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
-    id: "pre-launch",
-    title: "Before Full Launch",
-    body: (
-      <>
-        <p>
-          Oakmonte is in an early-access period. During this period, checkout and payments are
-          switched off, and some features (including the cart, messaging other members, drops and
-          linking other stores' products) are marked as unavailable. No purchase can be made and no
-          money changes hands on the Platform until we announce full launch.
-        </p>
-        <p>
-          Features may change, be added or be removed while we prepare for launch. The sections of
-          these Terms about buying, selling and payments apply from the moment those features are
-          switched on.
-        </p>
-      </>
-    ),
-  },
-  {
     id: "what-oakmonte-is",
     title: "What Oakmonte Is",
     body: (
       <>
-        <p>Oakmonte is a marketplace where people discover fashion through content:</p>
+        <p>
+          Oakmonte is a store builder for fashion, beauty and lifestyle sellers. Each seller gets a
+          store website with a video feed that shoppers scroll, with the products shown on every
+          video, plus checkout, delivery booking and payouts.
+        </p>
         <List>
           <li>
-            <B>Buyers</B> discover products through posts and storefronts and buy them.
+            <B>Sellers</B> open a store, list their own products, post videos and photos, and fulfil
+            the orders they receive.
           </li>
           <li>
-            <B>Sellers</B> run storefronts and list and fulfil their own products.
-          </li>
-          <li>
-            <B>Creators</B> post content and link it to products listed on the Platform.
+            <B>Buyers</B> browse a seller's store and buy from it, with or without an Oakmonte
+            account.
           </li>
         </List>
         <p>
-          Oakmonte provides the marketplace. We are not the manufacturer, owner or seller of the
-          products listed by sellers. When you buy a product, the contract of sale is between you
-          and the seller. Sellers are responsible for their listings, products and deliveries.
+          Oakmonte provides the software, collects payment on the seller's behalf and arranges
+          delivery. We are not the maker, owner or seller of the products. When you buy, the
+          contract of sale is between you and the seller, and the seller is responsible for the
+          product and its listing.
         </p>
       </>
     ),
@@ -92,28 +83,55 @@ const SECTIONS: LegalSection[] = [
     id: "accounts",
     title: "Eligibility and Accounts",
     body: (
-      <>
-        <List>
-          <li>You must be at least 13 years old to create an account.</li>
-          <li>
-            If you are under 18, you may only use Oakmonte with the permission of a parent or
-            guardian, who agrees to these Terms on your behalf.
-          </li>
-          <li>You must be at least 16 years old to buy on Oakmonte.</li>
-          <li>You must be at least 18 years old to open a store, sell, or receive payouts.</li>
-          <li>
-            You must give accurate information when you register and keep it up to date. You are
-            responsible for everything that happens on your account, and for keeping your sign-in
-            details secure. Tell us straight away at <Mail /> if you think your account has been
-            accessed without your permission.
-          </li>
-          <li>
-            A seller account comes with two profiles: a personal profile for the owner and a profile
-            for the store. Both are covered by these Terms, and the seller is responsible for
-            activity on both.
-          </li>
-        </List>
-      </>
+      <List>
+        <li>You must be at least 13 years old to create an account.</li>
+        <li>
+          If you are under 18, you may only use Oakmonte with the permission of a parent or
+          guardian, who agrees to these Terms on your behalf.
+        </li>
+        <li>You must be at least 16 years old to buy on Oakmonte.</li>
+        <li>You must be at least 18 years old to open a store, sell or receive payouts.</li>
+        <li>
+          Give accurate information and keep it up to date. You are responsible for everything that
+          happens on your account and for keeping your sign-in details, including any one-time codes
+          we email you, to yourself. Tell us straight away at <Mail /> if you think someone else has
+          used your account.
+        </li>
+        <li>
+          When you check out on a store without signing in, we create a guest session on your device
+          so you can follow your order and message the seller. These Terms apply to it in the same
+          way.
+        </li>
+        <li>
+          If Oakmonte staff set up a store for you, you take it over on your first sign-in and are
+          responsible for it from then on. Change any password we gave you in Settings.
+        </li>
+      </List>
+    ),
+  },
+  {
+    id: "stores",
+    title: "Your Store Website",
+    body: (
+      <List>
+        <li>
+          Your store gets an address on oakmonte.store. You may also connect a domain you own. You
+          are responsible for keeping that domain registered and its DNS records pointing to us; if
+          they lapse or change, your store stops loading there.
+        </li>
+        <li>
+          Store names and addresses must not copy or impersonate another brand or person. We may
+          reclaim an address that does, or one left unused for a long time.
+        </li>
+        <li>
+          If you connect another platform (for example Shopify, Bumpa or Instagram) to bring in
+          products or videos, you authorise us to read and copy that content for you, and you
+          confirm you have the right to use it on Oakmonte. You can disconnect at any time.
+        </li>
+        <li>
+          Themes, templates and design tools are provided for use on your Oakmonte store only.
+        </li>
+      </List>
     ),
   },
   {
@@ -122,22 +140,21 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          You keep ownership of the photos, videos, text and other material you post ("your
+          You keep ownership of the videos, photos, text and other material you post ("your
           content").
         </p>
         <p>
           By posting, you give Oakmonte a worldwide, non-exclusive, royalty-free licence to host,
-          store, copy, adapt (for example resizing, cropping or converting formats), display and
-          distribute your content on the Platform, and to show it in promotion of the Platform. This
-          licence ends when you delete the content or your account, except for copies kept in
-          backups for a limited time, copies we must keep by law, and content other users have
-          already shared within the Platform.
+          store, copy, adapt (for example resizing, cropping, compressing or converting formats),
+          display and distribute your content on the Platform, and to show it in promotion of the
+          Platform or your store. This licence ends when you delete the content or your account,
+          except for copies kept in backups for a limited time and copies we must keep by law.
         </p>
         <p>
           You confirm that you own your content or have every permission needed to post it,
           including the rights of anyone who appears in it and of any music, images or other
-          material within it, and that it does not break the law or these Terms. We may remove
-          content, or limit who can see it, if we believe it breaks these Terms or the law.
+          material in it, and that it does not break the law or these Terms. We may remove content,
+          or limit who can see it, if we believe it breaks these Terms or the law.
         </p>
       </>
     ),
@@ -146,95 +163,182 @@ const SECTIONS: LegalSection[] = [
     id: "buying",
     title: "Buying",
     body: (
-      <>
-        <List>
-          <li>
-            Prices are set by sellers and shown in Nigerian Naira (NGN). The price and any delivery
-            charge are shown before you pay.
-          </li>
-          <li>
-            Payment is taken when you place an order and held until the order is complete (see
-            Payments and Held Funds). Payments are processed by Paystack. Oakmonte does not see or
-            store your full card details.
-          </li>
-          <li>You are responsible for giving a correct delivery address and contact details.</li>
-          <li>
-            <B>Returns.</B> If an item arrives damaged, is the wrong item, or is materially
-            different from its listing, you may request a return within 7 days of delivery. In those
-            cases the seller pays for return delivery, and once the seller receives the item back
-            you are refunded to your original payment method. Returns for a change of mind are only
-            available where the seller's own listing offers them.
-          </li>
-          <li>
-            Nothing in these Terms limits the rights you have as a consumer under the Federal
-            Competition and Consumer Protection Act 2018 or any other law that cannot be excluded by
-            agreement.
-          </li>
-        </List>
-      </>
+      <List>
+        <li>
+          Prices are set by sellers and shown in Nigerian Naira (NGN). The item price, the delivery
+          charge and the total are shown before you pay. Some sellers include payment fees in their
+          prices.
+        </li>
+        <li>
+          You pay through Paystack when you place the order. Oakmonte does not see or store your
+          full card details. Your order is confirmed once Paystack tells us the payment succeeded.
+          If you leave the payment page early, nothing is charged and your cart is kept.
+        </li>
+        <li>
+          Give a correct delivery address and a phone number the courier can reach you on. A failed
+          or repeated delivery caused by wrong details may cost extra.
+        </li>
+        <li>
+          <B>Your delivery code.</B> Your order page shows a 6-digit delivery code. Only give it to
+          whoever hands you the parcel, once it is in your hands. Giving the code, or tapping "I've
+          received it", confirms the delivery and releases the seller's payment straight away.
+        </li>
+        <li>
+          <B>Something wrong?</B> If an item arrives damaged, is the wrong item, or is materially
+          different from its listing, report it from your order page. If the courier marked it
+          delivered without your code, report within 48 hours to keep the seller's payment on hold
+          while it is sorted out. In those cases the seller must accept a return within 7 days of
+          delivery, pay for the return delivery, and refund you once the item is back. Returns for a
+          change of mind are only available where the seller offers them.
+        </li>
+        <li>
+          <B>If the seller doesn't send it.</B> If a paid order hasn't been sent after 7 days, you
+          can ask for your money back from your order page. A seller may also decline an order; you
+          are then refunded in full, including delivery.
+        </li>
+        <li>
+          Refunds go back to your original payment method through Paystack and can take a few
+          working days to reach you, depending on your bank.
+        </li>
+        <li>
+          Nothing in these Terms limits the rights you have as a consumer under the Federal
+          Competition and Consumer Protection Act 2018 or any other law that cannot be excluded by
+          agreement.
+        </li>
+      </List>
+    ),
+  },
+  {
+    id: "delivery",
+    title: "Delivery",
+    body: (
+      <List>
+        <li>
+          Orders are delivered either by a courier booked through Oakmonte or by the seller
+          themselves. Couriers are independent companies, reached through our delivery partner
+          Shipbubble. Their delivery estimates are guides, not promises.
+        </li>
+        <li>
+          Courier prices are live quotes, shown at checkout. If a quote has expired by the time the
+          seller books, we rebook within the amount you paid; we never charge you more after you
+          have paid.
+        </li>
+        <li>
+          While your order is on its way, your order page may show a tracking link and a phone
+          number for the courier or rider, so you can arrange the delivery with them.
+        </li>
+        <li>
+          Sellers must hand parcels only to the courier's rider, with the pickup PIN shown on the
+          order, and must not ask the buyer for their delivery code before the parcel is in the
+          buyer's hands.
+        </li>
+        <li>
+          If a parcel is lost or damaged in transit, report it from the order page. We will work
+          with the seller and the courier to have it replaced or refunded.
+        </li>
+      </List>
     ),
   },
   {
     id: "selling",
     title: "Selling",
     body: (
+      <List>
+        <li>
+          Listings must be accurate and honest, including photos, videos, descriptions, sizes,
+          condition, price and stock.
+        </li>
+        <li>
+          Only sell genuine products you have the right to sell. Counterfeit, replica or stolen
+          goods are forbidden.
+        </li>
+        <li>
+          Accept or decline each paid order promptly, send it on time, and respond to buyers and to
+          Oakmonte about your orders. If you cannot fulfil an order, decline it so the buyer is
+          refunded. We may refund a buyer ourselves if an order is left unsent.
+        </li>
+        <li>
+          <B>Fees.</B> Opening a store is free. On each sale, Oakmonte's commission is 3% of the
+          item price and Paystack's processing fee of 1.5% is also deducted, 4.5% in total. Where
+          you deliver an order yourself, the delivery charge is paid to you less the 1.5% processing
+          fee. Courier charges go to the courier. The amount you receive is shown when you set your
+          price, and you can choose to include the fees in the price buyers see. We will give you at
+          least 14 days' notice before changing our fees.
+        </li>
+        <li>
+          Payouts are sent to a Nigerian bank account in your name or your business's name. You are
+          responsible for giving correct bank details; we are not responsible for a payout sent to
+          an account number you entered wrongly.
+        </li>
+        <li>
+          You are responsible for your own taxes and for complying with the laws that apply to your
+          products and your business.
+        </li>
+        <li>
+          Do not ask buyers to pay you outside Oakmonte for a sale that began on the Platform.
+        </li>
+        <li>
+          Accounts with repeated late, declined or disputed orders may be shown less prominently,
+          suspended or closed.
+        </li>
+      </List>
+    ),
+  },
+  {
+    id: "payments",
+    title: "Payments, Held Funds and Payouts",
+    body: (
       <>
+        <p>
+          Payments are processed by Paystack, a licensed payment service provider, and Paystack's
+          own terms also apply. Oakmonte is not a bank. We collect the buyer's payment on the
+          seller's behalf and hold it until the order is delivered. The seller's share (see Fees
+          above) is then sent to their bank account:
+        </p>
         <List>
           <li>
-            Listings must be accurate and honest, including photos, descriptions, sizes, condition,
-            price and availability.
+            <B>at once</B>, when the rider enters the buyer's delivery code or the buyer confirms
+            they received it;
           </li>
           <li>
-            You may only sell genuine products that you have the right to sell. Counterfeit, replica
-            or stolen goods are forbidden.
+            <B>48 hours</B> after the courier reports it delivered without the code, unless the
+            buyer reports a problem in that time;
           </li>
           <li>
-            You must ship orders on time, use the delivery details provided, and respond to buyers
-            and to Oakmonte about your orders.
-          </li>
-          <li>
-            <B>Fees.</B> Oakmonte charges a commission of 3% of the price paid for each item sold.
-            Paystack's payment processing fee of 1.5% is also deducted from the sale, so the total
-            is 4.5% of the price paid. The amount you will receive is shown when you set your price.
-            We will give you at least 14 days' notice before changing our commission.
-          </li>
-          <li>Payouts are made to a Nigerian bank account in your name or your business's name.</li>
-          <li>
-            You are responsible for your own taxes, and for complying with the laws that apply to
-            your products and your business.
-          </li>
-          <li>
-            You may not ask buyers to pay you outside Oakmonte for a sale that began on the
-            Platform.
-          </li>
-          <li>
-            We may hold back a payout while an order is disputed, or if we reasonably suspect fraud
-            or a breach of these Terms. Accounts with repeated late, cancelled or disputed orders
-            may be shown less prominently, suspended or closed.
+            <B>7 days</B> after the courier collected it, or after a seller-delivered order was
+            sent, if nobody has confirmed or reported anything by then.
           </li>
         </List>
+        <p>
+          If the buyer reports a problem, or we reasonably suspect fraud or a breach of these Terms,
+          the payment stays held until it is resolved. Bank transfers can occasionally be delayed or
+          reversed by the banks; if a payout fails, we keep it owed to you and try again.
+        </p>
+        <p>
+          If a payment is reversed by the buyer's bank or card issuer, or found to be fraudulent, or
+          a buyer is refunded after the seller was paid, we may recover the amount from the seller's
+          future payouts or ask the seller to repay it.
+        </p>
       </>
     ),
   },
   {
-    id: "creators",
-    title: "Creators",
+    id: "disputes-between-users",
+    title: "Problems with an Order",
     body: (
-      <List>
-        <li>
-          Creators may link their posts to products listed on Oakmonte. How creators are paid for
-          sales through their content will be set out in a separate creator policy before that
-          feature launches.
-        </li>
-        <li>
-          If you are paid or given anything to feature a product, you must say so clearly in the
-          post, as required by Nigerian advertising and consumer protection rules.
-        </li>
-        <li>
-          You may not link your content to products in a way that misleads people about the product
-          or about your relationship with the seller.
-        </li>
-      </List>
+      <>
+        <p>
+          If something goes wrong with an order, the buyer and seller should first try to sort it
+          out between them in Messages. If they cannot, either can ask Oakmonte to step in. We may
+          look at the order details, delivery tracking, photos and the messages between buyer and
+          seller about the order.
+        </p>
+        <p>
+          We will decide in good faith whether held funds go to the seller or are refunded to the
+          buyer. This decides only what happens to funds we hold; it does not stop either person
+          from using any legal rights they have against the other.
+        </p>
+      </>
     ),
   },
   {
@@ -255,62 +359,41 @@ const SECTIONS: LegalSection[] = [
             violent, or that invades someone's privacy;
           </li>
           <li>impersonate any person, brand or store, or misrepresent your connection to them;</li>
-          <li>
-            post fake reviews, buy or fake likes, followers, comments or shares, or invent scarcity;
-          </li>
+          <li>post fake reviews, fake sales or invented scarcity;</li>
           <li>take payments outside the Platform for sales that began on it;</li>
+          <li>misuse a delivery code or pickup PIN, or obtain one by tricking someone;</li>
           <li>post content you do not have the rights to;</li>
           <li>
             send spam, collect other users' personal information without permission, or use bots,
             scrapers or automated tools on the Platform;
           </li>
-          <li>
-            interfere with, probe or try to get around the Platform's security or features,
-            including features marked as unavailable.
-          </li>
+          <li>interfere with, probe or try to get around the Platform's security or features.</li>
         </List>
       </>
     ),
   },
   {
-    id: "payments",
-    title: "Payments and Held Funds",
+    id: "communications",
+    title: "Messages and Notifications",
     body: (
-      <>
-        <p>
-          Payments are processed by Paystack, a licensed payment service provider. Oakmonte is not a
-          bank. Paystack's own terms also apply to your payments.
-        </p>
-        <p>
-          When a buyer pays, the funds are held until the order is complete. They are released to
-          the seller, less the fees in the Selling section, 72 hours after the buyer confirms
-          delivery, or 7 days after delivery if the buyer neither confirms delivery nor raises a
-          problem in that time. If the buyer raises a problem, the funds stay held until it is
-          resolved.
-        </p>
-        <p>
-          If a payment is reversed by the buyer's bank or card issuer, or found to be fraudulent, we
-          may recover the amount from the seller's future payouts.
-        </p>
-      </>
-    ),
-  },
-  {
-    id: "disputes-between-users",
-    title: "Problems with an Order",
-    body: (
-      <>
-        <p>
-          If something goes wrong with an order, the buyer and seller should first try to sort it
-          out between them. If they cannot, either can ask Oakmonte to review it. We may ask both
-          sides for evidence such as order details, delivery tracking, photos and messages.
-        </p>
-        <p>
-          We will decide in good faith whether held funds go to the seller or are refunded to the
-          buyer. This decides only what happens to funds we hold; it does not stop either person
-          from using any legal rights they have against the other.
-        </p>
-      </>
+      <List>
+        <li>
+          We send you messages about your account and orders by email, in the app and, if you turn
+          them on, by push notification. These are part of the service. Marketing messages are only
+          sent if you agree to them, and you can stop them at any time.
+        </li>
+        <li>
+          Sign-in codes are sent by email and usually arrive within seconds. Some email apps file
+          them under a separate tab (such as Gmail's Updates) or in spam.
+        </li>
+        <li>
+          Messages between buyers, sellers and Oakmonte are only shown to the people in the
+          conversation, but they are not end-to-end encrypted. Authorised Oakmonte staff can read
+          them where needed to give support, resolve a problem with an order, keep people safe,
+          investigate fraud or abuse, or comply with the law. Do not send card details, passwords or
+          one-time codes in messages.
+        </li>
+      </List>
     ),
   },
   {
@@ -320,7 +403,7 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           The Oakmonte name, logo, Platform design, themes and software belong to {COMPANY_NAME} and
-          may not be used without our written permission.
+          may not be used without our written permission, other than to run your store on Oakmonte.
         </p>
         <p>
           If you believe something on Oakmonte infringes your copyright, trade mark or other rights,
@@ -333,22 +416,20 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
-    id: "communications",
-    title: "Messages and Notifications",
+    id: "apps",
+    title: "The Oakmonte Apps",
     body: (
       <List>
         <li>
-          We will send you messages about your account and orders. These are part of the service.
-          Marketing messages are only sent if you agree to them, and you can stop them at any time.
+          The Oakmonte apps for Android and iOS give you the same service as the website, and these
+          Terms apply to them. App store terms (Google Play's or Apple's) also apply to downloading
+          and updating the apps.
         </li>
         <li>
-          Push notifications are only sent if you turn them on, and you can turn them off in your
-          device or browser settings.
-        </li>
-        <li>
-          Messages you send through Oakmonte are private to the conversation. We may review messages
-          that are reported to us, or where we need to in order to investigate fraud or abuse or
-          comply with the law.
+          These Terms are between you and Oakmonte, not Apple or Google. Apple and Google are not
+          responsible for the apps or their content, have no duty to provide support or maintenance
+          for them, and are not responsible for any claim about them. Apple and its subsidiaries may
+          enforce these Terms against you as a third party for the iOS app.
         </li>
       </List>
     ),
@@ -360,13 +441,14 @@ const SECTIONS: LegalSection[] = [
       <List>
         <li>
           You can delete your account at any time in Settings. Orders already placed still need to
-          be completed, refunded or resolved under these Terms.
+          be completed, refunded or resolved under these Terms, and any money owed to you is still
+          paid out.
         </li>
         <li>
-          We may suspend or close an account, remove content, or withhold access to features if we
-          reasonably believe the account has broken these Terms or the law, or puts other users or
-          Oakmonte at risk. Where it is safe and lawful to do so, we will tell you why and give you
-          a chance to respond.
+          We may suspend or close an account or store, remove content, or withhold access to
+          features if we reasonably believe the account has broken these Terms or the law, or puts
+          other users or Oakmonte at risk. Where it is safe and lawful to do so, we will tell you
+          why and give you a chance to respond.
         </li>
       </List>
     ),
@@ -379,8 +461,9 @@ const SECTIONS: LegalSection[] = [
         We work hard to keep Oakmonte running well, but the Platform is provided "as is" and "as
         available". To the extent the law allows, we do not promise that it will always be available
         or free of errors, and we are not responsible for the products sellers list, what users
-        post, or what users do. Estimates the Platform gives you, such as suggested product weights
-        or delivery costs, are guides only and should be checked.
+        post, or what users do. Estimates the Platform gives you, such as size suggestions from the
+        smart size chart (a beta feature), suggested product weights, delivery times and delivery
+        prices, are guides only.
       </p>
     ),
   },
@@ -398,7 +481,8 @@ const SECTIONS: LegalSection[] = [
           <li>
             Our total liability to you for all claims connected with the Platform in any 12-month
             period is limited to the greater of the fees you paid to Oakmonte in that period or
-            ₦50,000.
+            ₦50,000. This does not reduce what we owe you from funds we hold for you, such as a
+            refund or a payout.
           </li>
         </List>
         <p>
@@ -438,10 +522,11 @@ const SECTIONS: LegalSection[] = [
     title: "Changes to These Terms",
     body: (
       <p>
-        We may update these Terms. For important changes we will tell you in the app or by email at
-        least 14 days before they take effect. Changes needed for legal or security reasons may take
-        effect sooner. If you keep using Oakmonte after a change takes effect, you accept the
-        updated Terms. If you do not agree, you can delete your account.
+        We may update these Terms as Oakmonte changes. For important changes we will tell you in the
+        app or by email at least 14 days before they take effect. Changes needed for legal or
+        security reasons may take effect sooner. If you keep using Oakmonte after a change takes
+        effect, you accept the updated Terms. If you do not agree, you can delete your account.
+        Orders placed before a change follow the Terms in force when they were placed.
       </p>
     ),
   },
@@ -468,8 +553,8 @@ const SECTIONS: LegalSection[] = [
     title: "Contact",
     body: (
       <p>
-        {COMPANY_NAME}, Nigeria. Email: <Mail />. You can also message Oakmonte Support from the
-        Messages page in the app.
+        {COMPANY_NAME}, Nigeria. Email: <Mail />. You can also message Oakmonte Support from
+        Messages in the app.
       </p>
     ),
   },
@@ -479,17 +564,19 @@ function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
-      updated={LEGAL_UPDATED}
+      updated={TERMS_UPDATED}
       summary={
         <>
           <p>
-            Oakmonte is a marketplace: sellers sell their own products, creators link their posts to
-            them, and buyers buy from the seller. When checkout opens, payments are held until the
-            order is complete, and Oakmonte takes a 3% commission from sellers.
+            Oakmonte gives fashion sellers a store website with a video feed, checkout, delivery and
+            payouts. Buyers buy from the seller, not from Oakmonte. Opening a store is free; sellers
+            pay 4.5% of each sale (3% Oakmonte, 1.5% Paystack).
           </p>
           <p>
-            You keep ownership of what you post. Be honest, sell genuine products, and don't take
-            payments off the Platform. Checkout is locked until full launch.
+            Buyers' money is held until delivery and released when the buyer's delivery code is
+            entered, 48 hours after a courier delivers without it, or after 7 days. Something wrong?
+            Report it from your order page. Be honest, sell genuine products, and keep payments on
+            Oakmonte.
           </p>
         </>
       }
