@@ -32,6 +32,12 @@ type OrderView = {
   deliveryTopUp: { amountKobo: number; status: "pending" | "paid" | "refunded" } | null;
   canPayTopUp: boolean;
   trackingUrl: string | null;
+  /** The rider (once the courier assigns one) or the courier's line. */
+  courierContact?: {
+    riderName: string | null;
+    riderPhone: string | null;
+    courierPhone: string | null;
+  } | null;
   storeName: string | null;
   sellerUsername: string | null;
   shipTo: { name: string; address: string };
@@ -423,6 +429,36 @@ function OrderPage() {
                   >
                     Track your delivery
                   </a>
+                )}
+                {order.status === "shipped" && order.courierContact && (
+                  <div className="mt-3 space-y-1 text-center text-[14px] text-chat-muted">
+                    {order.courierContact.riderPhone && (
+                      <p>
+                        Your rider
+                        {order.courierContact.riderName
+                          ? `, ${order.courierContact.riderName}`
+                          : ""}
+                        :{" "}
+                        <a
+                          href={`tel:${order.courierContact.riderPhone.replace(/[^\d+]/g, "")}`}
+                          className="font-semibold text-chat-text underline underline-offset-2"
+                        >
+                          {order.courierContact.riderPhone}
+                        </a>
+                      </p>
+                    )}
+                    {order.courierContact.courierPhone && (
+                      <p>
+                        {order.courierName ?? "The courier"}:{" "}
+                        <a
+                          href={`tel:${order.courierContact.courierPhone.replace(/[^\d+]/g, "")}`}
+                          className="font-semibold text-chat-text underline underline-offset-2"
+                        >
+                          {order.courierContact.courierPhone}
+                        </a>
+                      </p>
+                    )}
+                  </div>
                 )}
                 {order.status === "shipped" && (
                   <>

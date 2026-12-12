@@ -1,6 +1,8 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { packageItems, priceLines, type OrderLine, type PricedLine } from "@/lib/order-lines";
 import { dropLocks, type DropLock } from "@/lib/drop-lock";
+import { isBookingClaim, isUnconfirmedBooking } from "@/lib/booking-claim";
+import { courierContactFrom, type CourierContact } from "@/lib/courier-contact";
 import {
   DELIVERY_COLUMNS,
   SELF_SERVICE_CODE,
@@ -419,4 +421,28 @@ export async function requoteCourierForOrder(order: {
     deliveryInstructions: order.deliveryInstructions,
     sellerDeliveryKobo: order.seller_delivery_kobo ?? 0,
   });
+}
+
+/** The rider's (once assigned) and courier's phone for a booked shipment, for
+ *  the buyer's order page. Read live, so a rider assigned after booking shows
+ *  up; null on anything going wrong -- the page still has its tracking link. */
+export async function loadCourierContact(
+  shipbubbleOrderId: string,
+): Promise<CourierContact | null> {
+  if (!process.env.SHIPBUBBLE_API_KEY) return null;
+  if (isBookingClaim(shipbubbleOrderId) || isUnconfirmedBooking(shipbubbleOrderId)) return null;
+  try {
+    const res = await fetch(
+      `${BASE}/shipping/labels/list/${encodeURIComponent(shipbubbleOrderId)}`,
+      {
+        headers: { Authorization: `Bearer ${process.env.SHIPBUBBLE_API_KEY ?? ""}` },
+        signal: AbortSignal.timeout(4_000),
+      },
+    );
+    if (!res.ok) return null;
+    const body = (await res.json()) as { data?: unknown };
+    return courierContactFrom(body.data);
+  } catch {
+    return null;
+  }
 }

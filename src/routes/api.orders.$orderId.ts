@@ -11,6 +11,7 @@ import { codeIsLive, ensureDeliveryCode } from "@/lib/delivery-code.server";
 import { loadPayoutHold } from "@/lib/delivery-release.server";
 import { unsentView } from "@/lib/unsent-orders.server";
 import { openDispute } from "@/lib/disputes";
+import { loadCourierContact } from "@/lib/shipping.server";
 
 // One order, for the buyer who placed it: a signed-in owner, or a guest holding
 // the guest_token from their link. Anything else is a 404 (never a 403, so ids
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/api/orders/$orderId")({
         const { data: order } = await supabaseAdmin
           .from("orders")
           .select(
-            "id, buyer_id, guest_token, status, items_total_kobo, delivery_fee_kobo, total_kobo, delivery_method, ship_to, courier_name, tracking_url, store_id, decline_reason, created_at, updated_at",
+            "id, buyer_id, guest_token, status, items_total_kobo, delivery_fee_kobo, total_kobo, delivery_method, ship_to, courier_name, tracking_url, shipbubble_order_id, store_id, decline_reason, created_at, updated_at",
           )
           .eq("id", params.orderId)
           .maybeSingle();
@@ -123,7 +124,7 @@ export const Route = createFileRoute("/api/orders/$orderId")({
         ]);
         // The seller's personal username is what /messages?to= resolves, and
         // it's already public on their profile.
-        const [{ data: owner }, code, hold, unsent] = await Promise.all([
+        const [{ data: owner }, code, hold, unsent, courierContact] = await Promise.all([
           store?.owner_id
             ? supabaseAdmin
                 .from("profiles")
@@ -139,6 +140,13 @@ export const Route = createFileRoute("/api/orders/$orderId")({
           // Paid but not sent: how long, and whether the buyer may ask for
           // their money back (unsent-orders.ts).
           order.status === "paid" ? unsentView(order.id) : Promise.resolve(null),
+          // Who the buyer can call while it's on its way: the rider once the
+          // courier assigns one, else the courier's line (courier-contact.ts).
+          order.status === "shipped" &&
+          !isSelfDelivered(order.delivery_method) &&
+          order.shipbubble_order_id
+            ? loadCourierContact(order.shipbubble_order_id)
+            : Promise.resolve(null),
         ]);
 
         const shipTo = (order.ship_to ?? {}) as { name?: string; address?: string };
@@ -159,6 +167,7 @@ export const Route = createFileRoute("/api/orders/$orderId")({
             (order.status === "paid" || order.status === "shipped") &&
             paystackConfigured(),
           trackingUrl: order.tracking_url,
+          courierContact,
           storeName: store?.brand_name ?? null,
           // The store's website, where a shopper's Messages (and orders) live.
           storeUsername: store?.store_username ?? null,
