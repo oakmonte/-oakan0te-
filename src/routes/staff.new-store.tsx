@@ -17,7 +17,13 @@ export const Route = createFileRoute("/staff/new-store")({
 });
 
 type Theme = { id: string; name: string; slug: string; preview_url: string };
-type Created = { user_id: string; store_id: string; handle: string; created_account: boolean };
+type Created = {
+  user_id: string;
+  store_id: string;
+  handle: string;
+  created_account: boolean;
+  temp_password: string | null;
+};
 
 const STORE_TYPES = ["Brand", "Vendor", "Tailor", "Artist"];
 
@@ -82,14 +88,44 @@ function StaffNewStore() {
               , owned by <strong>{form.email}</strong>
               {created.created_account ? " (new account)" : " (their existing account)"}.
             </p>
-            <p className="text-stone-600">
-              Add their products and pick the theme right here. Tell the client to sign in with this
-              email: they'll get a code, then set their own password.
-            </p>
+            {created.temp_password ? (
+              <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-amber-900">
+                <p className="font-medium">Their login — shown once</p>
+                <p>
+                  Email <strong className="break-all">{form.email}</strong>
+                  <br />
+                  Password{" "}
+                  <strong className="select-all font-mono text-base">
+                    {created.temp_password}
+                  </strong>
+                </p>
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() =>
+                    void navigator.clipboard?.writeText(
+                      `Sign in at https://oakmonte.store\nEmail: ${form.email}\nPassword: ${created.temp_password}\nYou can change the password in Settings whenever you like.`,
+                    )
+                  }
+                >
+                  Copy message for the client
+                </button>
+                <p className="text-xs">
+                  Oakmonte doesn't keep this. If it's lost, the client can still sign in with an
+                  email code.
+                </p>
+              </div>
+            ) : (
+              <p className="text-stone-600">
+                This client already had an account, so no new password was made. They sign in as
+                usual (email code or their own password).
+              </p>
+            )}
+            <p className="text-stone-600">Add their products and pick the theme right here.</p>
             <Link
               to="/staff/stores/$storeId"
               params={{ storeId: created.store_id }}
-              className="inline-flex rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white"
+              className="inline-flex rounded-lg bg-emerald-900 px-4 py-2 text-sm font-medium text-white"
             >
               Add products & theme now
             </Link>

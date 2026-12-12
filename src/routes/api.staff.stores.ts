@@ -14,8 +14,8 @@ import { normalizeUsername, validateUsername } from "@/lib/username-rules";
 //
 // GET  -> the active themes, for the form's picker.
 // POST -> finds the client's account by email, or creates it (confirmed, no
-//         email sent -- they sign in later with the usual email code and are
-//         asked to set a password then), gives it a seller profile if it has
+//         email sent, with a generated one-time password handed back once to
+//         pass on; they can also sign in with an email code), gives it a seller profile if it has
 //         none, and creates the store owned by THEM, not by staff.
 //
 // Safe to retry: a second attempt finds the account the first one created.
@@ -39,6 +39,15 @@ function slugify(value: string) {
     .replace(/-+/g, "-")
     .replace(/(^-|-$)/g, "")
     .slice(0, 40);
+}
+
+// No 0/O, 1/l/I: a password read aloud or copied from a chat survives intact.
+const PASSWORD_CHARS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/** A random one-time password for a client staff just made an account for. */
+function generatePassword(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(bytes, (b) => PASSWORD_CHARS[b % PASSWORD_CHARS.length]).join("");
 }
 
 function str(v: unknown, max: number): string {
@@ -115,6 +124,9 @@ export const Route = createFileRoute("/api/staff/stores")({
         // 1. The client's account: existing (by profile email) or new.
         let userId: string | null = null;
         let createdAccount = false;
+        // Only for an account made right now, and only returned in this one
+        // response: it is never stored or logged here.
+        let tempPassword: string | null = null;
         const { data: existing } = await supabaseAdmin
           .from("profiles")
           .select("id")
@@ -123,10 +135,18 @@ export const Route = createFileRoute("/api/staff/stores")({
         userId = existing?.[0]?.id ?? null;
 
         if (!userId) {
+          tempPassword = generatePassword();
           const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
             email,
+            password: tempPassword,
             email_confirm: true,
-            user_metadata: { full_name: clientName || brand, created_by_staff: true },
+            // has_password: the app asks an email account with no password to
+            // create one straight after sign-in (needsPassword in auth.ts).
+            user_metadata: {
+              full_name: clientName || brand,
+              created_by_staff: true,
+              has_password: true,
+            },
           });
           if (createError || !created?.user) {
             // An account with this email but no profile (they signed up and
@@ -215,6 +235,7 @@ export const Route = createFileRoute("/api/staff/stores")({
             store_id: store.id,
             handle: store.store_username,
             created_account: createdAccount,
+            temp_password: tempPassword,
           },
           { status: 201 },
         );
