@@ -182,9 +182,12 @@ function OrderPage() {
     if (paidVariantIds) removeFromCart(paidVariantIds.split(","));
   }, [paidVariantIds]);
 
-  // A shopper of the store (not an Oakmonte account), or anyone on the
-  // store's own address: their messages and orders are on the store's site.
-  const shopStore = order?.storeUsername && (storeHost || !user) ? order.storeUsername : null;
+  // A shopper of the store (not an Oakmonte account -- a guest, or the
+  // anonymous session checkout signs them into), or anyone on the store's own
+  // address: their messages and orders are on the store's site, and Back after
+  // paying returns them there.
+  const shopStore =
+    order?.storeUsername && (storeHost || !user || user.is_anonymous) ? order.storeUsername : null;
 
   const baseStatus = order ? (STATUS[order.status] ?? { title: order.status, note: "" }) : null;
   const hold = order?.status === "delivered" ? order.payoutHold : null;
