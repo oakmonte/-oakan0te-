@@ -223,6 +223,19 @@ export function demoResponse(path: string, init?: { method?: string; body?: unkn
 
   if (p === "/api/staff/me") return { email: "demo@oakmonte.store", role: "admin" };
   if (p === "/api/staff/inbox") return { threads };
+  if (p === "/api/staff/products") {
+    if (method === "POST") return { id: `p${Date.now()}`, is_complete: true };
+    if (method === "PUT") return { ok: true };
+    return {
+      store: {
+        id: "demo-store",
+        brand_name: "Toker Streetwear",
+        store_username: "toker",
+        theme_id: null,
+      },
+      products: [],
+    };
+  }
   if (p.startsWith("/api/staff/support/")) {
     const id = p.split("/").pop() ?? "";
     if (method === "POST") {

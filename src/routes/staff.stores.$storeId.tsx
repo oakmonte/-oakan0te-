@@ -1,7 +1,13 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BackButton } from "@/components/BackButton";
 import { StaffThemePicker } from "@/components/staff/StaffThemePicker";
+import {
+  EMPTY_VARIANTS,
+  StaffVariantBuilder,
+  variantsBody,
+  type VariantState,
+} from "@/components/staff/StaffVariantBuilder";
 import { buttonClass, Card, ErrorNote, inputClass } from "@/components/staff/staff-ui";
 import { authedFetch } from "@/lib/authed-fetch";
 import { staffApi } from "@/lib/staff-api";
@@ -23,6 +29,7 @@ type Product = {
   price: number | null;
   stock: number | null;
   image: string | null;
+  variants?: number;
 };
 
 const EMPTY = { title: "", description: "", price: "", stock: "1", weight_grams: "500" };
@@ -35,6 +42,7 @@ function StaffStoreSetup() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY);
   const [images, setImages] = useState<string[]>([]);
+  const [variants, setVariants] = useState<VariantState>(EMPTY_VARIANTS);
   const [uploading, setUploading] = useState(0);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -100,6 +108,12 @@ function StaffStoreSetup() {
     setSaving(true);
     setError(null);
     setNotice(null);
+    const v = variantsBody(variants);
+    if (variants.enabled && !v) {
+      setError("Add an option and its values (e.g. Size: 40, 41, 42), or switch to One item.");
+      setSaving(false);
+      return;
+    }
     try {
       const res = await staffApi<{ id: string; is_complete: boolean }>("/api/staff/products", {
         method: "POST",
@@ -108,9 +122,10 @@ function StaffStoreSetup() {
           title: form.title,
           description: form.description,
           price: Number(form.price),
-          stock: Number(form.stock),
+          stock: v ? v.totalStock : Number(form.stock),
           weight_grams: Number(form.weight_grams),
           images,
+          ...(v ? { options: v.options, variants: v.variants } : {}),
         },
       });
       setNotice(
@@ -121,6 +136,12 @@ function StaffStoreSetup() {
       // Keep stock and weight: clients usually sell similar things.
       setForm((f) => ({ ...EMPTY, stock: f.stock, weight_grams: f.weight_grams }));
       setImages([]);
+      // Keep the option names (the next product likely has sizes too), clear the rest.
+      setVariants((cur) => ({
+        ...cur,
+        options: cur.options.map((o) => ({ ...o, valuesText: "" })),
+        rows: {},
+      }));
       void load();
       titleRef.current?.focus();
     } catch (err) {
@@ -214,7 +235,7 @@ function StaffStoreSetup() {
             className={inputClass}
             aria-label="Description"
           />
-          <div className="grid grid-cols-3 gap-3">
+          <div className={`grid gap-3 ${variants.enabled ? "grid-cols-2" : "grid-cols-3"}`}>
             <label className="space-y-1 text-xs text-stone-500">
               Price (₦)
               <input
@@ -225,16 +246,18 @@ function StaffStoreSetup() {
                 className={inputClass}
               />
             </label>
-            <label className="space-y-1 text-xs text-stone-500">
-              In stock
-              <input
-                required
-                inputMode="numeric"
-                value={form.stock}
-                onChange={(e) => set("stock")(e.target.value.replace(/\D/g, ""))}
-                className={inputClass}
-              />
-            </label>
+            {!variants.enabled ? (
+              <label className="space-y-1 text-xs text-stone-500">
+                In stock
+                <input
+                  required
+                  inputMode="numeric"
+                  value={form.stock}
+                  onChange={(e) => set("stock")(e.target.value.replace(/\D/g, ""))}
+                  className={inputClass}
+                />
+              </label>
+            ) : null}
             <label className="space-y-1 text-xs text-stone-500">
               Weight (g)
               <input
@@ -246,6 +269,7 @@ function StaffStoreSetup() {
               />
             </label>
           </div>
+          <StaffVariantBuilder state={variants} onChange={setVariants} defaultPrice={form.price} />
           {notice ? <p className="text-sm text-green-700">{notice}</p> : null}
           <button
             type="submit"
@@ -273,7 +297,8 @@ function StaffStoreSetup() {
                   <div className="truncate text-sm">{p.title}</div>
                   <div className="text-xs text-stone-500">
                     {p.price != null ? `₦${p.price.toLocaleString("en-NG")}` : "No price"} ·{" "}
-                    {p.stock ?? 0} in stock · {p.status}
+                    {p.stock ?? 0} in stock
+                    {p.variants && p.variants > 1 ? ` · ${p.variants} variants` : ""} · {p.status}
                     {p.is_complete ? "" : " · incomplete"}
                   </div>
                 </div>
@@ -282,14 +307,6 @@ function StaffStoreSetup() {
           </ul>
         )}
       </Card>
-
-      <p className="text-xs text-stone-500">
-        Need sizes or variants? Open the client's account in{" "}
-        <Link to="/staff/users" className="underline">
-          Lookup
-        </Link>{" "}
-        and use "Open as client" (admins).
-      </p>
     </div>
   );
 }
