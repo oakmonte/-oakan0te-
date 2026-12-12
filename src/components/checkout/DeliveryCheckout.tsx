@@ -313,8 +313,9 @@ export function DeliveryCheckout({
       !addressLineOk(addressLine) ||
       !country.trim() ||
       !stateName.trim() ||
+      // No postal code: most Nigerian buyers don't know theirs, and
+      // Shipbubble finds the address from street, city and state anyway.
       !city.trim() ||
-      !postalCode.trim() ||
       (!userEmail && email.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
     ) {
       setError("Fix the highlighted fields.");
@@ -648,8 +649,8 @@ export function DeliveryCheckout({
             onChange={(e) => setCity(e.target.value)}
           />
           <input
-            className={`${field} ${bad(!postalCode.trim())}`}
-            placeholder="ZIP/Postal code"
+            className={field}
+            placeholder="ZIP/Postal code (optional)"
             autoComplete="postal-code"
             value={postalCode}
             onChange={(e) => setPostalCode(e.target.value)}
