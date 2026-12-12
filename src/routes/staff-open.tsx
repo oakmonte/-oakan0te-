@@ -62,18 +62,18 @@ function StaffOpen() {
   }, [navigate]);
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-white px-6 text-center text-neutral-900">
+    <div className="flex min-h-dvh items-center justify-center bg-white px-6 text-center text-stone-900">
       <div className="max-w-sm">
         {message ? (
           <>
             <h1 className="mb-2 text-xl font-semibold">Couldn't open the store</h1>
-            <p className="mb-4 text-sm text-neutral-600">{message}</p>
+            <p className="mb-4 text-sm text-stone-600">{message}</p>
             <Link to="/" className="text-sm underline">
               Go home
             </Link>
           </>
         ) : (
-          <p className="text-sm text-neutral-600">Opening the client's store…</p>
+          <p className="text-sm text-stone-600">Opening the client's store…</p>
         )}
       </div>
     </div>

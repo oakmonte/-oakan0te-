@@ -94,8 +94,8 @@ function StaffDisputes() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Disputes & payouts</h1>
-        <p className="mt-1 text-sm text-neutral-600">
+        <h1 className="text-2xl font-semibold tracking-tight">Disputes & payouts</h1>
+        <p className="mt-1 text-sm text-stone-600">
           Buyers who reported a problem after delivery, paid orders sellers haven&apos;t sent, and
           sellers we still owe.
         </p>
@@ -107,19 +107,19 @@ function StaffDisputes() {
         </p>
       ) : null}
       <ErrorNote>{error}</ErrorNote>
-      {!data && !error ? <p className="text-sm text-neutral-500">Loading…</p> : null}
+      {!data && !error ? <p className="text-sm text-stone-500">Loading…</p> : null}
 
       {data ? (
         <>
           <section className="space-y-3">
             <h2 className="text-base font-semibold">Open disputes ({data.disputes.length})</h2>
             {!data.canAct ? (
-              <p className="text-sm text-neutral-600">
+              <p className="text-sm text-stone-600">
                 You can read these. Only an admin can release or refund.
               </p>
             ) : null}
             {data.disputes.length === 0 ? (
-              <p className="text-sm text-neutral-500">No open disputes.</p>
+              <p className="text-sm text-stone-500">No open disputes.</p>
             ) : (
               data.disputes.map((d) => (
                 <DisputeCard key={d.orderId} d={d} canAct={data.canAct} onDone={finished} />
@@ -129,13 +129,13 @@ function StaffDisputes() {
 
           <section className="space-y-3">
             <h2 className="text-base font-semibold">Waiting to be sent ({data.stuck.length})</h2>
-            <p className="text-sm text-neutral-600">
+            <p className="text-sm text-stone-600">
               Paid orders the seller hasn&apos;t sent in 5 days, or whose buyer asked for their
               money back (they can from day 7). The seller was reminded on day 2 and day 4. Nothing
               here refunds by itself.
             </p>
             {data.stuck.length === 0 ? (
-              <p className="text-sm text-neutral-500">Nothing waiting.</p>
+              <p className="text-sm text-stone-500">Nothing waiting.</p>
             ) : (
               data.stuck.map((s) => (
                 <StuckCard key={s.orderId} s={s} canAct={data.canAct} onDone={finished} />
@@ -145,12 +145,12 @@ function StaffDisputes() {
 
           <section className="space-y-3">
             <h2 className="text-base font-semibold">Payouts owed ({data.payouts.length})</h2>
-            <p className="text-sm text-neutral-600">
+            <p className="text-sm text-stone-600">
               Seller payouts that failed, never started, or are still on their way. Retry checks
               with Paystack first, so it never pays twice.
             </p>
             {data.payouts.length === 0 ? (
-              <p className="text-sm text-neutral-500">Nothing owed.</p>
+              <p className="text-sm text-stone-500">Nothing owed.</p>
             ) : (
               data.payouts.map((p) => (
                 <OwedCard key={p.id} p={p} canAct={data.canAct} onDone={finished} />
@@ -196,7 +196,7 @@ function DisputeCard({
       title={
         <span className="flex flex-wrap items-baseline gap-x-2">
           <span>{store}</span>
-          <span className="font-mono text-xs text-neutral-500">{orderRef(d.orderId)}</span>
+          <span className="font-mono text-xs text-stone-500">{orderRef(d.orderId)}</span>
         </span>
       }
     >
@@ -236,7 +236,7 @@ function DisputeCard({
 
       <div className="mt-3 space-y-3">
         {d.actions.blocked ? (
-          <p className="text-sm text-neutral-600">{d.actions.blocked}</p>
+          <p className="text-sm text-stone-600">{d.actions.blocked}</p>
         ) : !canAct ? null : confirm === "release" ? (
           <Confirm
             path={`/api/staff/disputes/${d.orderId}`}
@@ -309,7 +309,7 @@ function StuckCard({
           <span>
             {store} · {s.days} days
           </span>
-          <span className="font-mono text-xs text-neutral-500">{ref}</span>
+          <span className="font-mono text-xs text-stone-500">{ref}</span>
         </span>
       }
     >
@@ -406,7 +406,7 @@ function OwedCard({
           <span>
             {store} · {nairaFromKobo(p.amountKobo)}
           </span>
-          <span className="font-mono text-xs text-neutral-500">{orderRef(p.orderId)}</span>
+          <span className="font-mono text-xs text-stone-500">{orderRef(p.orderId)}</span>
         </span>
       }
     >
@@ -483,8 +483,8 @@ function Confirm({
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-neutral-300 bg-neutral-50 p-3">
-      <p className="text-[15px] leading-relaxed text-neutral-900">{children}</p>
+    <div className="space-y-3 rounded-lg border border-stone-300 bg-stone-50 p-3">
+      <p className="text-[15px] leading-relaxed text-stone-900">{children}</p>
       <input
         value={note}
         onChange={(e) => setNote(e.target.value)}

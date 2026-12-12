@@ -86,12 +86,12 @@ function StaffTeam() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Team</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Team</h1>
       <ErrorNote>{error}</ErrorNote>
 
       {minted ? (
         <Card title={`Setup link for ${minted.name} (${minted.role})`}>
-          <p className="mb-2 text-sm text-neutral-600">
+          <p className="mb-2 text-sm text-stone-600">
             Send this to {minted.name} privately (WhatsApp is fine). It works once and expires soon.
             They open it, choose their own password, then sign in at /staff with the name{" "}
             <strong>{minted.name}</strong>.
@@ -113,7 +113,7 @@ function StaffTeam() {
 
       <Card title="Add someone">
         <form onSubmit={add} className="flex flex-wrap items-end gap-2">
-          <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-neutral-500">
+          <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-stone-500">
             Name they'll sign in with
             <input
               value={name}
@@ -125,7 +125,7 @@ function StaffTeam() {
               className={inputClass}
             />
           </label>
-          <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-neutral-500">
+          <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-stone-500">
             Role
             <select
               value={role}
@@ -142,16 +142,16 @@ function StaffTeam() {
         </form>
       </Card>
 
-      <ul className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white">
+      <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
         {(members ?? []).map((m) => {
           const short = m.staff_login ? m.email?.split("@")[0] : m.email;
           return (
             <li key={m.user_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium">
-                  {short} {m.is_you ? <span className="text-neutral-400">(you)</span> : null}
+                  {short} {m.is_you ? <span className="text-stone-400">(you)</span> : null}
                 </div>
-                <div className="text-xs text-neutral-500">
+                <div className="text-xs text-stone-500">
                   {m.role}
                   {m.staff_login && !m.has_password ? " · hasn't set a password yet" : ""}
                   {m.last_sign_in_at ? ` · last in ${when(m.last_sign_in_at)}` : ""}

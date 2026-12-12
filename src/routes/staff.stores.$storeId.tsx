@@ -135,8 +135,10 @@ function StaffStoreSetup() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <BackButton to={{ to: "/staff/new-store" }} alwaysShow className="text-neutral-900" />
-        <h1 className="text-xl font-semibold">{store?.brand_name ?? "Set up store"}</h1>
+        <BackButton to={{ to: "/staff/new-store" }} alwaysShow className="text-stone-900" />
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {store?.brand_name ?? "Set up store"}
+        </h1>
         {store ? (
           <a
             href={`/shop/${store.store_username}`}
@@ -160,11 +162,11 @@ function StaffStoreSetup() {
               aria-pressed={store?.theme_id === t.id}
               className={`overflow-hidden rounded-lg border text-left text-xs ${
                 store?.theme_id === t.id
-                  ? "border-neutral-900 ring-2 ring-neutral-900"
-                  : "border-neutral-200"
+                  ? "border-stone-900 ring-2 ring-stone-900"
+                  : "border-stone-200"
               }`}
             >
-              <div className="aspect-[3/4] bg-neutral-100">
+              <div className="aspect-[3/4] bg-stone-100">
                 {t.preview_url ? (
                   <img
                     src={t.preview_url}
@@ -190,14 +192,14 @@ function StaffStoreSetup() {
                   type="button"
                   aria-label="Remove photo"
                   onClick={() => setImages((prev) => prev.filter((u) => u !== url))}
-                  className="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-neutral-900 text-xs text-white"
+                  className="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-stone-900 text-xs text-white"
                 >
                   ×
                 </button>
               </div>
             ))}
             {images.length < 5 ? (
-              <label className="flex h-20 w-20 cursor-pointer items-center justify-center rounded-lg border border-dashed border-neutral-300 text-center text-xs text-neutral-500">
+              <label className="flex h-20 w-20 cursor-pointer items-center justify-center rounded-lg border border-dashed border-stone-300 text-center text-xs text-stone-500">
                 {uploading > 0 ? "Uploading…" : "+ Photos"}
                 <input
                   type="file"
@@ -232,7 +234,7 @@ function StaffStoreSetup() {
             aria-label="Description"
           />
           <div className="grid grid-cols-3 gap-3">
-            <label className="space-y-1 text-xs text-neutral-500">
+            <label className="space-y-1 text-xs text-stone-500">
               Price (₦)
               <input
                 required
@@ -242,7 +244,7 @@ function StaffStoreSetup() {
                 className={inputClass}
               />
             </label>
-            <label className="space-y-1 text-xs text-neutral-500">
+            <label className="space-y-1 text-xs text-stone-500">
               In stock
               <input
                 required
@@ -252,7 +254,7 @@ function StaffStoreSetup() {
                 className={inputClass}
               />
             </label>
-            <label className="space-y-1 text-xs text-neutral-500">
+            <label className="space-y-1 text-xs text-stone-500">
               Weight (g)
               <input
                 required
@@ -276,19 +278,19 @@ function StaffStoreSetup() {
 
       <Card title={`Products (${products.length})`}>
         {products.length === 0 ? (
-          <p className="text-sm text-neutral-500">None yet.</p>
+          <p className="text-sm text-stone-500">None yet.</p>
         ) : (
-          <ul className="divide-y divide-neutral-200">
+          <ul className="divide-y divide-stone-200">
             {products.map((p) => (
               <li key={p.id} className="flex items-center gap-3 py-2">
                 {p.image ? (
                   <img src={p.image} alt="" className="h-10 w-10 rounded object-cover" />
                 ) : (
-                  <div className="h-10 w-10 rounded bg-neutral-100" />
+                  <div className="h-10 w-10 rounded bg-stone-100" />
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm">{p.title}</div>
-                  <div className="text-xs text-neutral-500">
+                  <div className="text-xs text-stone-500">
                     {p.price != null ? `₦${p.price.toLocaleString("en-NG")}` : "No price"} ·{" "}
                     {p.stock ?? 0} in stock · {p.status}
                     {p.is_complete ? "" : " · incomplete"}
@@ -300,7 +302,7 @@ function StaffStoreSetup() {
         )}
       </Card>
 
-      <p className="text-xs text-neutral-500">
+      <p className="text-xs text-stone-500">
         Need sizes or variants? Open the client's account in{" "}
         <Link to="/staff/users" className="underline">
           Lookup

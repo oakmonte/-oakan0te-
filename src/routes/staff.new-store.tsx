@@ -66,7 +66,7 @@ function StaffNewStore() {
   if (created) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">Store created</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Store created</h1>
         <Card>
           <div className="space-y-3 text-sm">
             <p>
@@ -82,14 +82,14 @@ function StaffNewStore() {
               , owned by <strong>{form.email}</strong>
               {created.created_account ? " (new account)" : " (their existing account)"}.
             </p>
-            <p className="text-neutral-600">
+            <p className="text-stone-600">
               Add their products and pick the theme right here. Tell the client to sign in with this
               email: they'll get a code, then set their own password.
             </p>
             <Link
               to="/staff/stores/$storeId"
               params={{ storeId: created.store_id }}
-              className="inline-flex rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
+              className="inline-flex rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white"
             >
               Add products & theme now
             </Link>
@@ -129,12 +129,12 @@ function StaffNewStore() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Set up a store for a client</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Set up a store for a client</h1>
       <form onSubmit={submit} className="space-y-4">
         <Card title="Client">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm">
-              <span className="text-neutral-600">Client's email *</span>
+              <span className="text-stone-600">Client's email *</span>
               <input
                 type="email"
                 required
@@ -145,7 +145,7 @@ function StaffNewStore() {
               />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="text-neutral-600">Client's name</span>
+              <span className="text-stone-600">Client's name</span>
               <input
                 value={form.client_name}
                 onChange={(e) => set("client_name")(e.target.value)}
@@ -154,7 +154,7 @@ function StaffNewStore() {
               />
             </label>
           </div>
-          <p className="mt-2 text-xs text-neutral-500">
+          <p className="mt-2 text-xs text-stone-500">
             If they already have an account with this email, the store is added to it.
           </p>
         </Card>
@@ -162,7 +162,7 @@ function StaffNewStore() {
         <Card title="Store">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm">
-              <span className="text-neutral-600">Store name *</span>
+              <span className="text-stone-600">Store name *</span>
               <input
                 required
                 value={form.brand_name}
@@ -171,7 +171,7 @@ function StaffNewStore() {
               />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="text-neutral-600">Store link (optional)</span>
+              <span className="text-stone-600">Store link (optional)</span>
               <input
                 value={form.handle}
                 onChange={(e) => set("handle")(e.target.value)}
@@ -180,7 +180,7 @@ function StaffNewStore() {
               />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="text-neutral-600">Business phone</span>
+              <span className="text-stone-600">Business phone</span>
               <input
                 type="tel"
                 value={form.business_phone}
@@ -189,7 +189,7 @@ function StaffNewStore() {
               />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="text-neutral-600">Seller type</span>
+              <span className="text-stone-600">Seller type</span>
               <select
                 value={form.store_type}
                 onChange={(e) => set("store_type")(e.target.value)}
@@ -208,7 +208,7 @@ function StaffNewStore() {
 
         <Card title="Theme">
           {themes.length === 0 ? (
-            <p className="text-sm text-neutral-500">Loading themes…</p>
+            <p className="text-sm text-stone-500">Loading themes…</p>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <ThemeOption
@@ -264,10 +264,10 @@ function ThemeOption({
       onClick={onSelect}
       aria-pressed={selected}
       className={`overflow-hidden rounded-lg border text-left text-xs ${
-        selected ? "border-neutral-900 ring-2 ring-neutral-900" : "border-neutral-200"
+        selected ? "border-stone-900 ring-2 ring-stone-900" : "border-stone-200"
       }`}
     >
-      <div className="aspect-[3/4] bg-neutral-100">
+      <div className="aspect-[3/4] bg-stone-100">
         {preview ? (
           <img src={preview} alt="" loading="lazy" className="h-full w-full object-cover" />
         ) : null}

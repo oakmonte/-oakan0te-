@@ -33,14 +33,14 @@ function StaffSignals() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-semibold">Off-platform signals</h1>
-        <div className="ml-auto flex gap-1 rounded-lg border border-neutral-200 bg-white p-1">
+        <div className="ml-auto flex gap-1 rounded-lg border border-stone-200 bg-white p-1">
           {RANGES.map((d) => (
             <button
               key={d}
               type="button"
               onClick={() => setDays(d)}
               className={`rounded-md px-3 py-1 text-sm ${
-                days === d ? "bg-neutral-900 text-white" : "text-neutral-600"
+                days === d ? "bg-emerald-900 text-white" : "text-stone-600"
               }`}
             >
               {d} days
@@ -49,7 +49,7 @@ function StaffSignals() {
         </div>
       </div>
 
-      <p className="text-sm text-neutral-600">
+      <p className="text-sm text-stone-600">
         Chats that tried to take a sale off Oakmonte. <b>Blocked</b> means a phone number, email,
         link or handle the chat refused. <b>Sent</b> means a message that got through but steered
         the buyer away, for example &ldquo;pay me directly&rdquo; or &ldquo;check my bio&rdquo;.{" "}
@@ -61,19 +61,19 @@ function StaffSignals() {
 
       {data?.notReady ? (
         <Card>
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-stone-600">
             Not switched on yet: the <code>message_flags</code> table needs its migration applied.
           </p>
         </Card>
       ) : !data ? (
-        <div className="h-24 animate-pulse rounded-xl bg-neutral-100" aria-busy="true" />
+        <div className="h-24 animate-pulse rounded-xl bg-stone-100" aria-busy="true" />
       ) : data.stores.length === 0 ? (
         <Card>
-          <p className="text-sm text-neutral-600">No signals in the last {data.days} days.</p>
+          <p className="text-sm text-stone-600">No signals in the last {data.days} days.</p>
         </Card>
       ) : (
         <>
-          <p className="text-xs text-neutral-500">
+          <p className="text-xs text-stone-500">
             {data.total} flagged message{data.total === 1 ? "" : "s"} since {when(data.since)}
           </p>
           <div className="flex flex-col gap-3">
@@ -95,11 +95,9 @@ function StoreCard({ s }: { s: StoreSignals }) {
         <span className="flex flex-wrap items-baseline gap-x-2">
           {s.storeName}
           {s.storeUsername ? (
-            <span className="text-xs font-normal text-neutral-500">@{s.storeUsername}</span>
+            <span className="text-xs font-normal text-stone-500">@{s.storeUsername}</span>
           ) : null}
-          <span className="ml-auto text-xs font-normal text-neutral-500">
-            last {when(s.lastAt)}
-          </span>
+          <span className="ml-auto text-xs font-normal text-stone-500">last {when(s.lastAt)}</span>
         </span>
       }
     >
@@ -119,7 +117,7 @@ function StoreCard({ s }: { s: StoreSignals }) {
           .map(([kind, n]) => (
             <span
               key={kind}
-              className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs text-neutral-700"
+              className="rounded-full bg-stone-100 px-2.5 py-1 text-xs text-stone-700"
             >
               {KIND_LABEL[kind] ?? kind} · {n}
             </span>
@@ -132,9 +130,9 @@ function StoreCard({ s }: { s: StoreSignals }) {
 function Stat({ label, value, note }: { label: string; value: string | number; note?: string }) {
   return (
     <div>
-      <div className="text-xs text-neutral-500">{label}</div>
-      <div className="text-base font-semibold tabular-nums text-neutral-900">{value}</div>
-      {note ? <div className="text-xs text-neutral-500">{note}</div> : null}
+      <div className="text-xs text-stone-500">{label}</div>
+      <div className="text-base font-semibold tabular-nums text-stone-900">{value}</div>
+      {note ? <div className="text-xs text-stone-500">{note}</div> : null}
     </div>
   );
 }

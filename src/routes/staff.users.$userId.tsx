@@ -83,7 +83,7 @@ function StaffUser() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <BackButton to={{ to: "/staff/users" }} alwaysShow className="text-neutral-900" />
+        <BackButton to={{ to: "/staff/users" }} alwaysShow className="text-stone-900" />
         <h1 className="truncate text-xl font-semibold">
           {data?.profile?.display_name || data?.account.email || "Account"}
         </h1>
@@ -91,7 +91,7 @@ function StaffUser() {
           <Link
             to="/staff/inbox/$userId"
             params={{ userId }}
-            className="ml-auto shrink-0 text-sm text-neutral-600 underline"
+            className="ml-auto shrink-0 text-sm text-stone-600 underline"
           >
             Support thread ({data.support_messages})
           </Link>
@@ -99,7 +99,7 @@ function StaffUser() {
       </div>
 
       <ErrorNote>{error}</ErrorNote>
-      {!data && !error ? <p className="text-sm text-neutral-500">Loading…</p> : null}
+      {!data && !error ? <p className="text-sm text-stone-500">Loading…</p> : null}
 
       {data ? (
         <>
@@ -186,7 +186,7 @@ function StaffUser() {
 
           {data.stores.length > 0 && !data.account.is_staff ? (
             <Card title="Work on this store">
-              <p className="mb-3 text-sm text-neutral-600">
+              <p className="mb-3 text-sm text-stone-600">
                 Add products, pick the theme or finish setup in the client's own dashboard. Every
                 link created is recorded against your name.
               </p>
@@ -206,11 +206,11 @@ function OrdersCard({ title, orders }: { title: string; orders: Order[] }) {
   return (
     <Card title={`${title} (${orders.length}${orders.length === 50 ? "+" : ""})`}>
       {orders.length === 0 ? (
-        <p className="text-sm text-neutral-500">None.</p>
+        <p className="text-sm text-stone-500">None.</p>
       ) : (
         <div className="-mx-4 overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
-            <thead className="text-xs text-neutral-500">
+            <thead className="text-xs text-stone-500">
               <tr>
                 <th className="px-4 py-1 font-normal">Placed</th>
                 <th className="px-4 py-1 font-normal">Order</th>
@@ -219,7 +219,7 @@ function OrdersCard({ title, orders }: { title: string; orders: Order[] }) {
                 <th className="px-4 py-1 font-normal">Delivery</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
+            <tbody className="divide-y divide-stone-100">
               {orders.map((o) => (
                 <tr key={o.id}>
                   <td className="whitespace-nowrap px-4 py-1.5">{when(o.created_at)}</td>

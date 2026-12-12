@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { buttonClass, ErrorNote, inputClass } from "@/components/staff/staff-ui";
 import { setAccountPassword } from "@/lib/auth";
 import { supabase } from "@/lib/integrations/my-supabase/client";
@@ -25,8 +25,10 @@ function StaffSetup() {
     "checking",
   );
   const [email, setEmail] = useState<string | null>(null);
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+  // Uncontrolled, read at submit: iOS Safari's "Suggest Strong Password" fills
+  // the fields without React's onChange ever firing (as in create-password).
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -76,6 +78,8 @@ function StaffSetup() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    const password = passwordRef.current?.value ?? "";
+    const confirm = confirmRef.current?.value ?? "";
     if (password.length < STAFF_PASSWORD_MIN) {
       setError(`Use at least ${STAFF_PASSWORD_MIN} characters.`);
       return;
@@ -96,23 +100,23 @@ function StaffSetup() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-neutral-50 px-6 text-neutral-900">
-      <div className="w-full max-w-sm space-y-3 rounded-xl border border-neutral-200 bg-white p-6">
+    <div className="flex min-h-dvh items-center justify-center bg-stone-50 px-6 text-stone-900">
+      <div className="w-full max-w-sm space-y-3 rounded-xl border border-stone-200 bg-white p-6">
         <h1 className="text-lg font-semibold">Oakmonte staff</h1>
 
         {stage === "checking" ? (
-          <p className="text-sm text-neutral-600">Checking your link…</p>
+          <p className="text-sm text-stone-600">Checking your link…</p>
         ) : null}
 
         {stage === "bad" ? (
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-stone-600">
             This link has already been used or has expired. Ask an admin for a new one.
           </p>
         ) : null}
 
         {stage === "signed-in-elsewhere" ? (
           <>
-            <p className="text-sm text-neutral-600">
+            <p className="text-sm text-stone-600">
               You're signed in here as <strong>{email}</strong>. Continuing signs that account out
               of this browser and sets up your staff login instead.
             </p>
@@ -132,7 +136,7 @@ function StaffSetup() {
 
         {stage === "ready" ? (
           <form onSubmit={save} className="space-y-3">
-            <p className="text-sm text-neutral-600">
+            <p className="text-sm text-stone-600">
               Choose your password. You'll sign in with your name
               {email ? (
                 <>
@@ -143,14 +147,22 @@ function StaffSetup() {
               and this password.
             </p>
             {/* Lets password managers save it against the right username. */}
-            <input type="hidden" autoComplete="username" value={email ?? ""} readOnly />
+            {/* Not type="hidden": password managers skip hidden fields. */}
+            <input
+              type="text"
+              autoComplete="username"
+              value={email ?? ""}
+              readOnly
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+            />
             <input
               type="password"
               autoFocus
               autoComplete="new-password"
               placeholder="New password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              ref={passwordRef}
               className={inputClass}
               aria-label="New password"
             />
@@ -158,8 +170,7 @@ function StaffSetup() {
               type="password"
               autoComplete="new-password"
               placeholder="Type it again"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              ref={confirmRef}
               className={inputClass}
               aria-label="Confirm password"
             />

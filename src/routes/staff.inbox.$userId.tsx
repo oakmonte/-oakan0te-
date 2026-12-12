@@ -99,21 +99,21 @@ function StaffThread() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <BackButton to={{ to: "/staff" }} alwaysShow className="text-neutral-900" />
-        <h1 className="text-xl font-semibold">Support thread</h1>
+        <BackButton to={{ to: "/staff" }} alwaysShow className="text-stone-900" />
+        <h1 className="text-xl font-semibold tracking-tight">Conversation</h1>
         <Link
           to="/staff/users/$userId"
           params={{ userId }}
-          className="ml-auto text-sm text-neutral-600 underline"
+          className="ml-auto rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700"
         >
-          Account, stores & orders
+          Account & orders
         </Link>
       </div>
 
       <ErrorNote>{error}</ErrorNote>
-      {messages === null && !error ? <p className="text-sm text-neutral-500">Loading…</p> : null}
+      {messages === null && !error ? <p className="text-sm text-stone-500">Loading…</p> : null}
 
-      <div className="space-y-2 rounded-xl border border-neutral-200 bg-white p-4">
+      <div className="space-y-2 rounded-2xl border border-stone-200 bg-white p-4">
         {(messages ?? []).map((m) => (
           <div
             key={m.id}
@@ -121,7 +121,7 @@ function StaffThread() {
           >
             <div
               className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${
-                m.sender === "support" ? "bg-neutral-900 text-white" : "bg-neutral-100"
+                m.sender === "support" ? "bg-emerald-900 text-white" : "bg-stone-100"
               }`}
             >
               {m.media_url ? (
@@ -136,7 +136,7 @@ function StaffThread() {
               ) : null}
               {m.body}
             </div>
-            <span className="mt-0.5 text-[11px] text-neutral-400">
+            <span className="mt-0.5 text-[11px] text-stone-400">
               {m.sender === "support" ? "Support · " : ""}
               {when(m.created_at)}
             </span>
@@ -164,38 +164,41 @@ function StaffThread() {
         </div>
       ) : null}
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {QUICK_REPLIES.map((text) => (
-          <button
-            key={text}
-            type="button"
-            onClick={() => {
-              setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text));
-              boxRef.current?.focus();
-            }}
-            className="max-w-[16rem] shrink-0 truncate rounded-full border border-neutral-300 bg-white px-3 py-1 text-xs text-neutral-700"
-            title={text}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
+      {/* Pinned above the phone tab bar so the box is always under the thumb. */}
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mx-4 space-y-2 border-t border-stone-200 bg-[#f7f5f0]/95 px-4 pb-3 pt-3 backdrop-blur md:bottom-0 md:mx-0 md:rounded-2xl md:border md:px-3">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {QUICK_REPLIES.map((text) => (
+            <button
+              key={text}
+              type="button"
+              onClick={() => {
+                setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text));
+                boxRef.current?.focus();
+              }}
+              className="max-w-[16rem] shrink-0 truncate rounded-full border border-stone-300 bg-white px-3 py-1 text-xs text-stone-700"
+              title={text}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
 
-      <form onSubmit={send} className="flex items-end gap-2">
-        <textarea
-          ref={boxRef}
-          onKeyDown={onKeyDown}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          rows={3}
-          maxLength={4000}
-          placeholder="Reply as Oakmonte Support…"
-          className={inputClass}
-        />
-        <button type="submit" disabled={sending || !draft.trim()} className={buttonClass}>
-          {sending ? "Sending…" : "Send"}
-        </button>
-      </form>
+        <form onSubmit={send} className="flex items-end gap-2">
+          <textarea
+            ref={boxRef}
+            onKeyDown={onKeyDown}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={3}
+            maxLength={4000}
+            placeholder="Reply as Oakmonte Support…"
+            className={inputClass}
+          />
+          <button type="submit" disabled={sending || !draft.trim()} className={buttonClass}>
+            {sending ? "Sending…" : "Send"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
