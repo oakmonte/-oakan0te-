@@ -31,18 +31,24 @@ export type PreviewTile = {
  *  aren't in any (visible) collection, and either section simply isn't
  *  there when it has nothing in it. */
 export type StorefrontCatalog = {
-  /** Active collections, newest first, at most TILE_LIMIT. */
+  /** Active collections, newest first, at most COLLECTION_LIMIT. */
   collections: PreviewTile[];
   /** Active products in no ACTIVE collection, newest first, at most
-   *  TILE_LIMIT. A product whose only collection is a draft counts as loose,
+   *  PRODUCT_LIMIT. A product whose only collection is a draft counts as loose,
    *  or it would vanish from the storefront entirely. */
   products: PreviewTile[];
-  /** Full counts, not capped by TILE_LIMIT. */
+  /** Full counts, not capped. */
   collectionCount: number;
   looseProductCount: number;
 };
 
-const TILE_LIMIT = 4;
+// How many tiles the storefront grid shows. It was 4, but there is no
+// "see all" page behind the grid, so a fifth product simply could not be
+// reached (Diadem, 2026-12-12: 7 products listed, 4 on the store). Photos
+// are lazy-loaded at the size shown, so a full grid stays cheap; a store
+// past these needs a real paged "all products" view.
+const PRODUCT_LIMIT = 48;
+const COLLECTION_LIMIT = 24;
 
 // A cover photo plus its extras, in upload order, with the nulls and the
 // blank strings a half-filled form can leave behind dropped.
@@ -184,7 +190,7 @@ export async function fetchCatalog(
     .filter((p) => !(p.product_collections ?? []).some((l) => activeIds.has(l.collection_id)))
     .map((p) => p.id);
 
-  const shownIds = looseIds.slice(0, TILE_LIMIT);
+  const shownIds = looseIds.slice(0, PRODUCT_LIMIT);
   let products: PreviewTile[] = [];
   if (shownIds.length > 0) {
     const { data, error } = await client
@@ -206,7 +212,7 @@ export async function fetchCatalog(
   }
 
   return {
-    collections: activeCollections.slice(0, TILE_LIMIT).map((c) => ({
+    collections: activeCollections.slice(0, COLLECTION_LIMIT).map((c) => ({
       id: c.id,
       title: c.title,
       photos: gallery(c.image_url, c.additional_image_urls).map((url) => ({ url, variant: 0 })),
