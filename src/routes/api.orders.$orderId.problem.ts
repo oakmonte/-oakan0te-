@@ -44,11 +44,16 @@ export const Route = createFileRoute("/api/orders/$orderId/problem")({
         if (!order || (!isOwner && !hasToken)) return json({ error: "Not found" }, 404);
 
         const events = await listOrderEvents(order.id);
-        const selfOnWay = order.status === "shipped" && isSelfDelivered(order.delivery_method);
+        // On its way, by the seller or a courier: a report holds the payout
+        // (releaseOverdueOrders checks every shipped order for one). Before,
+        // a courier parcel lost after collection paid out by the clock with
+        // no way for the buyer to stop it.
+        const onWay = order.status === "shipped";
+        const selfOnWay = onWay && isSelfDelivered(order.delivery_method);
         const hold = await loadPayoutHold({ ...order, events });
-        if (selfOnWay ? openDispute(events) : hold.dispute) return json({ ok: true });
+        if (onWay ? openDispute(events) : hold.dispute) return json({ ok: true });
         if (
-          !selfOnWay &&
+          !onWay &&
           (!hold.held || !hold.reportUntil || Date.now() >= new Date(hold.reportUntil).getTime())
         ) {
           return json(
@@ -72,7 +77,7 @@ export const Route = createFileRoute("/api/orders/$orderId/problem")({
           const { error } = await supabaseAdmin.from("support_messages").insert({
             user_id: order.buyer_id,
             sender: "user",
-            body: `Problem with order ${orderRef(order.id)} (${order.id}), ${selfOnWay ? "being delivered by the seller" : "delivered by the courier"}:\n\n${text}`,
+            body: `Problem with order ${orderRef(order.id)} (${order.id}), ${selfOnWay ? "being delivered by the seller" : onWay ? "on its way with the courier" : "delivered by the courier"}:\n\n${text}`,
           });
           if (error) console.error("problem report: support message failed", order.id, error);
           supportNotified = !error;

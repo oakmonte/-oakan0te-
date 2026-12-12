@@ -186,10 +186,15 @@ export function priceLines(
     const title = product.title ?? "Item";
     const variants = product.product_variants ?? [];
     const variant = legacy
-      ? (variants.find((v) => v.id === line.variantId) ?? variants[0])
+      ? // No variant named: the first one, as always. A named variant that's
+        // gone (deleted mid-checkout, or an old link) falls back only when
+        // there's a single variant left -- with several, that would quietly
+        // sell a different size. Refused below instead.
+        (variants.find((v) => v.id === line.variantId) ??
+        (!line.variantId || variants.length === 1 ? variants[0] : undefined))
       : variants.find((v) => v.id === line.variantId);
     if (!variant) {
-      return legacy
+      return legacy && !line.variantId
         ? { ok: false, error: "This product has no price.", status: 422 }
         : {
             ok: false,

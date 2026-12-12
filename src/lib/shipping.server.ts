@@ -38,6 +38,9 @@ export class ShippingError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Shipbubble's own HTTP status, when it answered at all. A 4xx is a
+     *  clear refusal (nothing bought); none or a 5xx is an unknown outcome. */
+    readonly upstreamStatus?: number,
   ) {
     super(message);
   }
@@ -51,6 +54,9 @@ export async function shipbubble(path: string, init?: RequestInit) {
     throw new ShippingError("Delivery opens soon. This store can't book couriers just yet.", 503);
   }
   const res = await fetch(`${BASE}${path}`, {
+    // Never hang: a label call that outlived the booking claim could be
+    // bought twice (booking-claim.ts). Well under CLAIM_TTL_MS.
+    signal: AbortSignal.timeout(20_000),
     ...init,
     headers: {
       Authorization: `Bearer ${process.env.SHIPBUBBLE_API_KEY}`,
@@ -64,7 +70,7 @@ export async function shipbubble(path: string, init?: RequestInit) {
   } | null;
   if (!res.ok || !payload?.data) {
     console.error("Shipbubble", path, res.status, payload);
-    throw new ShippingError(payload?.message ?? `Shipbubble ${res.status}`, 502);
+    throw new ShippingError(payload?.message ?? `Shipbubble ${res.status}`, 502, res.status);
   }
   return payload.data as Record<string, unknown> & unknown[];
 }

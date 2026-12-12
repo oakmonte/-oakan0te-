@@ -29,6 +29,9 @@ export const Route = createFileRoute("/api/paystack/webhook")({
             reference: String(event.data.reference ?? ""),
             amountKobo: Number(event.data.amount),
             currency: String(event.data.currency ?? ""),
+            requestedKobo:
+              event.data.requested_amount == null ? null : Number(event.data.requested_amount),
+            domain: event.data.domain == null ? null : String(event.data.domain),
           });
           console.log("paystack charge.success", event.data.reference, result);
         }

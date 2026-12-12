@@ -4,6 +4,9 @@ import { applyTopUpPayment } from "@/lib/delivery-topup.server";
 import { isTopUpReference } from "@/lib/self-delivery";
 import { notifyNewOrder, notifyOversold, withTimeout } from "@/lib/push.server";
 import { changeStock } from "@/lib/stock.server";
+import { checkPayment } from "@/lib/payment-check";
+import { recordOrderEvent } from "@/lib/order-events.server";
+import { refundOrderPayment } from "@/lib/refunds.server";
 
 // Settles an order from a confirmed Paystack payment. Called from the signed
 // webhook and from the return-page verify; both can fire for one payment, so
@@ -13,6 +16,10 @@ export async function settlePaystackPayment(input: {
   reference: string;
   amountKobo: number;
   currency: string;
+  /** Paystack's requested_amount: the order total, without a passed-on fee. */
+  requestedKobo?: number | null;
+  /** "live" or "test". */
+  domain?: string | null;
 }): Promise<"settled" | "already" | "mismatch" | "unknown"> {
   const { data: payment } = await supabaseAdmin
     .from("order_payments")
@@ -21,24 +28,44 @@ export async function settlePaystackPayment(input: {
     .eq("reference", input.reference)
     .maybeSingle();
   if (!payment) return "unknown";
-  if (payment.status === "confirmed") return "already";
+  if (payment.status === "confirmed") {
+    // Confirmed, but the order may not have moved: a crash or a failed write
+    // between the two steps. Finishing it here is safe -- the order update
+    // below is its own claim, so stock and the seller's alert still happen
+    // once.
+    if (isTopUpReference(payment.reference)) return "already";
+    return (await finishPaidOrder(payment.order_id)) === "settled" ? "settled" : "already";
+  }
 
   // The amount Paystack actually took must match what we asked for; anything
   // else is flagged, never silently accepted as a paid order.
-  if (input.currency !== "NGN" || input.amountKobo !== payment.amount_kobo) {
+  const verdict = checkPayment(input, payment.amount_kobo, process.env.PAYSTACK_SECRET_KEY ?? "");
+  if (verdict === "wrong_mode") {
+    // A test payment against the live key (or the reverse): not ours to
+    // settle, and the row is left as it was.
+    console.error("paystack payment in the wrong mode", input, payment.id);
+    return "mismatch";
+  }
+  if (verdict === "mismatch") {
     console.error("paystack amount mismatch", input, payment);
     await supabaseAdmin.from("order_payments").update({ status: "failed" }).eq("id", payment.id);
+    await recordOrderEvent(
+      payment.order_id,
+      "refund_manual",
+      `Paystack took ${input.amountKobo} kobo ${input.currency}, order asked ${payment.amount_kobo}; not marked paid. Check and refund in Paystack.`,
+    );
     return "mismatch";
   }
 
   // Claim the payment first (only while still pending) so a concurrent second
   // delivery loses the race instead of double-settling.
-  const { data: claimed } = await supabaseAdmin
+  const { data: claimed, error: claimErr } = await supabaseAdmin
     .from("order_payments")
     .update({ status: "confirmed", confirmed_at: new Date().toISOString() })
     .eq("id", payment.id)
     .eq("status", "pending")
     .select("id");
+  if (claimErr) throw new Error(`payment claim failed: ${claimErr.message}`);
   if (!claimed?.length) return "already";
 
   // Extra delivery money a self-delivering seller asked for after checkout:
@@ -48,19 +75,44 @@ export async function settlePaystackPayment(input: {
     return "settled";
   }
 
-  await supabaseAdmin
+  const finished = await finishPaidOrder(payment.order_id);
+  if (finished === "closed") {
+    // Paid for an order that was cancelled while the buyer was on Paystack's
+    // page (a store deleted, say). Nothing will ship: the money goes back.
+    console.error("payment for a closed order; refunding", payment.order_id);
+    await refundOrderPayment(payment.order_id);
+  }
+  return "settled";
+}
+
+/** Moves a paid order on, takes its stock and tells the seller. The status
+ *  update is the claim: only the caller that moves it from awaiting_payment
+ *  does the rest, so a repeat (webhook + return page, or a repair) is a no-op.
+ *  Throws if the update itself fails, so Paystack's webhook retries. */
+async function finishPaidOrder(orderId: string): Promise<"settled" | "already" | "closed"> {
+  const { data: moved, error } = await supabaseAdmin
     .from("orders")
     .update({ status: "paid", updated_at: new Date().toISOString() })
-    .eq("id", payment.order_id)
-    .eq("status", "awaiting_payment");
+    .eq("id", orderId)
+    .eq("status", "awaiting_payment")
+    .select("id");
+  if (error) throw new Error(`order paid update failed: ${error.message}`);
+  if (!moved?.length) {
+    const { data: o } = await supabaseAdmin
+      .from("orders")
+      .select("status")
+      .eq("id", orderId)
+      .maybeSingle();
+    return o && (o.status === "cancelled" || o.status === "declined") ? "closed" : "already";
+  }
   // Bought at an agreed offer price: that offer can't be used again.
-  await markOfferUsed(payment.order_id);
+  await markOfferUsed(orderId);
 
   // Take the unit(s) out of stock now that it is paid.
   const { data: items } = await supabaseAdmin
     .from("order_items")
     .select("variant_id, quantity")
-    .eq("order_id", payment.order_id);
+    .eq("order_id", orderId);
   // Two buyers can pay for the last unit at once (checkout checks stock but
   // reserves nothing). Each decrement counts (changeStock), and an order that
   // took more than was left is flagged to the seller, who can send it or
@@ -79,12 +131,12 @@ export async function settlePaystackPayment(input: {
       if (!v?.continue_selling_out_of_stock) oversold = true;
     }
   }
-  // Exactly once per order: only the caller that won the claim above gets
-  // here. Capped so a slow push service never holds up Paystack's webhook.
-  await withTimeout(notifyNewOrder(payment.order_id));
+  // Exactly once per order: only the caller that moved the order gets here.
+  // Capped so a slow push service never holds up Paystack's webhook.
+  await withTimeout(notifyNewOrder(orderId));
   if (oversold) {
-    console.error("order paid past stock", payment.order_id);
-    await withTimeout(notifyOversold(payment.order_id));
+    console.error("order paid past stock", orderId);
+    await withTimeout(notifyOversold(orderId));
   }
   return "settled";
 }

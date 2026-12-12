@@ -1,3 +1,4 @@
+import { currentPasswordError, newPasswordError } from "@/lib/password-errors";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronRight } from "lucide-react";
@@ -437,7 +438,7 @@ function PasswordRow({ email, hasPassword }: { email: string | null; hasPassword
       const { error: verifyError } = await signInWithPassword(email, currentPwd);
       if (verifyError) {
         setSaving(false);
-        setError("Your current password doesn't match.");
+        setError(currentPasswordError(verifyError));
         return;
       }
     }
@@ -445,7 +446,7 @@ function PasswordRow({ email, hasPassword }: { email: string | null; hasPassword
     const { error: updateError } = await setAccountPassword(pwd);
     setSaving(false);
     if (updateError) {
-      setError(updateError.message);
+      setError(newPasswordError(updateError));
       return;
     }
     setDone(true);

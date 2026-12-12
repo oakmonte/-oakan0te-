@@ -11,6 +11,7 @@ import { buyerAuthClient } from "@/lib/buyer-session";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-status";
 import { formatCode } from "@/lib/delivery-code";
+import { removeFromCart } from "@/lib/cart";
 
 export const Route = createFileRoute("/order/$orderId")({
   validateSearch: (s: Record<string, unknown>): { t?: string } => ({
@@ -36,6 +37,7 @@ type OrderView = {
   shipTo: { name: string; address: string };
   items: {
     title: string;
+    variant_id: string | null;
     variant_label: string | null;
     image_url: string | null;
     unit_price_kobo: number;
@@ -71,7 +73,7 @@ type OrderView = {
 const STATUS: Record<string, { title: string; note: string }> = {
   awaiting_payment: {
     title: "Waiting for payment",
-    note: "We haven't received your payment yet. If you've just paid, this updates in a moment.",
+    note: "We haven't received your payment yet. If you've just paid, this updates in a moment. If you left the payment page, your bag still has these pieces: check out from there again.",
   },
   awaiting_acceptance: {
     title: "Waiting for payment",
@@ -160,6 +162,19 @@ function OrderPage() {
       if (timer) clearTimeout(timer);
     };
   }, [orderId, t, userId, sessionLoading, attempt, sender]);
+
+  // Paid: its pieces leave the bag now, not when checkout started -- a buyer
+  // who backed out of Paystack's page kept their bag to try again.
+  const paidVariantIds =
+    order && order.status !== "awaiting_payment" && order.status !== "awaiting_acceptance"
+      ? order.items
+          .map((i) => i.variant_id)
+          .filter((v): v is string => !!v)
+          .join(",")
+      : "";
+  useEffect(() => {
+    if (paidVariantIds) removeFromCart(paidVariantIds.split(","));
+  }, [paidVariantIds]);
 
   // A shopper of the store (not an Oakmonte account), or anyone on the
   // store's own address: their messages and orders are on the store's site.

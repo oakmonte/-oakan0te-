@@ -200,12 +200,25 @@ describe("priceLines", () => {
   test("Buy Now falls back to the first variant, as it always has", () => {
     const r = priceLines([{ productId: "p1", variantId: null, quantity: 1 }], [productRow()], true);
     expect(r.ok && r.items[0].variantId).toBe("v1");
+    // A stale id on a product with one variant left: nothing to get wrong.
     const stale = priceLines(
       [{ productId: "p1", variantId: "old", quantity: 1 }],
-      [productRow()],
+      [productRow({ product_variants: [variant()] })],
       true,
     );
     expect(stale.ok && stale.items[0].variantId).toBe("v1");
+  });
+
+  test("Buy Now never swaps a gone size for another when there's a choice", () => {
+    const sized = productRow({
+      product_variants: [variant({ id: "v1" }), variant({ id: "v2", price: 12000 })],
+    });
+    const r = priceLines([{ productId: "p1", variantId: "deleted-L", quantity: 1 }], [sized], true);
+    expect(r).toMatchObject({ ok: false, status: 409 });
+    const named = priceLines([{ productId: "p1", variantId: "v2", quantity: 1 }], [sized], true);
+    expect(named.ok && named.items[0].variantId).toBe("v2");
+    const none = priceLines([{ productId: "p1", variantId: null, quantity: 1 }], [sized], true);
+    expect(none.ok && none.items[0].variantId).toBe("v1");
   });
 
   test("the bag never swaps an unknown variant for another", () => {

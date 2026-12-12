@@ -438,7 +438,16 @@ async function confirmDelivery(row: CodeRow, order: RiderOrder): Promise<"ok" | 
       .eq("status", "paid")
       .is("shipbubble_order_id", null)
       .select("id");
-    if (sent?.length) await recordOrderEvent(order.id, "shipped", "Handed over in person");
+    if (!sent?.length) {
+      // A courier booking started between the check and now: the order
+      // didn't move, so the code mustn't be spent on it. Give it back.
+      await codes()
+        .update({ confirmed_at: null })
+        .eq("order_id", row.order_id)
+        .not("confirmed_at", "is", null);
+      return "not_sent";
+    }
+    await recordOrderEvent(order.id, "shipped", "Handed over in person");
   }
   if (order.status === "delivered") {
     await releaseHeldPayout(order.id, note);

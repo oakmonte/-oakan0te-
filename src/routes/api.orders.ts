@@ -6,7 +6,12 @@ import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { getRequestUser } from "@/lib/server-auth";
 import { fetchRates, ShippingError } from "@/lib/shipping.server";
 import { verifyAddressPlace } from "@/lib/address-place.server";
-import { initializeTransaction, orderReference, paystackConfigured } from "@/lib/paystack.server";
+import {
+  initializeTransaction,
+  orderReference,
+  paystackConfigured,
+  verifyTransaction,
+} from "@/lib/paystack.server";
 import { itemsTotalKobo, parseOrderLines, stockProblem, unitKobo } from "@/lib/order-lines";
 import { SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 import { courierInstructions, riderPage } from "@/lib/delivery-code";
@@ -41,6 +46,17 @@ const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0
 async function discardOrder(orderId: string) {
   const { error } = await supabaseAdmin.from("orders").delete().eq("id", orderId);
   if (error) console.error("discard unpaid order failed", orderId, error);
+}
+
+/** True only when Paystack says this order's payment didn't go through (and
+ *  isn't in progress). Unreachable or unsure counts as not abandoned. */
+async function abandonedAtPaystack(orderId: string): Promise<boolean> {
+  try {
+    const v = await verifyTransaction(orderReference(orderId));
+    return v.status === "abandoned" || v.status === "failed";
+  } catch {
+    return false;
+  }
 }
 
 /** Paystack's reason, said for a buyer. Key and account problems are ours to
@@ -98,6 +114,23 @@ export const Route = createFileRoute("/api/orders")({
         try {
           // Signed by /api/shipping/address (address-place.server.ts).
           const place = await verifyAddressPlace(body.placeToken, addressCode);
+          // An agreed price can be for several pieces: weigh the parcel for
+          // that many, or the courier is priced (and later booked) for one.
+          // Whether the offer may be used at all is checked again below.
+          {
+            const topOffer = str(body.offerId, 60);
+            for (const line of parsed.lines) {
+              const id = topOffer && parsed.lines.length === 1 ? topOffer : line.offerId;
+              if (!id) continue;
+              const agreed = await agreedPriceFor({
+                offerId: id,
+                buyerId: user?.id ?? null,
+                productId: line.productId,
+                variantId: line.variantId ?? null,
+              });
+              if (agreed) line.quantity = agreed.quantity;
+            }
+          }
           // The courier's note (delivery_instructions) is fixed with the
           // rates the label is bought from: it points the rider at the rider
           // page. The codes themselves are made with the order, below.
@@ -205,7 +238,30 @@ export const Route = createFileRoute("/api/orders")({
                 .in("id", tiedOrderIds)
                 .in("status", ["awaiting_payment", "awaiting_acceptance"])
                 .limit(1);
-              const pending = open?.[0];
+              let pending = open?.[0];
+              // Unpaid by Paystack's own account (the buyer backed out of its
+              // page): close that order and let the price go, or the offer is
+              // locked to a dead order for good. Closed, not deleted -- if its
+              // old payment page is paid later, the payment is refunded
+              // (settlePaystackPayment), never lost.
+              if (pending && (await abandonedAtPaystack(pending.id))) {
+                const { data: closed } = await supabaseAdmin
+                  .from("orders")
+                  .update({ status: "cancelled", updated_at: new Date().toISOString() })
+                  .eq("id", pending.id)
+                  .eq("status", "awaiting_payment")
+                  .select("id");
+                if (closed?.length) {
+                  await offersTable()
+                    .update({ order_id: null, updated_at: new Date().toISOString() })
+                    .eq("order_id", pending.id)
+                    .eq("status", "accepted");
+                  for (const [id, was] of tiedBefore) {
+                    if (was === pending.id) tiedBefore.set(id, null);
+                  }
+                  pending = undefined;
+                }
+              }
               if (pending) {
                 return json(
                   {
@@ -354,13 +410,20 @@ export const Route = createFileRoute("/api/orders")({
           }
 
           const reference = orderReference(order.id);
-          await supabaseAdmin.from("order_payments").insert({
+          const { error: payErr } = await supabaseAdmin.from("order_payments").insert({
             order_id: order.id,
             method: "paystack",
             amount_kobo: totalKobo,
             status: "pending",
             reference,
           });
+          // Without this row a payment can't be matched to the order: the
+          // buyer would be charged for an order that never moves. Stop here.
+          if (payErr) {
+            console.error("order payment insert failed", order.id, payErr);
+            await discardOrder(order.id);
+            return json({ error: "Couldn't create your order. Try again." }, 500);
+          }
 
           const orderUrl = `${origin}/order/${order.id}?t=${order.guest_token}`;
           let authorizationUrl: string;

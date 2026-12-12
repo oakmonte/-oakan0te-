@@ -9,7 +9,6 @@ import { useNavigateUp } from "@/hooks/use-back";
 import {
   lineCount,
   lineStatus,
-  removeFromCart,
   subtotalOf,
   useCart,
   useCartReady,
@@ -161,10 +160,10 @@ function CartCheckoutPage() {
         blockedReason={
           problem ? "Fix the changes in your bag first." : checking ? "Checking prices…" : null
         }
-        onOrderCreated={() => {
-          setFrozen(lines);
-          removeFromCart(lines.map((l) => l.variantId));
-        }}
+        // The bag keeps its lines until the order is paid (the order page
+        // takes them out then): backing out of Paystack's page must leave
+        // the buyer something to check out again.
+        onOrderCreated={() => setFrozen(lines)}
       />
     </CheckoutShell>
   );

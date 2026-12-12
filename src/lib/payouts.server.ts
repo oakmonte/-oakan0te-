@@ -219,6 +219,16 @@ export async function settleTransfer(event: string, reference: string): Promise<
       .eq("id", id)
       .eq("status", "owed");
   } else {
+    // A reversal can land after transfer.success: the money came back, so
+    // the row goes back to owed (and onto /staff's owed list) instead of
+    // saying Paid for a seller who wasn't.
+    if (event === "transfer.reversed") {
+      await supabaseAdmin
+        .from("payout_ledger")
+        .update({ status: "owed", paid_at: null })
+        .eq("id", id)
+        .eq("status", "paid");
+    }
     // Failed or reversed: still owed. A retry needs a new reference (this one
     // is spent): retryOwedPayout, from /staff.
     await noteOwed(id, `Transfer ${event.replace("transfer.", "")}; needs a manual retry`);

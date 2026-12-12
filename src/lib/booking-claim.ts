@@ -11,6 +11,26 @@
 // the seller can book again.
 
 export const CLAIM_PREFIX = "booking:";
+/** A booking whose outcome nobody knows: the label call timed out or failed
+ *  oddly after Shipbubble may have charged, or the label came back with no
+ *  id, or it was bought and couldn't be saved. Never goes stale -- booking
+ *  again could buy a second label -- so staff match it up with Shipbubble by
+ *  hand (orderIsUnconfirmed). */
+export const UNCONFIRMED_PREFIX = "unconfirmed:";
+
+export function unconfirmedBooking(detail: string | number = Date.now()): string {
+  return `${UNCONFIRMED_PREFIX}${detail}`;
+}
+
+export function isUnconfirmedBooking(id: string | null | undefined): boolean {
+  return !!id && id.startsWith(UNCONFIRMED_PREFIX);
+}
+
+/** Whether a failed label call may still have bought a label. Only a clear
+ *  4xx refusal from Shipbubble means nothing was bought. */
+export function labelOutcomeUnknown(upstreamStatus: number | undefined): boolean {
+  return !(typeof upstreamStatus === "number" && upstreamStatus >= 400 && upstreamStatus < 500);
+}
 export const CLAIM_TTL_MS = 2 * 60 * 1000;
 
 export function bookingClaim(now = Date.now()): string {

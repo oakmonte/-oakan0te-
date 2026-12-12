@@ -485,6 +485,12 @@ export function DeliveryCheckout({
       // Paystack's hosted page takes the payment and returns to the order page;
       // with no keys configured yet the order page itself is the next stop.
       window.location.assign(body.authorizationUrl ?? body.orderUrl);
+    } catch {
+      // The request never came back (signal dropped). Say so, rather than a
+      // button that quietly resets.
+      setPlaceError(
+        "Couldn't reach Oakmonte. Check your connection, then check your orders before trying again.",
+      );
     } finally {
       if (!leaving) setPlacing(false);
     }

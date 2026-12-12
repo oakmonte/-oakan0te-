@@ -49,10 +49,21 @@ export const Route = createFileRoute("/api/orders/$orderId")({
                 reference: v.reference,
                 amountKobo: v.amountKobo,
                 currency: v.currency,
+                requestedKobo: v.requestedKobo,
+                domain: v.domain,
               });
               // A mismatched amount is flagged, not paid -- don't tell the
-              // buyer otherwise.
-              if (settled === "settled" || settled === "already") order.status = "paid";
+              // buyer otherwise. "already" means someone else moved it (paid,
+              // or closed and refunded): read what it is now.
+              if (settled === "settled") order.status = "paid";
+              else if (settled === "already") {
+                const { data: now } = await supabaseAdmin
+                  .from("orders")
+                  .select("status")
+                  .eq("id", order.id)
+                  .maybeSingle();
+                if (now?.status) order.status = now.status;
+              }
             }
           } catch {
             // Not paid yet, or Paystack unreachable: show the order as it is.
@@ -75,6 +86,8 @@ export const Route = createFileRoute("/api/orders/$orderId")({
                   reference: v.reference,
                   amountKobo: v.amountKobo,
                   currency: v.currency,
+                  requestedKobo: v.requestedKobo,
+                  domain: v.domain,
                 });
                 // The fee was added to the order; read the new totals.
                 const { data: fresh } = await supabaseAdmin
@@ -93,7 +106,7 @@ export const Route = createFileRoute("/api/orders/$orderId")({
         const [{ data: items }, { data: store }, payment, events, topUp] = await Promise.all([
           supabaseAdmin
             .from("order_items")
-            .select("title, variant_label, image_url, unit_price_kobo, quantity")
+            .select("title, variant_id, variant_label, image_url, unit_price_kobo, quantity")
             .eq("order_id", order.id),
           // A deleted store's order keeps its page, without the store.
           order.store_id
@@ -176,12 +189,10 @@ export const Route = createFileRoute("/api/orders/$orderId")({
           }),
           viewerIsBuyer: isOwner,
           unsent,
-          // A seller-delivered order on its way: the buyer can report a
+          // An order on its way (seller or courier): the buyer can report a
           // problem, which stops the 7-day auto-release until Oakmonte decides.
           selfProblem:
-            order.status === "shipped" && isSelfDelivered(order.delivery_method)
-              ? { reported: openDispute(events) !== null }
-              : null,
+            order.status === "shipped" ? { reported: openDispute(events) !== null } : null,
           deliveryCode: code && !code.confirmed_at ? code.code : null,
           // Delivered by the courier with no code: the seller is paid once
           // the window closes, unless the buyer reports a problem first.

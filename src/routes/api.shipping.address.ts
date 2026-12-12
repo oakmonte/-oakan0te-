@@ -120,8 +120,13 @@ export const Route = createFileRoute("/api/shipping/address")({
         // signed, so a seller's own delivery fee is priced from this and not
         // from whatever a later request claims (address-place.server.ts).
         const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
+        // The state is Shipbubble's word only: what the buyer typed would let
+        // them claim the seller's own state and its cheaper delivery fee
+        // (unknown is priced state-to-state, deliveryZone). The country still
+        // falls back -- an unknown one would refuse every seller who doesn't
+        // ship abroad.
         const place = {
-          state: text(d.state) || text(body.state),
+          state: text(d.state),
           country: text(d.country) || text(body.country),
         };
         const placeToken = await signAddressPlace(Number(d.address_code), place);

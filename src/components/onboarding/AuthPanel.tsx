@@ -18,6 +18,7 @@ import {
 } from "@/lib/auth";
 import {
   clearIntent,
+  clearPasswordResetPending,
   setIntent,
   setPasswordResetPending,
   type Intent,
@@ -183,6 +184,10 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
   };
 
   const handleGoogle = async () => {
+    // Signing in another way means the password wasn't forgotten after all:
+    // without this, the next sign-in on this browser lands on "Set a new
+    // password" (resolvePostAuthRedirect).
+    clearPasswordResetPending();
     // /sign-in passes intent=null: this is a returning-user attempt, so any
     // intent left over from an abandoned flow on this browser must not leak
     // into the OAuth round-trip (auth.callback.tsx has no way to pass a hint
@@ -205,6 +210,7 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
   };
 
   const handleApple = async () => {
+    clearPasswordResetPending();
     // Same intent handling as Google -- see the comment there.
     if (intent) setIntent(intent);
     else clearIntent();
@@ -479,6 +485,7 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
   const handlePasswordSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) return;
+    clearPasswordResetPending();
     setError(null);
     setBusy("password");
     const { data, error: signInError } = await signInWithPassword(email.trim(), password);
@@ -631,6 +638,7 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
                 <button
                   type="button"
                   onClick={() => {
+                    clearPasswordResetPending();
                     setMode("password");
                     setError(null);
                   }}
@@ -750,6 +758,7 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
                 <button
                   type="button"
                   onClick={() => {
+                    clearPasswordResetPending();
                     setMode("password");
                     setError(null);
                     setNotice(null);

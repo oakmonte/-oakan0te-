@@ -72,6 +72,8 @@ export async function verifyTransaction(reference: string) {
     amountKobo: Number(data.amount),
     currency: String(data.currency),
     reference: String(data.reference),
+    requestedKobo: data.requested_amount == null ? null : Number(data.requested_amount),
+    domain: data.domain == null ? null : String(data.domain),
   };
 }
 

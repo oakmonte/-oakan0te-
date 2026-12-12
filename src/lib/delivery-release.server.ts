@@ -234,9 +234,10 @@ export async function releaseOverdueOrders(now = new Date()): Promise<number> {
     }
   }
 
-  // A self-delivered order the buyer reported while it was on its way waits
-  // for Oakmonte (the disputes desk), never the clock.
-  const selfIds = orders.filter((o) => isSelfDelivered(o.delivery_method)).map((o) => o.id);
+  // An order the buyer reported while it was on its way -- seller-delivered,
+  // or a courier parcel that was collected and never arrived -- waits for
+  // Oakmonte (the disputes desk), never the clock.
+  const selfIds = orders.map((o) => o.id);
   const disputedIds = new Set<string>();
   if (selfIds.length > 0) {
     const { data: evs, error: evErr } = await supabaseAdmin

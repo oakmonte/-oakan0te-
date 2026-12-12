@@ -1,10 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { requireOwnStore } from "@/lib/server-auth";
-import { shipbubble } from "@/lib/shipping.server";
+import { shipbubble, ShippingError } from "@/lib/shipping.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
 import { isSelfDelivered, SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
-import { bookingClaim, CLAIM_PREFIX, CLAIM_TTL_MS, isStaleClaim } from "@/lib/booking-claim";
+import {
+  bookingClaim,
+  CLAIM_PREFIX,
+  CLAIM_TTL_MS,
+  isStaleClaim,
+  labelOutcomeUnknown,
+  unconfirmedBooking,
+} from "@/lib/booking-claim";
 
 // Books the courier for a paid order, from Oakmonte's Shipbubble wallet. Only
 // the owning store can do it, only while the order is paid and not yet booked,
@@ -76,6 +83,16 @@ export const Route = createFileRoute("/api/store/orders/$orderId/ship")({
             { status: 409, headers: PRIVATE },
           );
         }
+        // Swaps our claim for a marker that never goes stale (booking-claim.ts).
+        const markUnconfirmed = async (detail: string | number) => {
+          const { error } = await supabaseAdmin
+            .from("orders")
+            .update({ shipbubble_order_id: unconfirmedBooking(detail) })
+            .eq("id", order.id)
+            .eq("shipbubble_order_id", claim);
+          if (error) console.error("ship order: couldn't mark unconfirmed", order.id, error);
+          console.error("COURIER BOOKING UNCONFIRMED -- check Shipbubble", order.id, detail);
+        };
         // Gives the claim back so the seller can try again; only ours.
         const release = () =>
           supabaseAdmin
@@ -96,6 +113,20 @@ export const Route = createFileRoute("/api/store/orders/$orderId/ship")({
           });
         } catch (err) {
           console.error("ship order failed", err);
+          const upstream = err instanceof ShippingError ? err.upstreamStatus : undefined;
+          if (labelOutcomeUnknown(upstream)) {
+            // A timeout, a dropped connection or a Shipbubble 5xx: the label
+            // may have been bought. Hold the order as unconfirmed (never
+            // stale) rather than let a retry buy a second one.
+            await markUnconfirmed(Date.now());
+            return Response.json(
+              {
+                error:
+                  "We couldn't confirm the courier booking. Don't book again: Oakmonte will check it and update this order.",
+              },
+              { status: 502, headers: PRIVATE },
+            );
+          }
           await release();
           return Response.json(
             {
@@ -106,12 +137,28 @@ export const Route = createFileRoute("/api/store/orders/$orderId/ship")({
           );
         }
 
+        const labelId =
+          typeof label.order_id === "string" || typeof label.order_id === "number"
+            ? String(label.order_id).trim()
+            : "";
+        if (!labelId) {
+          // Bought (probably) but with no id to track or match webhooks by.
+          await markUnconfirmed("no-id");
+          return Response.json(
+            {
+              error:
+                "The courier was booked, but Shipbubble didn't send its reference. Don't book again: Oakmonte will check it.",
+            },
+            { status: 502, headers: PRIVATE },
+          );
+        }
+
         try {
           const { data: shipped, error } = await supabaseAdmin
             .from("orders")
             .update({
               status: "shipped",
-              shipbubble_order_id: String(label.order_id ?? ""),
+              shipbubble_order_id: labelId,
               tracking_url: typeof label.tracking_url === "string" ? label.tracking_url : null,
               updated_at: new Date().toISOString(),
             })
@@ -125,7 +172,7 @@ export const Route = createFileRoute("/api/store/orders/$orderId/ship")({
           if (shipped?.length) {
             // Kept separately because updated_at moves on again at delivery;
             // this is the only record of when it shipped.
-            await recordOrderEvent(order.id, "shipped", String(label.order_id ?? "") || null);
+            await recordOrderEvent(order.id, "shipped", labelId);
           } else {
             // Only a claim gone stale mid-purchase gets here (the label took
             // over CLAIM_TTL_MS). The courier is booked and paid for: staff
@@ -140,7 +187,11 @@ export const Route = createFileRoute("/api/store/orders/$orderId/ship")({
         } catch (err) {
           // The label is bought; only saving it failed. Keep the claim so
           // nobody books a second one, and say so.
-          console.error("ship order: label bought but not saved", order.id, label.order_id, err);
+          console.error("ship order: label bought but not saved", order.id, labelId, err);
+          // The booking claim would go stale and let a second label be
+          // bought: pin it with the label's id (best effort -- the database
+          // just failed once).
+          await markUnconfirmed(labelId);
           return Response.json(
             {
               error:
