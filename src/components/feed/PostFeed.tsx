@@ -735,8 +735,23 @@ function useVideoBuffering(ref: RefObject<HTMLVideoElement | null>, active: bool
     const on = () => setBuffering(true);
     const off = () => setBuffering(false);
     const syncPaused = () => setPaused(v.paused);
+    // The clock moving is the only proof that matters: the picture is
+    // playing, whatever the events said. iOS Safari fires `stalled` when it
+    // pauses the DOWNLOAD (it fetches in bursts), not playback, and can report
+    // readyState 2 while playing smoothly -- with no `playing` event after,
+    // since playback never stopped. That left the spinner over a video that
+    // was streaming fine (2026-12-12). `stalled` isn't listened to any more.
+    let lastTime = v.currentTime;
+    const progressed = () => {
+      if (v.currentTime === lastTime) return;
+      lastTime = v.currentTime;
+      if (!v.paused) {
+        setBuffering(false);
+        setNoFrame(false);
+      }
+    };
     v.addEventListener("waiting", on);
-    v.addEventListener("stalled", check);
+    v.addEventListener("timeupdate", progressed);
     v.addEventListener("playing", off);
     v.addEventListener("canplay", check);
     v.addEventListener("loadeddata", check);
@@ -752,7 +767,7 @@ function useVideoBuffering(ref: RefObject<HTMLVideoElement | null>, active: bool
     syncPaused();
     return () => {
       v.removeEventListener("waiting", on);
-      v.removeEventListener("stalled", check);
+      v.removeEventListener("timeupdate", progressed);
       v.removeEventListener("playing", off);
       v.removeEventListener("canplay", check);
       v.removeEventListener("loadeddata", check);
