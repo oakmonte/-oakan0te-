@@ -7,6 +7,7 @@ import {
   inputClass,
   OpenAsClient,
 } from "@/components/staff/staff-ui";
+import { StaffThemePicker } from "@/components/staff/StaffThemePicker";
 import { StaffApiError, staffApi } from "@/lib/staff-api";
 
 // Set up a store for a client who won't do it themselves. The account and the
@@ -246,22 +247,12 @@ function StaffNewStore() {
           {themes.length === 0 ? (
             <p className="text-sm text-stone-500">Loading themes…</p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <ThemeOption
-                selected={form.theme_id === ""}
-                onSelect={() => set("theme_id")("")}
-                name="Choose later"
-              />
-              {themes.map((t) => (
-                <ThemeOption
-                  key={t.id}
-                  selected={form.theme_id === t.id}
-                  onSelect={() => set("theme_id")(t.id)}
-                  name={t.name}
-                  preview={t.preview_url}
-                />
-              ))}
-            </div>
+            <StaffThemePicker
+              themes={themes}
+              value={form.theme_id || null}
+              onChange={(id) => set("theme_id")(id ?? "")}
+              allowNone
+            />
           )}
         </Card>
 
@@ -280,35 +271,5 @@ function StaffNewStore() {
         </button>
       </form>
     </div>
-  );
-}
-
-function ThemeOption({
-  selected,
-  onSelect,
-  name,
-  preview,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  name: string;
-  preview?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      className={`overflow-hidden rounded-lg border text-left text-xs ${
-        selected ? "border-stone-900 ring-2 ring-stone-900" : "border-stone-200"
-      }`}
-    >
-      <div className="aspect-[3/4] bg-stone-100">
-        {preview ? (
-          <img src={preview} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : null}
-      </div>
-      <div className="truncate px-2 py-1.5">{name}</div>
-    </button>
   );
 }

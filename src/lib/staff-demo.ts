@@ -280,9 +280,9 @@ export function demoResponse(path: string, init?: { method?: string; body?: unkn
     return {
       themes: [
         { id: "t1", name: "Burgundy", slug: "burgundy", preview_url: "" },
-        { id: "t2", name: "Ember", slug: "ember", preview_url: "" },
-        { id: "t3", name: "Wine", slug: "wine", preview_url: "" },
-        { id: "t4", name: "Snow", slug: "snow", preview_url: "" },
+        { id: "t2", name: "Sage", slug: "sage", preview_url: "" },
+        { id: "t3", name: "Lagos Night", slug: "lagos-night", preview_url: "" },
+        { id: "t4", name: "Paper", slug: "paper", preview_url: "" },
       ],
     };
   }

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BackButton } from "@/components/BackButton";
+import { StaffThemePicker } from "@/components/staff/StaffThemePicker";
 import { buttonClass, Card, ErrorNote, inputClass } from "@/components/staff/staff-ui";
 import { authedFetch } from "@/lib/authed-fetch";
 import { staffApi } from "@/lib/staff-api";
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/staff/stores/$storeId")({
   component: StaffStoreSetup,
 });
 
-type Theme = { id: string; name: string; preview_url: string };
+type Theme = { id: string; name: string; slug: string };
 type Store = { id: string; brand_name: string; store_username: string; theme_id: string | null };
 type Product = {
   id: string;
@@ -153,33 +154,13 @@ function StaffStoreSetup() {
       <ErrorNote>{error}</ErrorNote>
 
       <Card title="Theme">
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-          {themes.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => void pickTheme(t.id)}
-              aria-pressed={store?.theme_id === t.id}
-              className={`overflow-hidden rounded-lg border text-left text-xs ${
-                store?.theme_id === t.id
-                  ? "border-stone-900 ring-2 ring-stone-900"
-                  : "border-stone-200"
-              }`}
-            >
-              <div className="aspect-[3/4] bg-stone-100">
-                {t.preview_url ? (
-                  <img
-                    src={t.preview_url}
-                    alt=""
-                    loading="lazy"
-                    className="h-full w-full object-cover"
-                  />
-                ) : null}
-              </div>
-              <div className="truncate px-2 py-1.5">{t.name}</div>
-            </button>
-          ))}
-        </div>
+        <StaffThemePicker
+          themes={themes}
+          value={store?.theme_id ?? null}
+          onChange={(id) => {
+            if (id) void pickTheme(id);
+          }}
+        />
       </Card>
 
       <Card title="Add a product">
