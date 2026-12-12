@@ -95,6 +95,17 @@ function AuthCallback() {
 
     const finishSignIn = async (userId: string) => {
       clearOAuthAttempts();
+      // Signed in from the staff page ("Continue with Google" there): go back
+      // to it. One-shot, and only ever to /staff, so it can't redirect anywhere else.
+      try {
+        if (localStorage.getItem("oak-staff-return") === "1") {
+          localStorage.removeItem("oak-staff-return");
+          navigate({ to: "/staff", replace: true });
+          return;
+        }
+      } catch {
+        // Storage blocked: fall through to the normal landing page.
+      }
       const redirect = await resolvePostAuthRedirect(userId);
       navigate({ ...redirect, replace: true });
     };

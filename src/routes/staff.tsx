@@ -2,7 +2,13 @@ import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { buttonClass, ErrorNote, inputClass } from "@/components/staff/staff-ui";
 import { useSession } from "@/hooks/use-session";
-import { signInWithPassword, signOut } from "@/lib/auth";
+import {
+  sendEmailCode,
+  signInWithGoogle,
+  signInWithPassword,
+  signOut,
+  verifyEmailCode,
+} from "@/lib/auth";
 import { staffLoginEmail } from "@/lib/staff-logins";
 import { isStaffDemo, StaffApiError, staffApi, unlockStaffDemo } from "@/lib/staff-api";
 
@@ -202,6 +208,7 @@ function StaffSignIn({
         >
           {busy ? "Signing in…" : "Sign in"}
         </button>
+        <EmailCodeSignIn onSignedIn={onSignedIn} />
         <p className="text-xs text-neutral-500">
           No password yet? Ask an admin for your setup link.{" "}
           <Link to="/" className="underline">
@@ -209,6 +216,106 @@ function StaffSignIn({
           </Link>
         </p>
       </form>
+    </div>
+  );
+}
+
+/** For a staff account that signs in with an email rather than a staff name
+ *  and password (an admin's own Oakmonte account): a code is emailed, and
+ *  typing it signs in. Never creates an account; /api/staff/me still decides
+ *  whether the account is staff. */
+function EmailCodeSignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const google = async () => {
+    try {
+      localStorage.setItem("oak-staff-return", "1");
+    } catch {
+      // Without storage it still signs in; you just land on the home page.
+    }
+    const { error: googleError } = await signInWithGoogle();
+    if (googleError) setError("Couldn't start Google sign-in.");
+  };
+
+  if (!open) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <button type="button" onClick={() => void google()} className="text-sm underline">
+          Continue with Google
+        </button>
+        <button type="button" onClick={() => setOpen(true)} className="text-sm underline">
+          Sign in with an email code instead
+        </button>
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+    );
+  }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!sent) {
+        const { error: sendError } = await sendEmailCode(email.trim().toLowerCase(), {
+          createUser: false,
+        });
+        if (sendError) setError("Couldn't send a code to that email.");
+        else setSent(true);
+      } else {
+        const { error: verifyError } = await verifyEmailCode(
+          email.trim().toLowerCase(),
+          code.trim(),
+        );
+        if (verifyError) setError("That code isn't right, or it has expired.");
+        else onSignedIn();
+      }
+    } catch {
+      setError("Couldn't reach the server. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2 border-t border-neutral-200 pt-3">
+      <input
+        type="email"
+        autoComplete="email"
+        placeholder="Your Oakmonte email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        disabled={sent}
+        className={inputClass}
+        aria-label="Email"
+      />
+      {sent ? (
+        <input
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          placeholder="Code from the email"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          className={inputClass}
+          aria-label="Email code"
+        />
+      ) : null}
+      <ErrorNote>{error}</ErrorNote>
+      <button
+        type="button"
+        onClick={(e) => void submit(e as unknown as FormEvent)}
+        disabled={busy || !email.trim() || (sent && !code.trim())}
+        className={`${buttonClass} w-full`}
+      >
+        {busy ? "Please wait…" : sent ? "Sign in" : "Email me a code"}
+      </button>
     </div>
   );
 }
