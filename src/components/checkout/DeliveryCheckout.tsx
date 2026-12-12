@@ -139,6 +139,9 @@ export function DeliveryCheckout({
   const [requestToken, setRequestToken] = useState<string | null>(null);
   const [serverItemsKobo, setServerItemsKobo] = useState<number | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
+  // Once a courier is picked the others fold away; "Other delivery options"
+  // opens the list again.
+  const [courierListOpen, setCourierListOpen] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState("");
   // Asked once, up front: buying can be switched on before the payment key is
@@ -731,11 +734,15 @@ export function DeliveryCheckout({
             <div className="flex flex-col gap-2">
               {[...couriers]
                 .sort((a, b) => a.price - b.price)
+                .filter((c) => courierListOpen || !pick || c.serviceCode === chosen)
                 .map((c) => (
                   <button
                     key={c.serviceCode}
                     type="button"
-                    onClick={() => setChosen(c.serviceCode)}
+                    onClick={() => {
+                      setChosen(c.serviceCode);
+                      setCourierListOpen(false);
+                    }}
                     className={`flex items-center justify-between rounded-2xl border-[1.5px] px-4 py-3.5 text-left ${
                       chosen === c.serviceCode
                         ? "border-[#2151f5] bg-[#2151f5]/15"
@@ -749,6 +756,17 @@ export function DeliveryCheckout({
                     <span className="text-[15px]">₦{c.price.toLocaleString()}</span>
                   </button>
                 ))}
+              {!courierListOpen && pick && couriers.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setCourierListOpen(true)}
+                  className="self-start py-1 text-[14px] font-medium text-white/70 underline underline-offset-4"
+                >
+                  {couriers.length === 2
+                    ? "1 other delivery option"
+                    : `${couriers.length - 1} other delivery options`}
+                </button>
+              )}
               {/* A courier carries part of the bag and the seller the rest. */}
               {sellerPart && couriers.some((c) => c.serviceCode !== SELF_SERVICE_CODE) && (
                 <p className="text-[13px] leading-snug text-white/55">
