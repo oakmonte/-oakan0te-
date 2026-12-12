@@ -276,7 +276,18 @@ function RecordRow({ record }: { record: DnsRecord }) {
       <span className="text-xs text-sd-ink-muted">Type</span>
       <span className="font-semibold text-sd-ink">{record.type}</span>
       <span className="text-xs text-sd-ink-muted">Name</span>
-      <span className="font-mono text-sd-ink">{record.name}</span>
+      {record.name === "@" ? (
+        // The mono font's @ reads as a random squiggle; the plain one at size,
+        // with words beside it, is unmistakable.
+        <span className="text-sd-ink">
+          <span className="text-base font-semibold">@</span>
+          <span className="ml-2 text-xs text-sd-ink-muted">
+            the &ldquo;at&rdquo; sign, meaning the domain itself
+          </span>
+        </span>
+      ) : (
+        <span className="font-mono text-sd-ink">{record.name}</span>
+      )}
       <span className="text-xs text-sd-ink-muted">Value</span>
       <button
         type="button"
