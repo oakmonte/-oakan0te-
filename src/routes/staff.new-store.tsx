@@ -1,3 +1,4 @@
+import { withoutApostrophes } from "@/lib/store-name";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -203,7 +204,7 @@ function StaffNewStore() {
               <input
                 required
                 value={form.brand_name}
-                onChange={(e) => set("brand_name")(e.target.value)}
+                onChange={(e) => set("brand_name")(withoutApostrophes(e.target.value))}
                 className={inputClass}
               />
             </label>

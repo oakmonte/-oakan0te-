@@ -1,7 +1,9 @@
-import { Check, ChevronRight, Pencil, Search, X } from "lucide-react";
+import { Check, ChevronRight, MessageCircle, Pencil, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { BackButton } from "@/components/BackButton";
+import { seedDraft } from "@/lib/chat/drafts";
+import { SUPPORT_CHAT_ID } from "@/lib/chat/model";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useActiveStoreId } from "@/hooks/use-own-store";
 import { THEMES, type Theme, type ThemeId } from "./store-themes/types";
@@ -461,6 +463,34 @@ export function StoreThemeSelector() {
               onStickyChange={(next) => void setSticky(theme.id, next)}
             />
           ))}
+        </div>
+
+        {/* For sellers none of the themes fit: straight into Oakmonte Support,
+            which takes text, photos and voice notes, with the request
+            already started so staff see at once what it's about. */}
+        <div className="mt-8 rounded-2xl border border-sd-line bg-sd-elevated p-5">
+          <p className="text-[16px] font-semibold text-sd-ink">
+            Want a storefront made just for you?
+          </p>
+          <p className="mt-1 text-[14px] leading-snug text-sd-ink-muted">
+            If none of these feel like your brand, tell us what you have in mind. Send a voice note,
+            photos of looks you love, or just type it, and we&rsquo;ll design a custom storefront
+            with you.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              seedDraft(
+                SUPPORT_CHAT_ID,
+                "Hi Oakmonte, I'd like a custom storefront for my store. Here's what I have in mind: ",
+              );
+              void navigate({ to: "/messages/$chatId", params: { chatId: SUPPORT_CHAT_ID } });
+            }}
+            className="oak-tap mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-sd-ink text-[15px] font-semibold text-sd-bg active:scale-[0.98]"
+          >
+            <MessageCircle size={17} />
+            Ask for a custom storefront
+          </button>
         </div>
 
         <p className="mt-6 text-center text-[13px] text-sd-ink-faint">

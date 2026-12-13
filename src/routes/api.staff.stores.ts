@@ -1,3 +1,4 @@
+import { withoutApostrophes } from "@/lib/store-name";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import {
@@ -96,7 +97,7 @@ export const Route = createFileRoute("/api/staff/stores")({
         const body = await readJson(request);
         const email = str(body?.email, 254).toLowerCase();
         const clientName = str(body?.client_name, 80);
-        const brand = str(body?.brand_name, 80);
+        const brand = withoutApostrophes(str(body?.brand_name, 80)).trim();
         const phone = str(body?.business_phone, 30);
         const storeType = str(body?.store_type, 20);
         const themeId = str(body?.theme_id, 36);

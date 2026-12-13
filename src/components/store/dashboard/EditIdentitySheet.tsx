@@ -5,6 +5,7 @@ import { LogoEditor } from "@/components/store/LogoEditor";
 import { useFilePicker } from "@/hooks/use-file-picker";
 import { announceStoresChanged, type OwnedStoreSummary } from "@/hooks/use-own-store";
 import { supabase } from "@/lib/integrations/my-supabase/client";
+import { withoutApostrophes } from "@/lib/store-name";
 
 /** Longer than any real brand; short enough to fit a storefront header. */
 const NAME_MAX = 60;
@@ -154,7 +155,7 @@ export function EditIdentitySheet({
           <span className="text-[13px] font-semibold text-sd-ink-muted">Store name</span>
           <input
             value={name}
-            onChange={(e) => setName(e.target.value.slice(0, NAME_MAX))}
+            onChange={(e) => setName(withoutApostrophes(e.target.value).slice(0, NAME_MAX))}
             onKeyDown={(e) => {
               if (e.key === "Enter") void save();
             }}

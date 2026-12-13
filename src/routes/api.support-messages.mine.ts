@@ -55,7 +55,7 @@ export const Route = createFileRoute("/api/support-messages/mine")({
         // Only a photo in the caller's own support folder (storage RLS also
         // stops them uploading anywhere else).
         if (mediaPath && !mediaPath.startsWith(`support/${caller.value.me}/`))
-          return chatError("Invalid photo", 400);
+          return chatError("Invalid file", 400);
         const check = validateBody(input?.body, !mediaPath);
         if (!check.ok || (!check.body && !mediaPath))
           return chatError(check.ok ? "Message is empty" : check.error, 400);

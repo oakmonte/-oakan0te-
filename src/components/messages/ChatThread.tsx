@@ -18,6 +18,7 @@ import type { ThreadController } from "@/lib/chat/use-thread";
 import type { InboxActions } from "@/lib/chat/use-inbox";
 import { ChatHeader, type HeaderMenuAction } from "./ChatHeader";
 import { Composer, type ComposerContext } from "./Composer";
+import { getDraft, setDraft as storeDraft } from "@/lib/chat/drafts";
 import { MessageBubble, type GroupPosition } from "./MessageBubble";
 import { MessageMenu, type MenuAnchor, type MessageAction } from "./MessageMenu";
 import { ImageViewer, PhotoSendPreview } from "./MediaOverlays";
@@ -51,11 +52,12 @@ type Props = {
   privatePriceStoreId?: string | null;
 };
 
-// Drafts survive leaving and re-opening a chat for the session, like every
-// messenger. Not persisted: a half-typed message isn't worth a storage write.
-const drafts = new Map<string, string>();
-
-const SUPPORT_REPLIES = ["I need help with an order", "Report a seller", "Payout question"];
+const SUPPORT_REPLIES = [
+  "I need help with an order",
+  "Report a seller",
+  "Payout question",
+  "I'd like a custom storefront",
+];
 
 type Confirm =
   | { kind: "delete-messages"; messages: ChatMessage[] }
@@ -86,7 +88,7 @@ export function ChatThread({
   const viewport = useVisibleViewport(true);
   const scroller = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [draft, setDraftState] = useState(() => drafts.get(chat.id) ?? "");
+  const [draft, setDraftState] = useState(() => getDraft(chat.id));
   const [context, setContext] = useState<ComposerContext>(null);
   const [contextTarget, setContextTarget] = useState<ChatMessage | null>(null);
   const [focusKey, setFocusKey] = useState(0);
@@ -120,8 +122,7 @@ export function ChatThread({
 
   const setDraft = (value: string) => {
     setDraftState(value);
-    if (value) drafts.set(chat.id, value);
-    else drafts.delete(chat.id);
+    storeDraft(chat.id, value);
   };
 
   const author = useCallback(

@@ -397,14 +397,15 @@ type ReactionInsert = {
   conversation_id: string;
 };
 
-/** A photo for Oakmonte Support: uploaded into the sender's own
+/** A photo or voice note for Oakmonte Support: uploaded into the sender's own
  *  support/<user id>/ folder, then posted like a text message. */
-export async function sendSupportPhoto(
+export async function sendSupportMedia(
   me: string,
   blob: Blob,
   extension: string,
   caption: string,
-  meta: MediaMeta,
+  meta: Record<string, unknown>,
+  failMessage: string,
 ): Promise<SupportMessageRow> {
   const path = `support/${me}/${crypto.randomUUID()}.${extension}`;
   const { error } = await chatDb.storage
@@ -413,10 +414,27 @@ export async function sendSupportPhoto(
   if (error) throw new ChatError(error.message || "Upload failed");
   const { message } = await chatRequest<{ message: SupportMessageRow }>(
     "/api/support-messages/mine",
-    "Your photo could not be sent. Please try again.",
+    failMessage,
     { method: "POST", body: JSON.stringify({ body: caption, mediaPath: path, meta }) },
   );
   return message;
+}
+
+export function sendSupportPhoto(
+  me: string,
+  blob: Blob,
+  extension: string,
+  caption: string,
+  meta: MediaMeta,
+): Promise<SupportMessageRow> {
+  return sendSupportMedia(
+    me,
+    blob,
+    extension,
+    caption,
+    meta,
+    "Your photo could not be sent. Please try again.",
+  );
 }
 
 /* ---------- media ---------- */

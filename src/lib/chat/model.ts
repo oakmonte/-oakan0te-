@@ -8,6 +8,21 @@ import type { InboxRow, MessageKind, MessageRow, ReactionRow } from "./db";
 
 export const SUPPORT_CHAT_ID = "support";
 
+const AUDIO_PATH = /\.(m4a|mp4|webm|ogg|mp3|aac)$/i;
+
+/** support_messages has no kind column: a row with no media is text, one
+ *  whose meta says audio (or whose file is audio) is a voice note, and any
+ *  other media is a photo. */
+export function supportMessageKind(row: {
+  media_path: string | null;
+  media_meta: Json | null;
+}): "text" | "image" | "audio" {
+  if (!row.media_path) return "text";
+  const meta = row.media_meta as { kind?: unknown } | null;
+  if (meta?.kind === "audio" || AUDIO_PATH.test(row.media_path)) return "audio";
+  return "image";
+}
+
 export type ChatKind = "direct" | "self" | "support";
 
 export type ChatPeer = {

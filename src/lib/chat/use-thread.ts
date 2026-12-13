@@ -6,6 +6,7 @@ import { prepareImage, type VoiceRecording } from "./media";
 import {
   fromMessageRow,
   summariseReactions,
+  supportMessageKind,
   type Chat,
   type ChatMessage,
   type ReactionSummary,
@@ -564,18 +565,28 @@ function upsert(list: ChatMessage[], message: ChatMessage): ChatMessage[] {
 const NOOP = async () => undefined;
 
 function fromSupportRow(row: SupportMessageRow, me: string): ChatMessage {
-  const media = row.media_meta as { width?: unknown; height?: unknown } | null | undefined;
+  const media = row.media_meta as
+    | { width?: unknown; height?: unknown; duration?: unknown; waveform?: unknown }
+    | null
+    | undefined;
+  const kind = supportMessageKind(row);
   return {
     id: row.id,
     conversationId: "support",
     senderId: row.sender === "user" ? me : "support",
-    kind: row.media_path ? "image" : "text",
+    kind,
     body: row.body || null,
     mediaPath: row.media_path ?? null,
-    meta: {
-      ...(typeof media?.width === "number" ? { width: media.width } : {}),
-      ...(typeof media?.height === "number" ? { height: media.height } : {}),
-    },
+    meta:
+      kind === "audio"
+        ? {
+            ...(typeof media?.duration === "number" ? { duration: media.duration } : {}),
+            ...(Array.isArray(media?.waveform) ? { waveform: media.waveform as number[] } : {}),
+          }
+        : {
+            ...(typeof media?.width === "number" ? { width: media.width } : {}),
+            ...(typeof media?.height === "number" ? { height: media.height } : {}),
+          },
     replyToId: null,
     forwarded: false,
     editedAt: null,
@@ -756,6 +767,57 @@ export function useSupportThread(
     [me],
   );
 
+  // Voice notes: same path as photos -- into the caller's own support/
+  // folder, then posted with meta.kind "audio" so both sides know to play it.
+  const sendVoice = useCallback(
+    async (recording: VoiceRecording) => {
+      if (!me) return;
+      const id = `local-${crypto.randomUUID()}`;
+      const meta = { kind: "audio", duration: recording.duration, waveform: recording.waveform };
+      const optimistic: ChatMessage = {
+        ...fromSupportRow(
+          {
+            id,
+            user_id: me,
+            body: "",
+            sender: "user",
+            created_at: new Date().toISOString(),
+            media_path: null,
+            media_meta: null,
+          },
+          me,
+        ),
+        kind: "audio",
+        meta: { duration: recording.duration, waveform: recording.waveform },
+        localUrl: URL.createObjectURL(recording.blob),
+        status: "sending",
+      };
+      setMessages((current) => [...current, optimistic]);
+      try {
+        const saved = await api.sendSupportMedia(
+          me,
+          recording.blob,
+          recording.extension,
+          "",
+          meta,
+          "Your voice note could not be sent. Please try again.",
+        );
+        const message = fromSupportRow(saved, me);
+        setMessages((current) =>
+          current
+            .filter((m) => m.id !== message.id)
+            .map((m) => (m.id === id ? { ...message, localUrl: m.localUrl } : m)),
+        );
+      } catch {
+        setMessages((current) =>
+          current.map((m) => (m.id === id ? { ...m, status: "failed" } : m)),
+        );
+        optionsRef.current.onError?.("Your voice note could not be sent. Please try again.");
+      }
+    },
+    [me],
+  );
+
   return {
     messages,
     reactions: {},
@@ -766,7 +828,7 @@ export function useSupportThread(
     loadingOlder: false,
     capabilities: {
       media: true,
-      voice: false,
+      voice: true,
       react: false,
       reply: false,
       edit: false,
@@ -779,7 +841,7 @@ export function useSupportThread(
     loadAll: NOOP,
     sendText,
     sendImages,
-    sendVoice: NOOP,
+    sendVoice,
     retry: async (id) => {
       const text = pending.current.get(id);
       if (text) await send(id, text);

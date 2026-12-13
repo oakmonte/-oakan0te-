@@ -2,6 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { BackButton } from "@/components/BackButton";
 import { buttonClass, ErrorNote, inputClass } from "@/components/staff/staff-ui";
+import { supportMessageKind } from "@/lib/chat/model";
+import type { Json } from "@/lib/integrations/my-supabase/types";
 import { staffApi, when } from "@/lib/staff-api";
 
 // One support thread, and a reply as Oakmonte Support. The user sees it in
@@ -26,6 +28,8 @@ type Message = {
   sender: "user" | "support";
   created_at: string;
   media_url: string | null;
+  media_path: string | null;
+  media_meta: Json | null;
 };
 
 function StaffThread() {
@@ -124,7 +128,10 @@ function StaffThread() {
                 m.sender === "support" ? "bg-emerald-900 text-white" : "bg-stone-100"
               }`}
             >
-              {m.media_url ? (
+              {m.media_url && supportMessageKind(m) === "audio" ? (
+                // A voice note from the user (support chat records them now).
+                <audio src={m.media_url} controls preload="metadata" className="mb-1 max-w-full" />
+              ) : m.media_url ? (
                 <a href={m.media_url} target="_blank" rel="noreferrer">
                   <img
                     src={m.media_url}

@@ -1,3 +1,4 @@
+import { hasApostrophe, withoutApostrophes } from "@/lib/store-name";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { queueShowcase } from "@/lib/showcase-handoff";
 import { useEffect, useState, type FormEvent } from "react";
@@ -46,6 +47,8 @@ function NameYourStorePage() {
   const { userId, checking } = useRequireSession();
   usePrefetchNextStep("seller", "/name-your-store");
   const [brandName, setBrandName] = useState("");
+  // Shown once someone types an apostrophe, which is dropped as they type.
+  const [apostropheNote, setApostropheNote] = useState(false);
   const [businessEmail, setBusinessEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -223,10 +226,18 @@ function NameYourStorePage() {
           autoFocus
           autoComplete="organization"
           value={brandName}
-          onChange={(e) => setBrandName(e.target.value)}
+          onChange={(e) => {
+            if (hasApostrophe(e.target.value)) setApostropheNote(true);
+            setBrandName(withoutApostrophes(e.target.value));
+          }}
           placeholder={isBrand ? "My Brand" : "My Store"}
           className="w-full rounded-full border border-brand-text/25 bg-transparent px-5 py-3.5 text-sm placeholder:text-brand-text/40 focus:outline-none focus:border-brand-accent transition-colors"
         />
+        {apostropheNote && (
+          <p className="px-2 text-left text-[11px] text-brand-text/60">
+            Store names can&rsquo;t have apostrophes, since your web address is made from the name.
+          </p>
+        )}
         {/* Store-link preview, hidden on Diadem's call. It was added because
             the handle used to be derived silently, so a name of only symbols
             became "store-x7k2p9" without the user ever seeing it.

@@ -9,7 +9,7 @@ import {
   type SupportMessageRow,
 } from "./db";
 import * as api from "./api";
-import { SUPPORT_CHAT_ID, sortChats, type Chat } from "./model";
+import { SUPPORT_CHAT_ID, sortChats, supportMessageKind, type Chat } from "./model";
 
 export type InboxStatus = "loading" | "ready" | "signed-out" | "unavailable" | "error";
 
@@ -32,7 +32,7 @@ function supportChat(last: SupportMessageRow | null, me: string | null): Chat {
       ? {
           id: last.id,
           mine: last.sender === "user" && last.user_id === me,
-          kind: "text",
+          kind: supportMessageKind(last),
           body: last.body,
           meta: {},
           deleted: false,
