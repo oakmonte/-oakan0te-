@@ -58,7 +58,13 @@ export function BackgroundUploadToast() {
       ))}
       {errors.map((u) => (
         <Pill key={u.id}>
-          <span className="truncate">Couldn't upload {u.label}</span>
+          {/* The reason is what tells a seller (and us, from their
+              screenshot) what to do: signed out, wrong file, no store,
+              connection. Without it every failure looks the same. */}
+          <span className="min-w-0 flex flex-col leading-tight">
+            <span className="truncate">Couldn't upload {u.label}</span>
+            {u.error && <span className="text-xs opacity-75 line-clamp-2">{u.error}</span>}
+          </span>
           <button
             type="button"
             onClick={() => retryBackgroundUpload(u.id)}
