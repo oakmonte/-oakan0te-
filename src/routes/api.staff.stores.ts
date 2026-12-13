@@ -29,16 +29,19 @@ const STORE_TYPES = new Set(["Brand", "Vendor", "Tailor", "Artist"]);
 /** Same rules as name-your-store's slugify, so a staff-made handle looks like
  *  one a seller would have got. */
 function slugify(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/(^-|-$)/g, "")
-    .slice(0, 40);
+  return (
+    value
+      .trim()
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/\p{M}/gu, "")
+      .replace(/[^a-z0-9\s-]/g, "")
+      // "Ebenezer Collective" -> ebenezercollective: words join, no hyphen.
+      .replace(/\s+/g, "")
+      .replace(/-+/g, "-")
+      .replace(/(^-|-$)/g, "")
+      .slice(0, 40)
+  );
 }
 
 // No 0/O, 1/l/I: a password read aloud or copied from a chat survives intact.

@@ -29,7 +29,8 @@ function slugify(value: string) {
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
+    // "Ebenezer Collective" -> ebenezercollective: words join, no hyphen.
+    .replace(/\s+/g, "")
     .replace(/-+/g, "-")
     .replace(/(^-|-$)/g, "");
 
