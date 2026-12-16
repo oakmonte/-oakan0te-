@@ -8,9 +8,7 @@ the page name.
 Build, signing and push setup live in `native/README.md`. Listing art lives in
 `native/play-listing/`. This file covers the Play Console side and the Data safety answers.
 
-**The long pole:** a personal account can't publish to production until **12 testers** have
-stayed opted in to a **closed test** for **14 days in a row**. Get a closed test live as early as
-you can. Everything else fits inside those two weeks.
+**Start recruiting early.** Personal accounts created after November 13, 2023 need **12 testers** opted in to a **closed test** for **14 continuous days** before applying for production access.
 
 ---
 
@@ -59,8 +57,8 @@ Tags: **[Diadem]** = you, in a browser or on your phone. **[Claude]** = code or 
 4. **[Claude] After the first upload, fill in `assetlinks.json`.**
    - Diadem copies the **App signing key certificate → SHA-256** from **Test and release → App
      integrity → App signing** and pastes it in chat.
-   - Claude puts it in `public/.well-known/assetlinks.json`. `sha256_cert_fingerprints` is empty
-     today, so passkeys can't work in the Play build until this lands.
+   - Codex adds it to `public/.well-known/assetlinks.json`. The local debug fingerprint is present.
+     Verify passkeys from a Play-signed installation after adding the Play fingerprint.
    - Also add the upload-key SHA-256 if you side-load release builds for testing. Those builds are
      signed by the upload key, not by Google.
    - Then deploy and check https://oakmonte.store/.well-known/assetlinks.json.
@@ -134,10 +132,7 @@ Tags: **[Diadem]** = you, in a browser or on your phone. **[Claude]** = code or 
      update.
 
 10. **[Diadem] Ads → "No, my app does not contain ads".**
-    - Verified: there are no ad or analytics SDKs anywhere. A grep for admob, adsbygoogle, gtag,
-      GTM, Meta pixel, PostHog, Sentry, Mixpanel, Amplitude, Hotjar, Clarity, Plausible, Umami and
-      `@vercel/analytics` matched only ordinary words in code comments ("plausible", "amplitude").
-      `android/app/build.gradle` has no `play-services-ads` or `firebase-analytics`.
+    - The Android build has no ad SDK or Firebase Analytics SDK. The site includes PostHog product analytics that runs when configured. Verify the production configuration for Data safety.
     - **Advertising ID:** answer **No**.
     - [Claude] After the first release build, check the merged manifest for
       `com.google.android.gms.permission.AD_ID`. If a dependency added it, add a
@@ -193,7 +188,7 @@ Tags: **[Diadem]** = you, in a browser or on your phone. **[Claude]** = code or 
       - This is a judgement call: Oakmonte does hold sale proceeds until it releases payouts. If
         Play rejects it, the nearest option is "Payments and transfers → Mobile payments and
         digital wallets". Diadem to confirm.
-    - **Health apps:** "My app does not have any health features".
+    - **Health apps:** Confirm the legacy fit flow and complete the declaration based on the submitted app.
     - **Government apps:** No. **News apps:** No. **COVID-19 apps:** not applicable.
     - **Data deletion:** in Data safety (step 13).
     - **Play Billing** isn't needed. Physical goods are exempt from Google Play billing
@@ -225,7 +220,7 @@ Tags: **[Diadem]** = you, in a browser or on your phone. **[Claude]** = code or 
 
 ### Weeks 1–3: during the 14 days
 
-17. **[Claude] Fix the blockers in §3** (account deletion, UGC reporting, privacy-policy
+17. **[Codex] Fix the remaining blockers** (media cleanup, UGC reporting, privacy-policy
     processors). The app content declarations have to be true when Google reviews the production
     application.
 18. **[Diadem] Push updates to the closed track** whenever something changes. Bump `versionCode`
@@ -293,7 +288,7 @@ Definitions that matter here:
 |---|---|
 | Does your app collect or share any of the required user data types? | **Yes** |
 | Is all user data encrypted in transit? | **Yes**: the WebView loads `https://oakmonte.store` (`capacitor.config.ts`). There's no `usesCleartextTraffic` or network-security override in `android/app/src/main`. Supabase, Bunny, Paystack, Shipbubble, Google and FCM are all HTTPS. |
-| Do you provide a way for users to request that their data is deleted? | **Yes**: in-app at **Settings → Delete account** (`src/routes/settings.tsx` → `src/routes/api.account.delete.ts`), on the web at `https://oakmonte.store/data-deletion`, and by email. **Only once the §3 deletion bugs are fixed.** |
+| Do you provide a way for users to request that their data is deleted? | **Yes**: in-app at **Settings → Delete account** (`src/routes/settings.tsx` → `src/routes/api.account.delete.ts`), on the web at `https://oakmonte.store/data-deletion`, and by email. See §3 for the remaining media cleanup work. |
 | Account creation | "Username and password" plus "OAuth" (Google, Apple). Passkeys also exist. |
 | Delete-account URL | `https://oakmonte.store/data-deletion` |
 
@@ -317,7 +312,7 @@ communications · **FP** Fraud prevention, security and compliance.
 | **Financial info: Purchase history** | Yes | Optional | AF | `orders`, `order_items`, `order_payments`, `order_events`. Required only for people who buy or sell. |
 | **Financial info: Other financial info** | Yes | Optional (sellers who want payouts) | AF, FP | `store_payout_accounts` (bank name, account number, account name; plain text by decision). Sent to Paystack for name resolution and transfers (`src/lib/payouts.server.ts:69-94`). |
 | Credit score | No | — | — | |
-| **Health and fitness** | No | — | — | Body measurements and a full-body photo (`fit_profiles`, `src/routes/find-your-fit.tsx:836-848`) exist only in the creator and curator onboarding flows, not in the seller flow (`FLOWS.seller`). Diadem to confirm those flows can't be reached on sellers-only. If they can, declare **Health info: Optional, AF**. |
+| **Health and fitness** | Open | — | — | The authenticated legacy `/find-your-fit` route can collect body measurements and a body photo. Confirm what the submitted app exposes before completing the form. |
 | **Messages: Other in-app messages** | Yes | Optional | AF | `messages` table and `support_messages`. Message bodies are plain text by decision. Notification previews (sender name plus the first 100 characters, or "Photo" / "Voice note") go through Google FCM (`src/lib/push.server.ts:204-275`). FCM is a service provider, so not shared. |
 | Messages: Emails, SMS | No | — | — | |
 | **Photos and videos: Photos** | Yes | Optional | AF | Product, store-piece and theme images go to Bunny Storage (`src/routes/api.products.upload-image.ts:28-30`). Avatars go to Supabase `avatars`. Chat photos go to Supabase `chat-media` (`src/lib/chat/db.ts:250`). The app uses the camera and photo picker. There is no storage permission. |
@@ -328,7 +323,7 @@ communications · **FP** Fraud prevention, security and compliance.
 | Calendar, Contacts | No | — | — | |
 | **App activity: Other user-generated content** | Yes | Optional | AF | Store bio, product listings, post captions, reviews or offers, follows. |
 | App activity: In-app search history | No | — | — | Place-autocomplete queries are passed through to Google and not stored (`src/routes/api.places.autocomplete.ts`), so they're ephemeral. Diadem to confirm product search isn't logged. |
-| App activity: App interactions, Installed apps, Other actions | No | — | — | No analytics SDK. No view or impression tracking table found. Diadem to confirm the "insights" lane isn't live on sellers-only. |
+| App activity: App interactions, Installed apps, Other actions | Review | — | — | When enabled, PostHog collects pageviews and interaction events. Check the production event types and purposes. |
 | Web browsing history | No | — | — | |
 | **App info and performance** (crash logs, diagnostics) | **No** | — | — | `src/lib/error-capture.ts` keeps the last error **in memory** for `server.ts` and sends nothing. `src/lib/lovable-error-reporting.ts` only calls `window.__lovableEvents` / `__lovableReportRuntimeError`, which exist only inside the Lovable editor preview. Production loads no lovable.js (checked `__root.tsx`; its only external origins are Google Fonts). Server-side `console.error` ends up in Vercel runtime logs, which are server logs, not device data. |
 | **Device or other IDs** | Yes | Optional (only if notifications are allowed) | AF | The FCM registration token is stored in `push_devices` (`supabase/migrations/20261201120000_push_devices.sql`, `src/routes/api.push.devices.ts`). The FCM SDK also creates a Firebase installation ID ([Firebase disclosure](https://firebase.google.com/docs/android/play-data-disclosure)). |
@@ -350,8 +345,7 @@ communications · **FP** Fraud prevention, security and compliance.
 | Jamendo, ccMixter, Wikimedia | Search terms only, from our server | `src/lib/sound-providers/` |
 | Instagram, Shopify, Bumpa | OAuth tokens (encrypted with `encryptField`), catalogue import. Seller opt-in | `api.instagram.*`, `api.shopify.*`, `api.bumpa.connect.ts` |
 
-**Not present:** ad SDKs, analytics (Vercel Analytics or Speed Insights, PostHog, gtag/GTM, Meta
-pixel), and crash reporters (Sentry, Crashlytics).
+**Analytics:** The site includes PostHog for product analytics, gated on deployment configuration. Confirm whether production sends these events and update Data safety and the privacy policy accordingly.
 
 ### 2.4 Privacy-policy gaps to close before submitting [Claude]
 
@@ -372,56 +366,15 @@ The Data safety form and the privacy policy must agree.
 
 ## 3. Blockers found in the code
 
-**3.1 Account deletion probably fails for anyone who has an order.** (Play requires deleting
-everything you declare, [account deletion
-policy](https://support.google.com/googleplay/android-developer/answer/13327111).)
+Reviewed 2026-12-16. See the [native launch audit](LAUNCH-STATUS.md) for shared items, owners and device checks.
 
-The comment in `src/routes/api.account.delete.ts` lists the "NO ACTION" foreign keys as of
-2026-09-16, before orders existed. The later migration `20261007120000_orders_checkout.sql` added:
+**3.1 Account deletion with order history is fixed in code.** Migration `20261204120000` retains orders and payout records while clearing foreign keys that blocked deletion. The deletion route clears unpaid seller orders and holds deletion while a paid or shipped order or an owed seller payout remains. The application database lists the migration as applied. Test deletion for a disposable buyer and seller with completed orders and verify the hold for an active seller order. The public `/data-deletion` route already exists. [Google Play account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111)
 
-- `orders.store_id → stores(id)` with no `on delete` (line 43), and the same for
-  `payout_ledger.store_id` (line 101).
-  - Deleting a **seller who has ever had an order, even an unpaid one**, cascades
-    profile → stores, hits that FK, and returns 500 "Could not delete account".
-- `orders.buyer_id → auth.users(id)` with no `on delete` (line 40). Also
-  `order_payments.confirmed_by` (line 88).
-  - For a **buyer with an order**, the profile (and with it their messages) is deleted first.
-  - Then `auth.admin.deleteUser` fails, leaving a half-deleted account. `push_devices` and
-    `buyer_addresses` survive, because they cascade from `auth.users`.
+**3.2 Media cleanup is open.** Deletion does not remove uploaded files from Supabase or Bunny. Implement cleanup and align the retention promises with how deletion, shared content and financial records are handled.
 
-Before fixing, confirm against the live DB with the `information_schema` query the route's
-comment describes. The fix is a migration plus a code change:
+**3.3 Public reporting and staff review are open.** Messages already support reporting and blocking. Add public reporting for feed posts, products and storefronts, plus a staff queue. Verify terms acceptance and ongoing moderation. [Google Play UGC policy](https://support.google.com/googleplay/android-developer/answer/9876937)
 
-- Anonymise rather than delete orders: set `buyer_id` to null; detach or soft-delete the store,
-  or make `store_id` nullable.
-- This matches `data-deletion.tsx`'s promise to keep order and payout records for 6 years.
-
-**3.2 Deletion leaves media behind.** The route says so itself ("Not handled: files already
-sitting in the … storage buckets"). Left behind:
-
-- Supabase `avatars` and `chat-media`
-- Bunny Storage images and Bunny Stream videos
-
-Play's policy says to delete from service providers too. Either delete them in the route or
-state a retention or cleanup window in the privacy policy.
-
-**3.3 No in-app "Report" for public content.** Play's [UGC
-policy](https://support.google.com/googleplay/android-developer/answer/9876937) requires:
-
-- reporting of objectionable content **and users**
-- blocking for one-to-one interaction
-- ongoing moderation
-- terms the user accepts before posting
-
-Current state:
-
-- Messages have report and block (`message_reports`, `user_blocks`, `src/components/messages/MessageMenu.tsx`).
-- Sign-up links the Terms (`AuthPanel.tsx:831`).
-- I found **no report action on feed videos, posts, products or stores**. Add a "Report"
-  option (for example into `message_reports`, or a new `content_reports` table with RLS) before
-  applying for production.
-
-**3.4 `assetlinks.json` has no fingerprints yet.** See step 4.
+**3.4 Android passkey association is partially configured.** The debug certificate is in `assetlinks.json`. Add the Play app-signing fingerprint after the first upload. Add the upload-key fingerprint if sideload testing uses that signature. Verify first from a Play-signed build.
 
 ---
 
