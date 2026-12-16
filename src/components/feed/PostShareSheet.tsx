@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
+import { ReportContentButton } from "@/components/ReportContentButton";
 import {
   cancelOfflineSave,
   dismissOfflineSaveError,
@@ -357,6 +358,13 @@ export function PostShareSheet({
                       }}
                     />
                   </div>
+                )}
+                {!manage && (
+                  <ReportContentButton
+                    kind="post"
+                    targetId={post.postId}
+                    className="flex min-h-14 w-full items-center gap-3.5 border-t border-chat-border px-4 py-2.5 text-left text-[16px]"
+                  />
                 )}
                 {canNativeShare && url && (
                   <div className="border-t border-chat-border">

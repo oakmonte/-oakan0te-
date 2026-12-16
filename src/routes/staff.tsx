@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   Activity,
+  Flag,
   Inbox as InboxIcon,
   MoreHorizontal,
   Search,
@@ -55,6 +56,7 @@ const TABS: Tab[] = [
     icon: ShieldAlert,
     exact: false,
   },
+  { to: "/staff/reports", label: "Content reports", short: "Reports", icon: Flag, exact: false },
   { to: "/staff/signals", label: "Signals", short: "Signals", icon: Activity, exact: false },
 ];
 const ADMIN_TABS: Tab[] = [
