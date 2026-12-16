@@ -1850,7 +1850,7 @@ export function CollectionsGrid({
   const { catalog, loading } = useStorefrontCatalog(storeId);
   const searchQuery = useContext(StorefrontSearchContext)?.query ?? "";
   const columns = editing?.columns ?? 2;
-  const plain = editing?.plainTiles ?? false;
+  const plain = editing?.plainTiles ?? true;
   // A collection opened as its own page, with the storefront's look read off
   // this grid at the moment it opened (see readStorefrontLook).
   const rootRef = useRef<HTMLDivElement>(null);

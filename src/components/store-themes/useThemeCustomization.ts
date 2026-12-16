@@ -46,7 +46,11 @@ function splitText(raw: unknown): { text: ThemeTextEdits } & Extras {
     _desktopHero: _oldHero,
     _hero: hero,
     _columns: columns,
-    _plain: plain,
+    // _plain is the old key: until 2026-12-16 every save wrote it, false
+    // unless the seller took the cards off, so false says nothing about
+    // wanting cards. Read off and dropped; the pick lives in _cards now.
+    _plain: _oldPlain,
+    _cards: cards,
     _slideshowCrops: slideshowCrops,
     _slideshowAspectRatio: ratio,
     _tileCrops: tileCrops,
@@ -57,7 +61,8 @@ function splitText(raw: unknown): { text: ThemeTextEdits } & Extras {
     // Floating cards unless the seller picked the slideshow.
     desktopHero: (hero === "banner" ? "banner" : "cards") as DesktopHero,
     columns: columns === 1 ? 1 : 2,
-    plainTiles: plain === true,
+    // No cards unless the seller picked cards (see ThemeEditState.plainTiles).
+    plainTiles: cards !== true,
     slideshowCrops: (slideshowCrops ?? {}) as ThemeImageCrops,
     slideshowAspectRatio: typeof ratio === "number" ? ratio : null,
     tileCrops: (tileCrops ?? {}) as ThemeImageCrops,
@@ -69,7 +74,7 @@ function joinText(state: ThemeEditState) {
     ...state.text,
     _hero: state.desktopHero,
     _columns: state.columns,
-    _plain: state.plainTiles,
+    _cards: !state.plainTiles,
     _slideshowCrops: state.slideshowCrops,
     _slideshowAspectRatio: state.slideshowAspectRatio,
     _tileCrops: state.tileCrops,

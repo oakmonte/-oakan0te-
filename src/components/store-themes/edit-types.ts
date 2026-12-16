@@ -82,8 +82,8 @@ export type ThemeEditState = {
   columns: 1 | 2;
   // Product and collection tiles without their card (the tinted box and
   // padding around photo + text), the way most shops show them: just the
-  // photo, then a bigger name and price. Off by default -- the card is our
-  // look; this is for sellers who'd rather not have it (Diadem, 2026-12-09).
+  // photo, then a bigger name and price. ON by default since 2026-12-16
+  // (Diadem: "no cards should now be the default"); cards are the option.
   plainTiles: boolean;
   // Pin the blocks that sit below the collections/products grid (which ones
   // depends on layoutId) to the bottom of the screen, so a large catalogue
@@ -113,7 +113,7 @@ export function createInitialEditState(): ThemeEditState {
     // only ever means "the seller removed this".
     hiddenBlocks: [],
     columns: 2,
-    plainTiles: false,
+    plainTiles: true,
     stickyBottom: null,
     // Floating cards by default (Diadem, 2026-11-26); the slideshow is the
     // option.
