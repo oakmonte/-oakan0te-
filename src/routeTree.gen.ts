@@ -45,6 +45,7 @@ import { Route as StaffRouteImport } from './routes/staff'
 import { Route as StaffOpenRouteImport } from './routes/staff-open'
 import { Route as StaffSetupRouteImport } from './routes/staff-setup'
 import { Route as StoreRouteImport } from './routes/store'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as SwitchingRolesRouteImport } from './routes/switching-roles'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WelcomeRouteImport } from './routes/welcome'
@@ -363,6 +364,11 @@ const StaffSetupRoute = StaffSetupRouteImport.update({
 const StoreRoute = StoreRouteImport.update({
   id: '/store',
   path: '/store',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SwitchingRolesRoute = SwitchingRolesRouteImport.update({
@@ -1111,6 +1117,7 @@ export interface FileRoutesByFullPath {
   '/staff-open': typeof StaffOpenRoute
   '/staff-setup': typeof StaffSetupRoute
   '/store': typeof StoreRouteWithChildren
+  '/support': typeof SupportRoute
   '/switching-roles': typeof SwitchingRolesRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
@@ -1285,6 +1292,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/staff-open': typeof StaffOpenRoute
   '/staff-setup': typeof StaffSetupRoute
+  '/support': typeof SupportRoute
   '/switching-roles': typeof SwitchingRolesRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
@@ -1462,6 +1470,7 @@ export interface FileRoutesById {
   '/staff-open': typeof StaffOpenRoute
   '/staff-setup': typeof StaffSetupRoute
   '/store': typeof StoreRouteWithChildren
+  '/support': typeof SupportRoute
   '/switching-roles': typeof SwitchingRolesRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
@@ -1641,6 +1650,7 @@ export interface FileRouteTypes {
     | '/staff-open'
     | '/staff-setup'
     | '/store'
+    | '/support'
     | '/switching-roles'
     | '/terms'
     | '/welcome'
@@ -1815,6 +1825,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/staff-open'
     | '/staff-setup'
+    | '/support'
     | '/switching-roles'
     | '/terms'
     | '/welcome'
@@ -1991,6 +2002,7 @@ export interface FileRouteTypes {
     | '/staff-open'
     | '/staff-setup'
     | '/store'
+    | '/support'
     | '/switching-roles'
     | '/terms'
     | '/welcome'
@@ -2169,6 +2181,7 @@ export interface RootRouteChildren {
   StaffOpenRoute: typeof StaffOpenRoute
   StaffSetupRoute: typeof StaffSetupRoute
   StoreRoute: typeof StoreRouteWithChildren
+  SupportRoute: typeof SupportRoute
   SwitchingRolesRoute: typeof SwitchingRolesRoute
   TermsRoute: typeof TermsRoute
   WelcomeRoute: typeof WelcomeRoute
@@ -2504,6 +2517,13 @@ declare module '@tanstack/react-router' {
       path: '/store'
       fullPath: '/store'
       preLoaderRoute: typeof StoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/switching-roles': {
@@ -3749,6 +3769,7 @@ const rootRouteChildren: RootRouteChildren = {
   StaffOpenRoute: StaffOpenRoute,
   StaffSetupRoute: StaffSetupRoute,
   StoreRoute: StoreRouteWithChildren,
+  SupportRoute: SupportRoute,
   SwitchingRolesRoute: SwitchingRolesRoute,
   TermsRoute: TermsRoute,
   WelcomeRoute: WelcomeRoute,
