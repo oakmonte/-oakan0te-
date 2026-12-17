@@ -19,35 +19,37 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * sign-in to come back.
  */
 const site = (process.env.CAP_SERVER_URL || "https://oakmonte.store").replace(/\/+$/, "");
+const bundledAndroid = process.env.CAP_BUNDLED_ANDROID === "1";
 
 const config: CapacitorConfig = {
   // Permanent: Google Play and the App Store key the listing to it.
   appId: "store.oakmonte.app",
   appName: "Oakmonte",
-  // Only the offline page lives here (see native/www/README.md).
-  webDir: "native/www",
+  webDir: bundledAndroid ? "dist/android" : "native/www",
   // Lets the server and analytics tell the app from a browser tab. Not
   // matched by isInAppBrowser (src/lib/in-app-browser.ts).
   appendUserAgent: "OakmonteApp",
   backgroundColor: "#ffffff",
-  server: {
-    // Origin only: Capacitor turns this into the native bridge's allowed
-    // origin, and a path here would be an invalid origin rule.
-    url: site,
-    // Same start page as the installed web app (manifest.webmanifest).
-    // iOS refuses to start (exit(1), no crash report) unless a local file
-    // exists at webDir + this path: native/www/welcome/index.html. Rename it
-    // if this ever changes.
-    appStartPath: "/welcome",
-    // Shown only when the page itself can't be fetched (no connection on the
-    // very first launch, before the service worker has saved anything). HTTP
-    // errors render the site's own error pages; see MainActivity.java.
-    errorPath: "app-offline.html",
-    // Deliberately empty. Every host listed here is also granted the native
-    // bridge (Capacitor adds it to the bridge's allowed origins), so payment
-    // pages stay in the app through MainActivity's navigation rules instead.
-    allowNavigation: [],
-  },
+  server: bundledAndroid
+    ? { androidScheme: "https", allowNavigation: [] }
+    : {
+        // Origin only: Capacitor turns this into the native bridge's allowed
+        // origin, and a path here would be an invalid origin rule.
+        url: site,
+        // Same start page as the installed web app (manifest.webmanifest).
+        // iOS refuses to start (exit(1), no crash report) unless a local file
+        // exists at webDir + this path: native/www/welcome/index.html. Rename it
+        // if this ever changes.
+        appStartPath: "/welcome",
+        // Shown only when the page itself can't be fetched (no connection on the
+        // very first launch, before the service worker has saved anything). HTTP
+        // errors render the site's own error pages; see MainActivity.java.
+        errorPath: "app-offline.html",
+        // Deliberately empty. Every host listed here is also granted the native
+        // bridge (Capacitor adds it to the bridge's allowed origins), so payment
+        // pages stay in the app through MainActivity's navigation rules instead.
+        allowNavigation: [],
+      },
   // android.webContentsDebuggingEnabled is left at Capacitor's default: on for
   // debug builds (chrome://inspect works), off for release.
   plugins: {

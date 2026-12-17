@@ -1,5 +1,11 @@
 {
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts", "eslint.config.js"],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vite.config.ts",
+    "vite.android.config.ts",
+    "eslint.config.js"
+  ],
   // Tests import from "bun:test", whose types would need @types/bun as a
   // dependency. They're verified by actually running (`bun run test`), which
   // catches a renamed field or changed signature the same way tsc would —

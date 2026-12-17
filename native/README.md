@@ -12,6 +12,22 @@ web app.
 
 Native-only code in `src/` runs behind `isNativeApp()` (`src/lib/native/platform.ts`).
 
+## Bundled Android test build
+
+```powershell
+powershell -ExecutionPolicy Bypass -File native\scripts\build-debug.ps1 -Bundled -SkipInstall
+```
+
+This builds a standalone client from `src/native-app/` and packages it in the existing
+Android app. Capacitor opens the APK's local entry point. Oakmonte's public catalogue,
+email sign-in, and the signed-in seller's product and order lists use the existing
+Supabase project. The bag is local to the Android install. Enter a storefront handle or
+paste an Oakmonte shop link in the Shop tab.
+
+This build supports viewing products, storefronts, and orders. Product editing,
+checkout, social sign-in, and the other seller tools are pending. The bundled build uses
+the same application ID and debug signing key as the existing Android debug build.
+
 All scripts run from the repo root in PowerShell:
 `powershell -ExecutionPolicy Bypass -File native\scripts\<name>.ps1`
 
@@ -25,9 +41,9 @@ All scripts run from the repo root in PowerShell:
 3. The Android SDK lives in `%LOCALAPPDATA%\Android\Sdk` (platform-tools/`adb` included).
    Opening Android Studio once sets it up; on Diadem's laptop it was installed from the
    command-line tools instead, and Gradle downloads the platform and build tools it needs.
-3. On the phone: Settings -> About phone -> tap **Build number** 7 times -> back to
+4. On the phone: Settings -> About phone -> tap **Build number** 7 times -> back to
    Settings -> System -> **Developer options** -> turn on **USB debugging**.
-4. Plug the phone in, accept the "Allow USB debugging?" prompt, and check it shows up:
+5. Plug the phone in, accept the "Allow USB debugging?" prompt, and check it shows up:
    `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices` (should say `device`,
    not `unauthorized`).
 

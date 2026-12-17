@@ -6,9 +6,15 @@
 # To build against another deployment (e.g. the sellers-only-test twin), set
 # $env:CAP_SERVER_URL in the same window first. See native/README.md.
 
+param(
+    [switch]$Bundled,
+    [switch]$SkipInstall
+)
+
 $ErrorActionPreference = "Stop"
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$previousBundled = $env:CAP_BUNDLED_ANDROID
 Push-Location $root
 try {
     # --- JDK: Android Studio's bundled one -------------------------------------
@@ -42,9 +48,20 @@ try {
     }
 
     # --- Sync and build -------------------------------------------------------------
-    $site = "https://oakmonte.store"
-    if ($env:CAP_SERVER_URL) { $site = $env:CAP_SERVER_URL }
-    Write-Host "Building against $site" -ForegroundColor Cyan
+    if ($Bundled) {
+        if ($env:CAP_SERVER_URL) {
+            throw "Clear CAP_SERVER_URL before building the bundled Android app."
+        }
+        $env:CAP_BUNDLED_ANDROID = "1"
+        & bunx --no-install vite build --config vite.android.config.ts
+        if ($LASTEXITCODE -ne 0) { throw "Bundled Android screens failed to build." }
+    }
+    else {
+        $env:CAP_BUNDLED_ANDROID = $null
+        $site = "https://oakmonte.store"
+        if ($env:CAP_SERVER_URL) { $site = $env:CAP_SERVER_URL }
+        Write-Host "Building against $site" -ForegroundColor Cyan
+    }
 
     & bunx cap sync android
     if ($LASTEXITCODE -ne 0) { throw "cap sync failed." }
@@ -65,7 +82,10 @@ try {
 
     # --- Install on attached phones -------------------------------------------------
     $adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
-    if (Test-Path $adb) {
+    if ($SkipInstall) {
+        Write-Host "Skipped installing on attached devices."
+    }
+    elseif (Test-Path $adb) {
         $lines = @(& $adb devices)
         $ready = @($lines | Where-Object { $_ -match '^(\S+)\s+device$' } | ForEach-Object { ($_ -split '\s+')[0] })
         $unauthorized = @($lines | Where-Object { $_ -match '\sunauthorized$' })
@@ -100,5 +120,6 @@ try {
     }
 }
 finally {
+    $env:CAP_BUNDLED_ANDROID = $previousBundled
     Pop-Location
 }
