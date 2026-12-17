@@ -223,6 +223,7 @@ export function demoResponse(path: string, init?: { method?: string; body?: unkn
 
   if (p === "/api/staff/me") return { email: "demo@oakmonte.store", role: "admin" };
   if (p === "/api/staff/inbox") return { threads };
+  if (p === "/api/staff/content-reports") return { reports: [], hasMore: false };
   if (p === "/api/staff/products") {
     if (method === "POST") return { id: `p${Date.now()}`, is_complete: true };
     if (method === "PUT") return { ok: true };

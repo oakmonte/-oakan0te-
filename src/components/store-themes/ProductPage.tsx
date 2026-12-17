@@ -13,6 +13,7 @@ import { PaperPlaneTilt } from "@/components/icons/phosphor";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 import { useBagToast } from "@/components/cart/BagToast";
+import { ReportContentButton } from "@/components/ReportContentButton";
 import { addToCart } from "@/lib/cart";
 import { MAX_LINE_QTY, stockCeiling, variantLabelOf } from "@/lib/order-lines";
 import type { PreviewTile } from "./storefront-catalog";
@@ -435,6 +436,14 @@ export function ProductPage({
                   <h1 className={`text-[22px] font-medium leading-tight ${d("md:text-[32px]")}`}>
                     {data?.title ?? tile.title}
                   </h1>
+                  {data && (
+                    <ReportContentButton
+                      kind="product"
+                      targetId={tile.id}
+                      className="inline-flex min-h-11 items-center gap-2 text-sm"
+                      style={{ color: look.mutedColor }}
+                    />
+                  )}
 
                   {hasChoice &&
                     options.map((opt) => (
