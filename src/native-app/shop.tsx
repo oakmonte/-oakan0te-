@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Search, ShoppingBag, Store } from "lucide-react";
 import { addToCart, capFor, lineCap, removeFromCart, setCartQuantity, useCart } from "@/lib/cart";
 import { formatNaira } from "@/lib/pricing-fees";
+import { groupByStore } from "@/lib/cart";
 import { getShop, storefrontHandle, type Shop } from "./data";
 import { AppHeader, Notice, Photo } from "./ui";
 
@@ -260,7 +261,11 @@ export function Bag() {
               </div>
             </article>
           ))}
-          <p className="muted">Checkout is unavailable in this test build.</p>
+          {groupByStore(bag).map((group) => (
+            <a className="button" key={group.storeId} href={`#/bag/checkout/${group.storeId}`}>
+              Test checkout · {group.storeName}
+            </a>
+          ))}
         </div>
       ) : (
         <Notice title="Your bag is empty.">

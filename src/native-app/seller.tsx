@@ -7,10 +7,19 @@ import { supabase } from "@/lib/integrations/my-supabase/client";
 import { formatNaira } from "@/lib/pricing-fees";
 import { getSeller, getSellerOrders, getSellerProducts, type SellerStore } from "./data";
 import { AppHeader, Notice, Photo } from "./ui";
+import { ProductEdit } from "./product-edit";
 
 type SellerSection = "home" | "products" | "orders";
 
-export function Seller({ storeId, section }: { storeId?: string; section: SellerSection }) {
+export function Seller({
+  storeId,
+  section,
+  productId,
+}: {
+  storeId?: string;
+  section: SellerSection;
+  productId?: string;
+}) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -36,6 +45,7 @@ export function Seller({ storeId, section }: { storeId?: string; section: Seller
       email={session.user.email}
       storeId={storeId}
       section={section}
+      productId={productId}
     />
   );
 }
@@ -153,11 +163,13 @@ function SellerWorkspace({
   email,
   storeId,
   section,
+  productId,
 }: {
   userId: string;
   email?: string;
   storeId?: string;
   section: SellerSection;
+  productId?: string;
 }) {
   const [signOutError, setSignOutError] = useState(false);
   const result = useQuery({
@@ -178,6 +190,8 @@ function SellerWorkspace({
       </>
     );
   }
+  if (store && section === "products" && productId)
+    return <ProductEdit storeId={store.id} productId={productId} userId={userId} />;
   if (store && section !== "home")
     return (
       <SellerList key={`${store.id}/${section}`} store={store} section={section} userId={userId} />
@@ -275,7 +289,9 @@ function SellerList({
                 <li key={product.id}>
                   <Photo className="row-photo" url={variant?.main_image_url} />
                   <div>
-                    <strong>{product.title || "Untitled product"}</strong>
+                    <a className="text-link" href={`#/seller/${store.id}/products/${product.id}`}>
+                      {product.title || "Untitled product"}
+                    </a>
                     <span className="status">{product.status.replaceAll("_", " ")}</span>
                   </div>
                   {variant?.price != null && <strong>{formatNaira(variant.price)}</strong>}

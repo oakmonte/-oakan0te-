@@ -24,9 +24,16 @@ email sign-in, and the signed-in seller's product and order lists use the existi
 Supabase project. The bag is local to the Android install. Enter a storefront handle or
 paste an Oakmonte shop link in the Shop tab.
 
-This build supports viewing products, storefronts, and orders. Product editing,
-checkout, social sign-in, and the other seller tools are pending. The bundled build uses
-the same application ID and debug signing key as the existing Android debug build.
+Under My store, select a product to edit its name, short description, or individual
+variant prices. Use a demo listing because these edits reach the shared Oakmonte
+catalogue.
+
+Test checkout starts from the bag. It needs an Oakmonte email session and a reachable
+`sellers-only-test` deployment with a Paystack test secret. The Android API rejects
+production and live keys. The phone opens Paystack's hosted test page, then verifies
+the payment against Paystack when you tap Check payment. Test checkout writes no
+orders and does not book delivery. The bundled build uses the existing application ID
+and debug signing key.
 
 All scripts run from the repo root in PowerShell:
 `powershell -ExecutionPolicy Bypass -File native\scripts\<name>.ps1`

@@ -6,6 +6,7 @@ import mark from "@/assets/oakmonte-o-mark.png";
 import { useCartCount } from "@/lib/cart";
 import { ShopSearch, Storefront, Bag } from "./shop";
 import { Seller } from "./seller";
+import { Checkout } from "./checkout";
 import "./styles.css";
 
 const queries = new QueryClient({
@@ -35,7 +36,7 @@ function Oakmonte() {
   const hash = useSyncExternalStore(listenHash, locationPath);
   const online = useSyncExternalStore(listenNetwork, isOnline);
   const bagCount = useCartCount();
-  const [tab, key, detail] = hash.replace(/^#\/?/, "").split("/");
+  const [tab, key, detail, productId] = hash.replace(/^#\/?/, "").split("/");
   const selected = tab === "shop" || tab === "bag" ? tab : "seller";
   const shopHandle = key && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(key) ? key : null;
   const section = detail === "products" || detail === "orders" ? detail : "home";
@@ -51,10 +52,10 @@ function Oakmonte() {
         </div>
       )}
       <main key={hash}>
-        {selected === "seller" && <Seller storeId={key} section={section} />}
+        {selected === "seller" && <Seller storeId={key} section={section} productId={productId} />}
         {selected === "shop" &&
           (shopHandle ? <Storefront handle={shopHandle} productId={detail} /> : <ShopSearch />)}
-        {selected === "bag" && <Bag />}
+        {selected === "bag" && (key === "checkout" ? <Checkout storeId={detail} /> : <Bag />)}
       </main>
       <nav className="bottom-nav" aria-label="Main navigation">
         <a href="#/seller" aria-current={selected === "seller" ? "page" : undefined}>
