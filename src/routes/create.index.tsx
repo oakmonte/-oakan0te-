@@ -52,6 +52,7 @@ import type { CameraLayout, LayoutCell } from "@/components/camera/layout-data";
 import { useLockedViewport } from "@/hooks/use-locked-viewport";
 import { GLASS_RIM, glassClear } from "@/lib/liquid-glass";
 import { canOpenAppSettings, isPermissionRefusal, openAppSettings } from "@/lib/native/settings";
+import { hasNativePlugin } from "@/lib/native/platform";
 
 export const Route = createFileRoute("/create/")({
   // `?tab=create` opens straight onto the CREATE panel instead of the camera.
@@ -320,6 +321,43 @@ function CreatePage() {
 
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [section, setSection] = useState<Section>(search.tab === "create" ? "create" : "shoot");
+  const [nativeVideoAvailable, setNativeVideoAvailable] = useState(false);
+  const [nativeCaptureBusy, setNativeCaptureBusy] = useState(false);
+  const [nativeCaptureError, setNativeCaptureError] = useState("");
+  const nativeCaptureRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setNativeVideoAvailable(hasNativePlugin("OakmonteVideoCapture"));
+    return () => nativeCaptureRef.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    if (section !== "create") nativeCaptureRef.current?.abort();
+  }, [section]);
+
+  async function launchNativeVideo() {
+    if (!nativeVideoAvailable || nativeCaptureRef.current) return;
+    const capture = new AbortController();
+    nativeCaptureRef.current = capture;
+    setNativeCaptureBusy(true);
+    setNativeCaptureError("");
+    try {
+      const { recordNativeVideo } = await import("@/lib/native/video-capture");
+      if (capture.signal.aborted) return;
+      const blob = await recordNativeVideo(MAX_RECORD_SECONDS, capture.signal);
+      if (!blob || capture.signal.aborted) return;
+      setPendingCapture({ type: "video", blob, url: URL.createObjectURL(blob) });
+      await navigate({ to: "/create/after-shot" });
+    } catch (error) {
+      if (!capture.signal.aborted)
+        setNativeCaptureError(error instanceof Error ? error.message : "Couldn’t record a video.");
+    } finally {
+      nativeCaptureRef.current = null;
+      if (!unmountedRef.current) setNativeCaptureBusy(false);
+    }
+  }
+
+  const suspendWebCamera = nativeVideoAvailable && section === "create";
   const [labelsVisible, setLabelsVisible] = useState(false);
 
   // --- Camera panel architecture ---
@@ -415,6 +453,7 @@ function CreatePage() {
   }, [cameraBlocked]);
 
   useEffect(() => {
+    if (suspendWebCamera) return;
     let cancelled = false;
     async function start() {
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -474,7 +513,7 @@ function CreatePage() {
       cancelled = true;
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
-  }, [facing, cameraAttempt]);
+  }, [facing, cameraAttempt, suspendWebCamera]);
 
   // Rebind every per-cell live-preview video to the current stream whenever
   // it changes — these elements set srcObject imperatively via ref callback
@@ -2263,6 +2302,9 @@ function CreatePage() {
           draftCount={draftCount}
           onPhotoEditor={() => navigate({ to: "/create/photo-editor" })}
           onNewVideo={() => navigate({ to: "/create/studio" })}
+          onRecordVideo={nativeVideoAvailable ? () => void launchNativeVideo() : undefined}
+          recordingVideo={nativeCaptureBusy}
+          recordVideoError={nativeCaptureError}
           onDrafts={() => navigate({ to: "/create/drafts" })}
         />
       )}

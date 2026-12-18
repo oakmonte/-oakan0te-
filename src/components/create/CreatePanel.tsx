@@ -1,10 +1,13 @@
-import { Clapperboard, FileText, Image, X } from "lucide-react";
+import { Clapperboard, FileText, Image, Video, X } from "lucide-react";
 
 type CreatePanelProps = {
   onClose: () => void;
   draftCount?: number;
   onPhotoEditor?: () => void;
   onNewVideo?: () => void;
+  onRecordVideo?: () => void;
+  recordingVideo?: boolean;
+  recordVideoError?: string;
   onDrafts?: () => void;
 };
 
@@ -13,6 +16,9 @@ export default function CreatePanel({
   draftCount = 0,
   onPhotoEditor,
   onNewVideo,
+  onRecordVideo,
+  recordingVideo,
+  recordVideoError,
   onDrafts,
 }: CreatePanelProps) {
   return (
@@ -31,10 +37,35 @@ export default function CreatePanel({
         </h1>
       </header>
 
-      <main aria-labelledby="create-heading" className="px-5 pt-10">
+      <main
+        aria-labelledby="create-heading"
+        className={
+          onRecordVideo
+            ? "absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+60px)] top-[calc(env(safe-area-inset-top)+40px)] overflow-y-auto px-5 pb-4 pt-10"
+            : "px-5 pt-10"
+        }
+      >
         <p className="mb-6 max-w-[300px] text-[15px] leading-relaxed text-white/65">
           Make a post from your camera, your gallery, or a saved draft.
         </p>
+        {onRecordVideo && (
+          <div className="mb-4">
+            <button
+              type="button"
+              onClick={onRecordVideo}
+              disabled={recordingVideo}
+              className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-white px-4 text-left font-semibold text-black disabled:opacity-60"
+            >
+              <Video size={21} />
+              {recordingVideo ? "Opening camera…" : "Record video"}
+            </button>
+            {recordVideoError && (
+              <p role="alert" className="mt-2 text-sm text-white">
+                {recordVideoError}
+              </p>
+            )}
+          </div>
+        )}
         <button
           type="button"
           onClick={onPhotoEditor}
