@@ -91,6 +91,12 @@ function SettingsPage() {
 
         <StoreSection />
 
+        <Section title="Help">
+          <Panel>
+            <NavRow label="Support" onClick={() => navigate({ to: "/support" })} />
+          </Panel>
+        </Section>
+
         <Section title="Legal">
           <Panel>
             <NavRow label="Terms of Service" onClick={() => navigate({ to: "/terms" })} />

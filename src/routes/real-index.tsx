@@ -321,8 +321,8 @@ const MENUS: Record<
       },
       {
         title: "Support",
-        desc: "Help with verification, escrow, and payouts.",
-        href: "#resources",
+        desc: "Get help with orders, your account, or running a store.",
+        href: "/support",
       },
     ],
   },
