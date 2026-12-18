@@ -1,4 +1,9 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+kotlin {
+    jvmToolchain(21)
+}
 
 // Release signing. The upload keystore and its passwords never enter the repo:
 // native/scripts/build-release.ps1 asks for the passwords and passes them in

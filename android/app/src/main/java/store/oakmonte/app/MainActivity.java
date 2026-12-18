@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         // Local plugins register before super.onCreate, which starts the bridge.
         registerPlugin(GalleryPlugin.class);
         registerPlugin(AppSettingsPlugin.class);
+        registerPlugin(VideoCapturePlugin.class);
         super.onCreate(savedInstanceState);
 
         bridge.setWebViewClient(new OakmonteWebViewClient(bridge));
