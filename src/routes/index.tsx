@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ogImageMeta } from "@/lib/og-image";
-import { canonicalLink } from "@/lib/seo";
+import { canonicalLink, SITE_DESCRIPTION } from "@/lib/seo";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isStandalone } from "@/lib/standalone";
 import { supabase } from "@/lib/integrations/my-supabase/client";
@@ -10,24 +10,18 @@ import { DashboardDemo } from "@/components/landing/DashboardDemo";
 import { DeliveryDemo } from "@/components/landing/DeliveryDemo";
 import { MessagingDemo } from "@/components/landing/MessagingDemo";
 
+const TITLE = "Online store builder for Nigerian fashion brands | Oakmonte";
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       // White page, so the iOS status strip must be white too — see the
       // theme-color note in __root.tsx.
       { name: "theme-color", content: "#ffffff" },
-      { title: "Sell on Oakmonte — Start something remarkable." },
-      {
-        name: "description",
-        content:
-          "Oakmonte gives honest sellers a fully customizable storefront and every tool and resource they need to set themselves apart — at whatever scale they choose to sell.",
-      },
-      { property: "og:title", content: "Sell on Oakmonte — Start something remarkable." },
-      {
-        property: "og:description",
-        content:
-          "A fully customizable storefront, escrow-protected payments and every tool you need to stand out — free to start.",
-      },
+      { title: TITLE },
+      { name: "description", content: SITE_DESCRIPTION },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: SITE_DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       ...ogImageMeta("sellers", "Sell on Oakmonte: Start something remarkable."),
@@ -331,13 +325,10 @@ function SellersLanding() {
             <em>Remarkable.</em>
           </h1>
           <p>
-            Get an online store that actually optimises your business.
-            <br />
-            At whatever scale you sell at.
+            Build an online store for your fashion brand in Nigeria.
             <span className="hero-gap" />
-            From automatic deliveries to in-web messaging,
-            <br />
-            We got you.
+            Sell through shoppable videos, accept payments in Naira, and manage orders and delivery
+            from your store dashboard.
           </p>
           <div className="hero-buttons">
             <Link className="pill-button pill-button-acid" to="/set-up-store">
@@ -672,7 +663,8 @@ function SellersLanding() {
           </a>
           <span>© 2026 Oakmonte Multi-Global LTD</span>
           <span>
-            <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
+            <Link to="/learn">Seller guides</Link> · <Link to="/privacy">Privacy</Link> ·{" "}
+            <Link to="/terms">Terms</Link>
           </span>
         </div>
       </footer>

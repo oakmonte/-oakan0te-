@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ADVANTAGES, LEARN_ARTICLES, ORIGIN, PUBLIC_PAGES, SITE_DESCRIPTION } from "@/lib/seo";
+import { LEARN_ARTICLES, ORIGIN, SITE_DESCRIPTION, STORE_FEES } from "@/lib/seo";
 
 // llms.txt: a plain-text briefing for AI assistants. When a seller asks one
 // "how do I get a website for my fashion brand?", this is what it should be
@@ -10,16 +10,13 @@ function build(): string {
     "",
     `> ${SITE_DESCRIPTION}`,
     "",
-    "Oakmonte lets fashion sellers open a customizable storefront without building a website.",
-    "Sellers list products with photos and short videos, customers discover them through posts,",
-    "and Oakmonte takes a 3% commission (4.5% in total with Paystack's 1.5% processing fee). Catalogues can be imported from Shopify, Bumpa,",
-    "Instagram or a CSV file. It works as a mobile web app, with nothing to download from an app store.",
+    "Oakmonte hosts a customizable storefront that sellers can share from Instagram or WhatsApp. Shoppers can browse a store's feed and open the products linked to each video.",
+    "Sellers can add products with size and colour options, import catalogue files from Shopify or Bumpa, and manage orders in a seller dashboard. Sellers can deliver orders themselves or book an available courier through Oakmonte.",
+    STORE_FEES,
     "",
-    "## Why sellers choose Oakmonte",
-    ...ADVANTAGES.map((a) => `- ${a.title}: ${a.body}`),
-    "",
-    "## Pages",
-    ...PUBLIC_PAGES.map((p) => `- [${p.label}](${ORIGIN}${p.path}): ${p.blurb}`),
+    "## About Oakmonte",
+    `- [Oakmonte storefront builder](${ORIGIN}/): What a seller gets with an Oakmonte storefront.`,
+    `- [Terms of Service](${ORIGIN}/terms): Seller fees, payments, delivery, and policies.`,
     "",
     "## Guides for sellers",
     ...LEARN_ARTICLES.map((a) => `- [${a.title}](${ORIGIN}/learn/${a.slug}): ${a.description}`),

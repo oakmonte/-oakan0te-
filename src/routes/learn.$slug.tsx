@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ogImageMeta } from "@/lib/og-image";
-import { ADVANTAGES, articleJsonLd, canonicalLink, getArticle, jsonLdScript } from "@/lib/seo";
+import { track } from "@/lib/analytics";
+import { LEARN_ARTICLES, articleJsonLd, canonicalLink, getArticle, jsonLdScript } from "@/lib/seo";
 
 export const Route = createFileRoute("/learn/$slug")({
   loader: ({ params }) => {
@@ -39,7 +40,9 @@ function LearnArticlePage() {
       </Link>
       <article className="mt-4">
         <h1 className="text-3xl font-extrabold leading-tight">{a.title}</h1>
-        <p className="mt-1 text-xs text-neutral-500">Updated {a.updated}</p>
+        <p className="mt-1 text-xs text-neutral-500">
+          Updated <time dateTime={a.updated}>{a.updated}</time>
+        </p>
         <p className="mt-4 text-lg text-neutral-700">{a.intro}</p>
         {a.sections.map((s) => (
           <section key={s.heading} className="mt-8">
@@ -51,17 +54,6 @@ function LearnArticlePage() {
             ))}
           </section>
         ))}
-        <section className="mt-10 rounded-2xl bg-neutral-50 p-5">
-          <h2 className="text-xl font-bold">Why sellers choose Oakmonte</h2>
-          <ul className="mt-3 space-y-3">
-            {ADVANTAGES.map((adv) => (
-              <li key={adv.title}>
-                <p className="font-semibold">{adv.title}</p>
-                <p className="text-sm text-neutral-700">{adv.body}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
         <section className="mt-10">
           <h2 className="text-xl font-bold">Frequently asked questions</h2>
           <dl className="mt-3 space-y-4">
@@ -73,19 +65,50 @@ function LearnArticlePage() {
             ))}
           </dl>
         </section>
+        {a.sources && (
+          <section className="mt-10">
+            <h2 className="text-lg font-bold">Sources</h2>
+            <ul className="mt-3 space-y-2">
+              {a.sources.map(({ href, label }) => (
+                <li key={href}>
+                  <a href={href} className="underline underline-offset-4">
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </article>
       <div className="mt-10 rounded-2xl bg-neutral-900 p-5 text-white">
         <p className="font-bold">Open your Oakmonte storefront</p>
         <p className="mt-1 text-sm text-neutral-300">
-          Customizable, no website to build, 4.5% all-in (3% Oakmonte + 1.5% Paystack).
+          Get a store link you can share with your customers.
         </p>
         <Link
-          to="/"
+          to="/set-up-store"
+          onClick={() => track("seller_guide_cta_clicked", { guide: a.slug })}
           className="mt-3 inline-block rounded-full bg-white px-4 py-2 text-sm font-semibold text-neutral-900"
         >
           Start selling
         </Link>
       </div>
+      <nav aria-label="Related seller guides" className="mt-10">
+        <h2 className="text-xl font-bold">More seller guides</h2>
+        <ul className="mt-3 space-y-2">
+          {LEARN_ARTICLES.filter((guide) => guide.slug !== a.slug).map((guide) => (
+            <li key={guide.slug}>
+              <Link
+                to="/learn/$slug"
+                params={{ slug: guide.slug }}
+                className="underline underline-offset-4"
+              >
+                {guide.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </main>
   );
 }
