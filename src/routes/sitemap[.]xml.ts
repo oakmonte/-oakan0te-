@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
+import { createMyAnonClient } from "@/lib/integrations/my-supabase/client";
 import { LEARN_ARTICLES, ORIGIN, PUBLIC_PAGES } from "@/lib/seo";
+
+const publicDb = createMyAnonClient();
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -20,10 +22,11 @@ export const Route = createFileRoute("/sitemap.xml")({
         // stores row also carries third-party tokens, which must never be
         // read into something that renders. Stores that sell from the personal
         // profile only have no store page, so they are left out.
-        // A missing key or a database blip must not take the sitemap down:
+        // The public client also excludes storefronts hidden by moderation.
+        // A database blip must not take the sitemap down:
         // the static and /learn entries are still worth serving.
         try {
-          const { data, error } = await supabaseAdmin
+          const { data, error } = await publicDb
             .from("stores")
             .select("store_username, created_at")
             .eq("personal_storefront_only", false)

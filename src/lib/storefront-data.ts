@@ -103,13 +103,8 @@ export async function fetchStorefrontData(
   };
 }
 
-/** Edge cache for storefront data and the page that carries it. Public data,
- *  so a CDN may share it between visitors; a minute fresh, then served stale
- *  for up to ten while one request refreshes it in the background. A seller's
- *  edit shows on their public site within about a minute (their own Home
- *  preview reads live). The browser itself doesn't keep it (max-age=0). */
-export const STOREFRONT_CACHE_CONTROL =
-  "public, max-age=0, s-maxage=60, stale-while-revalidate=600";
+/** Keep the shared edge cache short so hides and restores reach public storefronts promptly. */
+export const STOREFRONT_CACHE_CONTROL = "public, max-age=0, s-maxage=60";
 
 /** Handles are what the store_username column allows; anything else can't be
  *  a store, so it's answered without a query. */

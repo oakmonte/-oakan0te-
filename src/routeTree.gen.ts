@@ -52,6 +52,7 @@ import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WhatsYourStyleRouteImport } from './routes/whats-your-style'
 import { Route as WhereDidYouHearAboutUsRouteImport } from './routes/where-did-you-hear-about-us'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
+import { Route as ApiContentReportsRouteImport } from './routes/api.content-reports'
 import { Route as ApiOffersRouteImport } from './routes/api.offers'
 import { Route as ApiOrdersRouteImport } from './routes/api.orders'
 import { Route as ApiPostMediaRouteImport } from './routes/api.post-media'
@@ -81,6 +82,7 @@ import { Route as ShopStoreUsernameRouteImport } from './routes/shop.$storeUsern
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StaffDisputesRouteImport } from './routes/staff.disputes'
 import { Route as StaffNewStoreRouteImport } from './routes/staff.new-store'
+import { Route as StaffReportsRouteImport } from './routes/staff.reports'
 import { Route as StaffSignalsRouteImport } from './routes/staff.signals'
 import { Route as StaffTeamRouteImport } from './routes/staff.team'
 import { Route as StoreProfileStoreUsernameRouteImport } from './routes/store-profile.$storeUsername'
@@ -125,6 +127,7 @@ import { Route as ApiShippingReverseGeocodeRouteImport } from './routes/api.ship
 import { Route as ApiShopifyCallbackRouteImport } from './routes/api.shopify.callback'
 import { Route as ApiShopifyInstallRouteImport } from './routes/api.shopify.install'
 import { Route as ApiStaffDemoSplatRouteImport } from './routes/api.staff-demo.$'
+import { Route as ApiStaffContentReportsRouteImport } from './routes/api.staff.content-reports'
 import { Route as ApiStaffDisputesRouteImport } from './routes/api.staff.disputes'
 import { Route as ApiStaffInboxRouteImport } from './routes/api.staff.inbox'
 import { Route as ApiStaffMeRouteImport } from './routes/api.staff.me'
@@ -402,6 +405,11 @@ const DotwellKnownAppleAppSiteAssociationRoute =
     path: '/.well-known/apple-app-site-association',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiContentReportsRoute = ApiContentReportsRouteImport.update({
+  id: '/api/content-reports',
+  path: '/api/content-reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOffersRoute = ApiOffersRouteImport.update({
   id: '/api/offers',
   path: '/api/offers',
@@ -545,6 +553,11 @@ const StaffDisputesRoute = StaffDisputesRouteImport.update({
 const StaffNewStoreRoute = StaffNewStoreRouteImport.update({
   id: '/new-store',
   path: '/new-store',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffReportsRoute = StaffReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffSignalsRoute = StaffSignalsRouteImport.update({
@@ -767,6 +780,11 @@ const ApiShopifyInstallRoute = ApiShopifyInstallRouteImport.update({
 const ApiStaffDemoSplatRoute = ApiStaffDemoSplatRouteImport.update({
   id: '/api/staff-demo/$',
   path: '/api/staff-demo/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStaffContentReportsRoute = ApiStaffContentReportsRouteImport.update({
+  id: '/api/staff/content-reports',
+  path: '/api/staff/content-reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStaffDisputesRoute = ApiStaffDisputesRouteImport.update({
@@ -1124,6 +1142,7 @@ export interface FileRoutesByFullPath {
   '/whats-your-style': typeof WhatsYourStyleRoute
   '/where-did-you-hear-about-us': typeof WhereDidYouHearAboutUsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
+  '/api/content-reports': typeof ApiContentReportsRoute
   '/api/offers': typeof ApiOffersRouteWithChildren
   '/api/orders': typeof ApiOrdersRouteWithChildren
   '/api/post-media': typeof ApiPostMediaRoute
@@ -1149,6 +1168,7 @@ export interface FileRoutesByFullPath {
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
+  '/staff/reports': typeof StaffReportsRoute
   '/staff/signals': typeof StaffSignalsRoute
   '/staff/team': typeof StaffTeamRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
@@ -1197,6 +1217,7 @@ export interface FileRoutesByFullPath {
   '/api/shopify/callback': typeof ApiShopifyCallbackRoute
   '/api/shopify/install': typeof ApiShopifyInstallRoute
   '/api/staff-demo/$': typeof ApiStaffDemoSplatRoute
+  '/api/staff/content-reports': typeof ApiStaffContentReportsRoute
   '/api/staff/disputes': typeof ApiStaffDisputesRouteWithChildren
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
@@ -1299,6 +1320,7 @@ export interface FileRoutesByTo {
   '/whats-your-style': typeof WhatsYourStyleRoute
   '/where-did-you-hear-about-us': typeof WhereDidYouHearAboutUsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
+  '/api/content-reports': typeof ApiContentReportsRoute
   '/api/offers': typeof ApiOffersRouteWithChildren
   '/api/orders': typeof ApiOrdersRouteWithChildren
   '/api/post-media': typeof ApiPostMediaRoute
@@ -1323,6 +1345,7 @@ export interface FileRoutesByTo {
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
+  '/staff/reports': typeof StaffReportsRoute
   '/staff/signals': typeof StaffSignalsRoute
   '/staff/team': typeof StaffTeamRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
@@ -1371,6 +1394,7 @@ export interface FileRoutesByTo {
   '/api/shopify/callback': typeof ApiShopifyCallbackRoute
   '/api/shopify/install': typeof ApiShopifyInstallRoute
   '/api/staff-demo/$': typeof ApiStaffDemoSplatRoute
+  '/api/staff/content-reports': typeof ApiStaffContentReportsRoute
   '/api/staff/disputes': typeof ApiStaffDisputesRouteWithChildren
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
@@ -1477,6 +1501,7 @@ export interface FileRoutesById {
   '/whats-your-style': typeof WhatsYourStyleRoute
   '/where-did-you-hear-about-us': typeof WhereDidYouHearAboutUsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
+  '/api/content-reports': typeof ApiContentReportsRoute
   '/api/offers': typeof ApiOffersRouteWithChildren
   '/api/orders': typeof ApiOrdersRouteWithChildren
   '/api/post-media': typeof ApiPostMediaRoute
@@ -1502,6 +1527,7 @@ export interface FileRoutesById {
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
   '/staff/new-store': typeof StaffNewStoreRoute
+  '/staff/reports': typeof StaffReportsRoute
   '/staff/signals': typeof StaffSignalsRoute
   '/staff/team': typeof StaffTeamRoute
   '/store-profile/$storeUsername': typeof StoreProfileStoreUsernameRoute
@@ -1550,6 +1576,7 @@ export interface FileRoutesById {
   '/api/shopify/callback': typeof ApiShopifyCallbackRoute
   '/api/shopify/install': typeof ApiShopifyInstallRoute
   '/api/staff-demo/$': typeof ApiStaffDemoSplatRoute
+  '/api/staff/content-reports': typeof ApiStaffContentReportsRoute
   '/api/staff/disputes': typeof ApiStaffDisputesRouteWithChildren
   '/api/staff/inbox': typeof ApiStaffInboxRoute
   '/api/staff/me': typeof ApiStaffMeRoute
@@ -1657,6 +1684,7 @@ export interface FileRouteTypes {
     | '/whats-your-style'
     | '/where-did-you-hear-about-us'
     | '/.well-known/apple-app-site-association'
+    | '/api/content-reports'
     | '/api/offers'
     | '/api/orders'
     | '/api/post-media'
@@ -1682,6 +1710,7 @@ export interface FileRouteTypes {
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
+    | '/staff/reports'
     | '/staff/signals'
     | '/staff/team'
     | '/store-profile/$storeUsername'
@@ -1730,6 +1759,7 @@ export interface FileRouteTypes {
     | '/api/shopify/callback'
     | '/api/shopify/install'
     | '/api/staff-demo/$'
+    | '/api/staff/content-reports'
     | '/api/staff/disputes'
     | '/api/staff/inbox'
     | '/api/staff/me'
@@ -1832,6 +1862,7 @@ export interface FileRouteTypes {
     | '/whats-your-style'
     | '/where-did-you-hear-about-us'
     | '/.well-known/apple-app-site-association'
+    | '/api/content-reports'
     | '/api/offers'
     | '/api/orders'
     | '/api/post-media'
@@ -1856,6 +1887,7 @@ export interface FileRouteTypes {
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
+    | '/staff/reports'
     | '/staff/signals'
     | '/staff/team'
     | '/store-profile/$storeUsername'
@@ -1904,6 +1936,7 @@ export interface FileRouteTypes {
     | '/api/shopify/callback'
     | '/api/shopify/install'
     | '/api/staff-demo/$'
+    | '/api/staff/content-reports'
     | '/api/staff/disputes'
     | '/api/staff/inbox'
     | '/api/staff/me'
@@ -2009,6 +2042,7 @@ export interface FileRouteTypes {
     | '/whats-your-style'
     | '/where-did-you-hear-about-us'
     | '/.well-known/apple-app-site-association'
+    | '/api/content-reports'
     | '/api/offers'
     | '/api/orders'
     | '/api/post-media'
@@ -2034,6 +2068,7 @@ export interface FileRouteTypes {
     | '/shop/$storeUsername'
     | '/staff/disputes'
     | '/staff/new-store'
+    | '/staff/reports'
     | '/staff/signals'
     | '/staff/team'
     | '/store-profile/$storeUsername'
@@ -2082,6 +2117,7 @@ export interface FileRouteTypes {
     | '/api/shopify/callback'
     | '/api/shopify/install'
     | '/api/staff-demo/$'
+    | '/api/staff/content-reports'
     | '/api/staff/disputes'
     | '/api/staff/inbox'
     | '/api/staff/me'
@@ -2188,6 +2224,7 @@ export interface RootRouteChildren {
   WhatsYourStyleRoute: typeof WhatsYourStyleRoute
   WhereDidYouHearAboutUsRoute: typeof WhereDidYouHearAboutUsRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
+  ApiContentReportsRoute: typeof ApiContentReportsRoute
   ApiOffersRoute: typeof ApiOffersRouteWithChildren
   ApiOrdersRoute: typeof ApiOrdersRouteWithChildren
   ApiPostMediaRoute: typeof ApiPostMediaRoute
@@ -2234,6 +2271,7 @@ export interface RootRouteChildren {
   ApiShopifyCallbackRoute: typeof ApiShopifyCallbackRoute
   ApiShopifyInstallRoute: typeof ApiShopifyInstallRoute
   ApiStaffDemoSplatRoute: typeof ApiStaffDemoSplatRoute
+  ApiStaffContentReportsRoute: typeof ApiStaffContentReportsRoute
   ApiStaffDisputesRoute: typeof ApiStaffDisputesRouteWithChildren
   ApiStaffInboxRoute: typeof ApiStaffInboxRoute
   ApiStaffMeRoute: typeof ApiStaffMeRoute
@@ -2568,6 +2606,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/content-reports': {
+      id: '/api/content-reports'
+      path: '/api/content-reports'
+      fullPath: '/api/content-reports'
+      preLoaderRoute: typeof ApiContentReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/offers': {
       id: '/api/offers'
       path: '/api/offers'
@@ -2769,6 +2814,13 @@ declare module '@tanstack/react-router' {
       path: '/new-store'
       fullPath: '/staff/new-store'
       preLoaderRoute: typeof StaffNewStoreRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/reports': {
+      id: '/staff/reports'
+      path: '/reports'
+      fullPath: '/staff/reports'
+      preLoaderRoute: typeof StaffReportsRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/signals': {
@@ -3077,6 +3129,13 @@ declare module '@tanstack/react-router' {
       path: '/api/staff-demo/$'
       fullPath: '/api/staff-demo/$'
       preLoaderRoute: typeof ApiStaffDemoSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/staff/content-reports': {
+      id: '/api/staff/content-reports'
+      path: '/api/staff/content-reports'
+      fullPath: '/api/staff/content-reports'
+      preLoaderRoute: typeof ApiStaffContentReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/staff/disputes': {
@@ -3544,6 +3603,7 @@ const CreateRouteWithChildren =
 interface StaffRouteChildren {
   StaffDisputesRoute: typeof StaffDisputesRoute
   StaffNewStoreRoute: typeof StaffNewStoreRoute
+  StaffReportsRoute: typeof StaffReportsRoute
   StaffSignalsRoute: typeof StaffSignalsRoute
   StaffTeamRoute: typeof StaffTeamRoute
   StaffIndexRoute: typeof StaffIndexRoute
@@ -3556,6 +3616,7 @@ interface StaffRouteChildren {
 const StaffRouteChildren: StaffRouteChildren = {
   StaffDisputesRoute: StaffDisputesRoute,
   StaffNewStoreRoute: StaffNewStoreRoute,
+  StaffReportsRoute: StaffReportsRoute,
   StaffSignalsRoute: StaffSignalsRoute,
   StaffTeamRoute: StaffTeamRoute,
   StaffIndexRoute: StaffIndexRoute,
@@ -3777,6 +3838,7 @@ const rootRouteChildren: RootRouteChildren = {
   WhereDidYouHearAboutUsRoute: WhereDidYouHearAboutUsRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
+  ApiContentReportsRoute: ApiContentReportsRoute,
   ApiOffersRoute: ApiOffersRouteWithChildren,
   ApiOrdersRoute: ApiOrdersRouteWithChildren,
   ApiPostMediaRoute: ApiPostMediaRoute,
@@ -3823,6 +3885,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiShopifyCallbackRoute: ApiShopifyCallbackRoute,
   ApiShopifyInstallRoute: ApiShopifyInstallRoute,
   ApiStaffDemoSplatRoute: ApiStaffDemoSplatRoute,
+  ApiStaffContentReportsRoute: ApiStaffContentReportsRoute,
   ApiStaffDisputesRoute: ApiStaffDisputesRouteWithChildren,
   ApiStaffInboxRoute: ApiStaffInboxRoute,
   ApiStaffMeRoute: ApiStaffMeRoute,

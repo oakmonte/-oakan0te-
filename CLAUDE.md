@@ -36,9 +36,14 @@ Three versions:
 
 **Branch flow: main -> sellers-only, never back.** `main` and `sellers-only-locked` stay
 identical. `sellers-only` gets every main change (merge `origin/main` into it often) **plus**
-its own work (payouts, unlocked buying, desktop themes). Push sellers-only work to both twins
-in one command, so they never drift: `git push origin HEAD:sellers-only HEAD:sellers-only-test`.
-Never push it to main. Something meant for both goes to main first, then merges into
+its own work (payouts, unlocked buying, desktop themes).
+
+**Test first, then ship (Diadem, 2026-12-16; the site is live).** Push new work to the test twin
+only: `git push origin HEAD:sellers-only-test`. Diadem checks it on a phone at the test URL; only
+after an explicit "ship it" does the same commit go live: `git push origin HEAD:sellers-only` (a
+fast-forward of what was tested, never a different commit). If live has moved on meanwhile,
+merge `origin/sellers-only` in, push that to test, and get it checked again. Docs-only commits may
+go to both at once. Never push it to main. Something meant for both goes to main first, then merges into
 sellers-only. If main ever reverts something sellers-only keeps, revert the revert on
 sellers-only after merging.
 

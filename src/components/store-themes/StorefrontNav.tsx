@@ -10,6 +10,7 @@ import { isIOS } from "@/lib/platform";
 import { isStandalone } from "@/lib/standalone";
 import { GLASS_RIM, glassLens, glassLight } from "@/lib/liquid-glass";
 import { useBack } from "@/hooks/use-back";
+import { ReportContentButton } from "@/components/ReportContentButton";
 import shopIcon from "@/assets/Store.svg";
 import homeIcon from "@/assets/Home.svg";
 import messagesIcon from "@/assets/messages.svg";
@@ -208,6 +209,14 @@ export function StorefrontNav({
           >
             <ChevronLeft size={26} strokeWidth={2.4} />
           </button>
+        ) : !preview && !overPage ? (
+          <ReportContentButton
+            kind="store"
+            targetId={storeId}
+            iconOnly
+            className={`${GLASS_RIM} ${round}`}
+            style={glassLight}
+          />
         ) : (
           <span className="w-[52px]" />
         )}
