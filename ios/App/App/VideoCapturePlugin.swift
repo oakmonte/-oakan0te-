@@ -8,7 +8,7 @@ public class VideoCapturePlugin: CAPPlugin, CAPBridgedPlugin,
     UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     public let identifier = "VideoCapturePlugin"
     public let jsName = "OakmonteVideoCapture"
-    public let pluginMethods = [
+    public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "record", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "release", returnType: CAPPluginReturnPromise),
     ]
