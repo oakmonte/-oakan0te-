@@ -1,4 +1,9 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+kotlin {
+    jvmToolchain(21)
+}
 
 // Release signing. The upload keystore and its passwords never enter the repo:
 // native/scripts/build-release.ps1 asks for the passwords and passes them in
@@ -61,6 +66,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     // MainActivity turns on passkeys (WebAuthn) in the WebView through it.
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    implementation 'androidx.media3:media3-transformer:1.9.4'
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
