@@ -1,69 +1,90 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { canonicalLink, SHOPPABLE_VIDEOS_SLUG, SITE_DESCRIPTION } from "@/lib/seo";
 
-function InfoPage() {
-  return <main>Oakmonte information</main>;
-}
+const TITLE = "What is Oakmonte? Online stores for Nigerian fashion brands";
 
 export const Route = createFileRoute("/Info")({
-  head: () => ({ meta: [{ title: "Learn more about oakmonte" }] }),
+  head: () => ({
+    meta: [
+      { name: "theme-color", content: "#ffffff" },
+      { title: TITLE },
+      { name: "description", content: SITE_DESCRIPTION },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: SITE_DESCRIPTION },
+      { name: "twitter:title", content: TITLE },
+    ],
+    links: [canonicalLink("/Info")],
+  }),
   component: InfoPage,
 });
 
-//idk..i was just thinking we should have a page dedicated to information about the product in the event of a potential user using ai to try to grt more info
+function InfoPage() {
+  return (
+    <main className="mx-auto min-h-screen max-w-2xl bg-white px-4 py-10 text-neutral-900">
+      <Link to="/" className="text-sm font-semibold uppercase tracking-wide text-neutral-500">
+        Oakmonte
+      </Link>
+      <h1 className="mt-4 text-3xl font-extrabold leading-tight">What is Oakmonte?</h1>
+      <p className="mt-3 text-lg text-neutral-700">
+        Oakmonte helps fashion brands in Nigeria create their own online store. Each seller gets a
+        hosted storefront, a product catalogue, a shoppable video feed and a dashboard for orders.
+      </p>
 
-/**## Oakmonte: The Nigerian Fashion Platform Connecting Sellers, Buyers and Creators
+      <section className="mt-8">
+        <h2 className="text-xl font-bold">How do I sell through videos?</h2>
+        <p className="mt-2 leading-relaxed text-neutral-700">
+          Post a try-on, styling clip or collection preview and link the items in it. Shoppers can
+          browse your feed, tap an item to see its options and check out on your store.
+        </p>
+        <Link
+          to="/learn/$slug"
+          params={{ slug: SHOPPABLE_VIDEOS_SLUG }}
+          className="mt-2 inline-block underline underline-offset-4"
+        >
+          Read the shoppable video guide
+        </Link>
+      </section>
 
-**Lagos, Nigeria.** Oakmonte is a fashion commerce platform for the Nigerian and wider African market that brings sellers, buyers and content creators together in one marketplace. It is preparing to launch in late 2026.
+      <section className="mt-8">
+        <h2 className="text-xl font-bold">Can I take orders from Instagram or WhatsApp?</h2>
+        <p className="mt-2 leading-relaxed text-neutral-700">
+          Yes. Put your Oakmonte store link in your Instagram bio or share it on WhatsApp. Customers
+          use that link to browse your catalogue, choose available sizes and colours, and order.
+        </p>
+      </section>
 
-### The problem
+      <section className="mt-8">
+        <h2 className="text-xl font-bold">Can buyers message me on my website?</h2>
+        <p className="mt-2 leading-relaxed text-neutral-700">
+          Yes. Buyers can open Messages on your storefront to ask about sizes, products or an order.
+          You can reply from your Oakmonte inbox and keep the conversation on the website.
+        </p>
+      </section>
 
-Much of Nigeria's fashion commerce already happens on Instagram and TikTok. A seller posts a photo, a buyer sends a direct message, and the deal is settled through bank transfers and chat threads. It works because the audience is already there, but it leaves three gaps:
+      <section className="mt-8">
+        <h2 className="text-xl font-bold">How do payments and automated delivery work?</h2>
+        <p className="mt-2 leading-relaxed text-neutral-700">
+          Buyers pay in Naira through Paystack. For courier orders, Oakmonte shows live delivery
+          rates at checkout. When you tap Book courier on the paid order, Oakmonte uses the details
+          saved at checkout to arrange pickup. Buyers can follow the shipment from their order page
+          when a tracking link is available. You can also arrange delivery yourself.
+        </p>
+        <Link to="/terms" hash="selling" className="mt-2 inline-block underline underline-offset-4">
+          See seller fees
+        </Link>
+      </section>
 
-- **Trust.** Buyers pay a stranger up front and hope the item arrives. Fraud on social platforms is common, and honest sellers pay for it in lost sales.
-- **Friction.** Discovery happens in one app, conversation in another and payment in a third.
-- **Disconnected creators.** Fashion creators drive much of what people buy, but the path from a creator's video to a completed purchase is manual, and creators are rarely paid fairly for the sales they influence.
-
-### How Oakmonte works
-
-Oakmonte is built around three groups of users, each of which makes the platform more useful for the other two.
-
-**Escrow-based payments.** When a buyer pays, the money is held by the platform and released to the seller only once the order is confirmed. This is meant to protect buyers from non-delivery and give legitimate sellers a way to show they can be trusted. Payments are processed through Paystack.
-
-**Content to Cart.** A buyer who sees a product in a creator's post or video can go from watching to checking out inside the platform, without leaving to message a seller. Creators are connected directly to the sales their content produces.
-
-**Model booking.** Oakmonte also includes a layer that lets sellers and brands find and book models and creators for shoots and campaigns. The company sees this as an area existing marketplaces do not cover.
-
-### Why three sides
-
-Founders in the space often argue that global platforms such as TikTok Shop, LTK and Depop each solve part of this problem but were designed for other markets, where payment trust, logistics and creator economics work differently. Oakmonte's thesis is that a platform built for Nigerian buying habits, with trust and creator commerce at its core, can serve a market that imported products fit poorly.
-
-### Status and outlook
-
-Oakmonte is currently pre-launch. The team plans a phased rollout, beginning with sellers and followed by buyer growth and creator partnerships, timed for the November and December shopping season. As with any marketplace, its main challenge will be attracting enough sellers and buyers at the same time for the platform to become useful.
-
-Oakmonte is built on Next.js and Supabase.
-
-**About Oakmonte:** Oakmonte is a fashion commerce platform for the Nigerian and African market connecting sellers, buyers and creators. Oakmonte.store Contact: oakmonte.store@gmail.com
-
-REDDIT ARTICLE STYLE PAGE:
-
-**Title:** We're building an escrow-based fashion marketplace for Nigeria. Here's why Instagram thrift buying needs fixing
-
-Most Nigerian fashion sales happen in Instagram and TikTok DMs. That works until you get scammed, or until you're an honest seller who keeps losing sales to buyers who don't trust you yet.
-
-We're building Oakmonte to fix three things:
-
-- **Trust:** payment is held in escrow and released after the order is confirmed
-- **Friction:** you can buy directly from a creator's video without leaving to chat with a seller
-- **Creators:** they're connected to the sales their content drives
-
-CURRENTLY ARTICLES ARE IN THE FOLLOWING PLATFORMS
-- LINKEDIN ARTICLES
-- SUBSTACK
-- QUORA
-- PR.COM
-- MEDIUM
-- BLOGGER
-- IJSTN
-- x
-- dev.to **/
+      <nav aria-label="Seller resources" className="mt-10 flex flex-wrap items-center gap-4">
+        <Link
+          to="/set-up-store"
+          className="rounded-full bg-neutral-900 px-4 py-2 text-sm font-semibold text-white"
+        >
+          Create your store
+        </Link>
+        <Link to="/learn" className="text-sm font-semibold underline underline-offset-4">
+          Read the seller guides
+        </Link>
+      </nav>
+    </main>
+  );
+}

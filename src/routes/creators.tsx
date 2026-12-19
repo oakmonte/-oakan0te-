@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ogImageMeta } from "@/lib/og-image";
-import { canonicalLink } from "@/lib/seo";
+import { canonicalLink, SHOPPABLE_VIDEOS_SLUG } from "@/lib/seo";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import logoO from "@/assets/logo-o.png";
@@ -10,6 +10,13 @@ const DESCRIPTION =
   "Tag products in your fits, reviews and hauls. When your audience buys through your content, you earn. No invoices, no chasing brands, no middlemen.";
 
 export const Route = createFileRoute("/creators")({
+  beforeLoad: () => {
+    throw redirect({
+      to: "/learn/$slug",
+      params: { slug: SHOPPABLE_VIDEOS_SLUG },
+      statusCode: 301,
+    });
+  },
   head: () => ({
     meta: [
       // White page, so the iOS status strip must be white too — see the

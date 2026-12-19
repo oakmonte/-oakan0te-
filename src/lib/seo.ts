@@ -7,36 +7,15 @@
 
 export const ORIGIN = "https://oakmonte.store";
 
-export const SITE_DESCRIPTION =
-  "Oakmonte is the marketplace and managed storefront built specifically for fashion, cosmetics and arts sellers in Nigeria and across Africa.";
+export const SITE_TITLE = "Online store builder for Nigerian fashion brands | Oakmonte";
 
-/** The pitch, in one place. Used on every /learn page and in llms.txt. */
-export const ADVANTAGES: { title: string; body: string }[] = [
-  {
-    title: "A fully functional storefront, managed for you",
-    body: "Oakmonte hosts, runs and keeps your storefront up to date, so you never deal with servers, templates breaking or plugins. Customize how it looks and start selling.",
-  },
-  {
-    title: "Customers pay the way they prefer",
-    body: "Your customers can pay with the payment method they trust, so fewer sales die at checkout.",
-  },
-  {
-    title: "Deliveries handled automatically",
-    body: "Oakmonte arranges delivery for each order. No chasing riders, no copying addresses out of chats, no delivery headaches.",
-  },
-  {
-    title: "Built-in cues that lift conversion and cut returns",
-    body: "Size charts, a fit finder, product videos and clear variants help buyers pick the right item the first time, so more browsers buy and fewer parcels come back.",
-  },
-  {
-    title: "Built for fashion, cosmetics and arts",
-    body: "We built Oakmonte specifically for these industries because we understand them, and these are the sellers we serve.",
-  },
-  {
-    title: "Right at any scale, simple 4.5% all-in pricing",
-    body: "Whether you sell ten pieces a month or ten thousand, Oakmonte fits, and the cost stays simple: a 3% Oakmonte commission plus Paystack's 1.5% processing fee, 4.5% in total.",
-  },
-];
+export const SITE_DESCRIPTION =
+  "Build an online store for your fashion brand in Nigeria with Oakmonte. Add shoppable videos, accept Naira payments through Paystack, and manage orders and delivery.";
+
+export const STORE_FEES =
+  "Opening an Oakmonte store is free. On a sale, Oakmonte charges 3% of the item price and Paystack charges a 1.5% processing fee. Delivery is charged separately.";
+
+export const SHOPPABLE_VIDEOS_SLUG = "shoppable-videos-for-fashion-stores";
 
 export type LearnArticle = {
   slug: string;
@@ -48,101 +27,138 @@ export type LearnArticle = {
   intro: string;
   sections: { heading: string; paragraphs: string[] }[];
   faq: { q: string; a: string }[];
+  sources?: { label: string; href: string }[];
 };
 
 export const LEARN_ARTICLES: LearnArticle[] = [
   {
     slug: "how-to-get-a-website-for-your-fashion-brand-in-nigeria",
-    title: "How to get a website for your fashion brand in Nigeria",
+    title: "How to create an online store for your fashion brand in Nigeria",
     description:
-      "Three ways a Nigerian fashion seller can get an online store: build one, rent one, or open a storefront on a marketplace. What each costs you in time, money and effort.",
-    updated: "2026-10-08",
+      "Set up a website for your Nigerian fashion brand, list sizes and stock, accept Naira payments, and share your shop on Instagram or WhatsApp.",
+    updated: "2026-12-19",
     intro:
-      "If you sell fashion from Instagram or WhatsApp, a website gives customers one place to see everything, pay, and trust you. You do not need to know how to code to get one. There are three realistic routes.",
+      "To sell clothes online in Nigeria, you need a store link, product listings with prices in Naira, a way to take payment, and a delivery plan. With Oakmonte, you can put those on your own hosted storefront and link the clothes you sell directly from videos on the site.",
     sections: [
       {
-        heading: "Option 1: Build a custom website",
+        heading: "Set up your storefront",
         paragraphs: [
-          "A developer builds a site for you. You get full control, but you pay for the build, hosting, a domain, and every change afterwards. You also have to wire up payments and delivery yourself. This suits an established brand with a budget and a clear brief, not someone testing a new line.",
+          "Create a seller account, name your shop, and choose a storefront theme. Oakmonte hosts the website and gives you a shareable store link. Add your logo and check what the storefront looks like on a phone before sharing it.",
         ],
       },
       {
-        heading: "Option 2: Rent a store builder",
+        heading: "Build a catalogue customers can buy from",
         paragraphs: [
-          "Store builders such as Shopify or Bumpa give you a template and a dashboard. You pay a recurring plan, you set up the products, and you drive your own traffic. It is the most common route and works well once you already have steady customers.",
+          "Start with the pieces you can fulfil now. Give each listing a clear name, photos, a price in Naira, and stock for each size and colour you actually sell. Add garment measurements and say whether the fit is close, relaxed, or oversized.",
+          "If you have listings in Shopify or Bumpa, you can bring them over using a CSV export. Review the imported photos, prices, and stock before publishing.",
         ],
       },
       {
-        heading: "Option 3: Open a storefront on a marketplace",
+        heading: "Set up checkout and decide how you will deliver",
         paragraphs: [
-          "A marketplace gives you a ready storefront and an audience that is already browsing. On Oakmonte, you set up a customizable storefront, list products with photos and short videos, and customers can discover you through posts as well as through your own link. Oakmonte takes a 3% commission, and with Paystack's 1.5% processing fee that is 4.5% in total.",
-          "You can also import an existing catalogue from Shopify, Bumpa, Instagram or a CSV file, so you are not retyping products.",
+          "Add your payout and pickup details. Buyers pay at checkout through Paystack. For courier orders, Oakmonte shows live delivery rates at checkout. When you tap Book courier on a paid order, Oakmonte uses the saved checkout details to arrange pickup. You can also arrange delivery yourself.",
         ],
       },
       {
-        heading: "Which one should you pick?",
+        heading: "Test the shopping journey before you share the link",
         paragraphs: [
-          "If you are just starting or testing products, start with a marketplace storefront: it is fast and you do not pay upfront. If you already have steady orders and want your own domain and full control, a store builder or custom site makes sense. Many sellers do both: a marketplace for discovery and their own link for repeat customers.",
+          "Open your public storefront on a phone. Check that a shopper can find a product, choose a size and colour, add it to the cart, and see the delivery options at checkout. Then put your store link in your Instagram bio or share it with customers on WhatsApp.",
         ],
       },
     ],
     faq: [
       {
-        q: "Can I get a website for my fashion brand without coding?",
-        a: "Yes. A marketplace storefront like Oakmonte or a store builder gives you a ready-made shop you customize, with no code needed.",
+        q: "Do I need to know how to code to make a fashion website?",
+        a: "You can build an Oakmonte storefront by choosing a theme and adding your catalogue. Oakmonte hosts the shop.",
       },
       {
-        q: "How much does it cost to start an online fashion store in Nigeria?",
-        a: "A custom site has the highest upfront cost. Store builders charge a recurring plan. Oakmonte takes a 3% commission, plus Paystack's 1.5% processing fee, so 4.5% in total.",
-      },
-      {
-        q: "Can I move my products from Instagram or Shopify?",
-        a: "Yes. Oakmonte can import a catalogue from Shopify, Bumpa, Instagram or a CSV file.",
+        q: "How much does it cost to open an Oakmonte shop?",
+        a: STORE_FEES,
       },
     ],
   },
   {
     slug: "sell-fashion-on-instagram-without-a-website",
-    title: "How to sell fashion on Instagram without a website",
+    title: "How to take fashion orders from Instagram without relying on DMs",
     description:
-      "Selling from Instagram DMs works until orders pile up. How to keep Instagram as your shop window while taking payments and tracking orders in one place.",
-    updated: "2026-10-08",
+      "Keep posting on Instagram and move sizes, stock, payments, and delivery addresses into a storefront your customers can open from your bio.",
+    updated: "2026-12-19",
     intro:
-      "Instagram is where many Nigerian fashion brands find customers. The problem comes after the DM: sending account numbers, chasing receipts, and losing track of who ordered what. You can keep Instagram and still stop running the shop out of your inbox.",
+      "Keep using Instagram to show your clothes and send shoppers to one store link to order. Buyers can check the price, choose a size, pay, and enter their delivery details in checkout. On Oakmonte, those orders come into your seller dashboard.",
     sections: [
       {
-        heading: "Why DM-only selling breaks down",
+        heading: "Send shoppers from your posts to one store link",
         paragraphs: [
-          "Every sale needs several messages: size, colour, price, delivery address, payment proof. Once you pass a handful of orders a day, mistakes creep in and customers who cannot see a clear price or stock status move on.",
+          "Add your storefront link to your Instagram bio. When you post a new drop, send shoppers to that link and use the same product names in the caption and your catalogue so people can find the items you showed.",
+          "For example, if a Reel features the Asake wrap skirt, add it to your storefront under that name. In the caption, say where to find it and whether shoppers should look for it in a specific collection.",
         ],
       },
       {
-        heading: "Keep Instagram as the shop window",
+        heading: "Put the questions you answer in DMs on the product page",
         paragraphs: [
-          "Post as you do now, but point every post and your bio link to one storefront where products, prices, sizes and stock are listed. The customer picks and pays there instead of negotiating in DMs.",
+          "Start with the questions you get most often. Show the price, available colours and sizes, and actual garment measurements. If one colour or size is sold out, update it in the catalogue so shoppers see the current options.",
         ],
       },
       {
-        heading: "Bring your products over",
+        heading: "Give buyers one place to order and pay",
         paragraphs: [
-          "On Oakmonte you can connect Instagram and import your products rather than retyping them, then edit prices, sizes and variants. Customers can also discover you through short fashion posts on Oakmonte itself.",
-        ],
-      },
-      {
-        heading: "Take payments and ship from one place",
-        paragraphs: [
-          "Checkout, payments and delivery are handled in the same flow, so you stop copying addresses out of chats. Customers see the same price you do.",
+          "On Oakmonte, shoppers use Paystack at checkout and enter their delivery details there. Use your seller dashboard to review the order and arrange fulfilment. Shoppers can also use the Messages tab on your storefront to ask about products or orders, and you can reply from your Oakmonte inbox.",
         ],
       },
     ],
     faq: [
       {
-        q: "Do I need a website to sell on Instagram?",
-        a: "No, but a storefront link in your bio makes ordering much easier than DMs. A marketplace storefront gives you one without building a website.",
+        q: "Do I need an Instagram Shop to take orders this way?",
+        a: "You can use a link in your Instagram bio to send shoppers to your Oakmonte storefront. They buy on your storefront through Paystack checkout.",
       },
       {
-        q: "Can I import my Instagram products into Oakmonte?",
-        a: "Yes. Connect your Instagram account and Oakmonte can import your products for you to edit.",
+        q: "Can I share the same store link on WhatsApp?",
+        a: "Yes. Share the same link on WhatsApp so customers can browse the same catalogue and check out on your storefront.",
+      },
+    ],
+  },
+  {
+    slug: SHOPPABLE_VIDEOS_SLUG,
+    title: "How to add shoppable videos to your fashion store",
+    description:
+      "Create a shoppable video feed for your fashion store. Learn how to link products to try-on videos, styling clips, and new-drop previews.",
+    updated: "2026-12-18",
+    intro:
+      "A shoppable video lets a customer open the products shown in the clip. On an Oakmonte storefront, shoppers can scroll a feed of your posts, tap a linked item, then choose a size or colour and check out on the store.",
+    sections: [
+      {
+        heading: "Start with a product shoppers can already order",
+        paragraphs: [
+          "Publish the listing with a price, photos, and the sizes and colours in stock. Make the name easy to recognise when it appears beside the video.",
+        ],
+      },
+      {
+        heading: "Film something the product photos cannot show",
+        paragraphs: [
+          "For a dress, show how it falls while you walk, then show the closure and fabric up close. For a try-on, mention the size worn and give buyers measurements on the product page. A new-drop clip can show several pieces together as long as shoppers can tell which ones are linked.",
+        ],
+      },
+      {
+        heading: "Link the products when you publish the video",
+        paragraphs: [
+          "Create a video post in Oakmonte and attach the products featured in it before publishing. For a styled outfit, link the top and trousers separately if both are for sale. Open the feed as a shopper and tap each link to check that it opens the right listing.",
+        ],
+      },
+      {
+        heading: "Send people to the store where they can shop the clip",
+        paragraphs: [
+          "Share your store link in your Instagram bio or a WhatsApp message. Tell people what they will find on the site, such as a try-on for your new drop with the matching items linked in the feed.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "What is the difference between a product video and a shoppable video?",
+        a: "A product video shows an item. A shoppable video also links to the listing so the viewer can see the price, choose an available option, and buy it.",
+      },
+      {
+        q: "Can I link more than one product to a video?",
+        a: "Yes. An Oakmonte video post can link several products, so shoppers can open the individual pieces in an outfit.",
       },
     ],
   },
@@ -150,38 +166,46 @@ export const LEARN_ARTICLES: LearnArticle[] = [
     slug: "oakmonte-vs-shopify-and-bumpa",
     title: "Oakmonte vs Shopify and Bumpa for Nigerian fashion sellers",
     description:
-      "How Oakmonte compares with Shopify and Bumpa: storefront ownership, discovery, fees and who each is best for.",
-    updated: "2026-10-08",
+      "Compare Oakmonte, Shopify, and Bumpa for a Nigerian fashion brand, including pricing models, store features, and catalogue imports.",
+    updated: "2026-12-18",
     intro:
-      "Shopify and Bumpa are store builders: you rent software and bring your own customers. Oakmonte is a marketplace: you get a storefront plus an audience that discovers sellers through fashion content. They solve different problems, and plenty of sellers use more than one.",
+      "Oakmonte gives fashion brands a hosted online store with a shoppable video feed. Shopify offers a general-purpose commerce platform with themes and an app ecosystem. Bumpa combines a store website with sales and inventory tools for Nigerian businesses.",
     sections: [
       {
-        heading: "What a store builder gives you",
+        heading: "Choose around how you sell today",
         paragraphs: [
-          "Shopify and Bumpa give you a store you fully own, usually on your own domain. In return you pay a plan and you are responsible for getting visitors to the store.",
+          "If customers ask how pieces fit or what they look like in motion, try building a storefront with a feed of linked try-ons on Oakmonte. If your workflow needs particular apps or several sales channels, check which Shopify plan supports them. If your team sells offline as well as online, check Bumpa’s sales records and inventory tools.",
         ],
       },
       {
-        heading: "What Oakmonte gives you",
+        heading: "Compare features and fees using a typical order",
         paragraphs: [
-          "A customizable storefront, posts and short videos that put your products in front of shoppers who are browsing fashion, and simple pricing: a 3% commission plus Paystack's 1.5% processing fee, 4.5% in total. Sellers are vetted, which helps buyers trust a new brand.",
+          STORE_FEES,
+          "Shopify and Bumpa offer paid plans. Check the current plan, payment provider fees, any extra tools you need, and delivery for a typical order in your business. The plan fee is only one part of that total.",
         ],
       },
       {
-        heading: "Using them together",
+        heading: "Check an imported catalogue before you switch",
         paragraphs: [
-          "Oakmonte can import a catalogue from Shopify or Bumpa, so you can list the same products without retyping them. Use the marketplace for discovery and your own site for repeat customers.",
+          "Oakmonte can import catalogue files exported from Shopify and Bumpa. Test a small batch first and check sizes, colours, prices, images, and stock against the original. Keep the old store link where it is until you have checked the new store and checkout.",
         ],
       },
     ],
     faq: [
       {
-        q: "Is Oakmonte a replacement for Shopify?",
-        a: "Not exactly. Shopify is a store builder you pay to rent; Oakmonte is a marketplace with a storefront and built-in discovery. Many sellers use both.",
+        q: "Can I try Oakmonte while keeping my current online store?",
+        a: "Yes. You can open an Oakmonte storefront and bring over some products to try out the shopping experience before you change where you send customers.",
       },
       {
-        q: "Can I import my Shopify or Bumpa products to Oakmonte?",
-        a: "Yes, Oakmonte supports importing from Shopify and Bumpa.",
+        q: "What can shoppers do in an Oakmonte video feed?",
+        a: "Shoppers can scroll through videos on your storefront and open the products linked to each clip to see the listing and purchase options.",
+      },
+    ],
+    sources: [
+      { label: "Shopify pricing in Nigeria", href: "https://www.shopify.com/ng/pricing" },
+      {
+        label: "Bumpa subscription plans",
+        href: "https://support.getbumpa.com/support/solutions/articles/150000193102-bumpa-subscription-plans",
       },
     ],
   },
@@ -191,20 +215,8 @@ export function getArticle(slug: string): LearnArticle | undefined {
   return LEARN_ARTICLES.find((a) => a.slug === slug);
 }
 
-/** Static pages that belong in the sitemap and llms.txt. */
-export const PUBLIC_PAGES: { path: string; label: string; blurb: string }[] = [
-  { path: "/", label: "Sell on Oakmonte", blurb: "Open a storefront and start selling." },
-  {
-    path: "/creators",
-    label: "Become a creator",
-    blurb: "Earn by showing fashion you believe in.",
-  },
-  {
-    path: "/learn",
-    label: "Guides for sellers",
-    blurb: "How to get an online store for your fashion brand.",
-  },
-];
+/** Static pages that belong in the sitemap. */
+export const PUBLIC_PAGES = ["/", "/Info", "/learn"];
 
 // ---- JSON-LD -------------------------------------------------------------
 

@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ogImageMeta } from "@/lib/og-image";
+import { track } from "@/lib/analytics";
 import { LEARN_ARTICLES, canonicalLink } from "@/lib/seo";
 
 const TITLE = "Guides for fashion sellers in Nigeria | Oakmonte";
 const DESC =
-  "Practical guides for fashion sellers in Nigeria and Africa: getting an online store, selling from Instagram, and choosing between a marketplace and a store builder.";
+  "Guides for Nigerian fashion sellers on opening an online store, taking orders from Instagram and creating shoppable videos.";
 
 export const Route = createFileRoute("/learn/")({
   head: () => ({
@@ -26,10 +27,13 @@ export const Route = createFileRoute("/learn/")({
 function LearnIndex() {
   return (
     <main className="mx-auto min-h-screen max-w-2xl bg-white px-4 py-10 text-neutral-900">
-      <p className="text-sm font-semibold uppercase tracking-wide text-neutral-500">Oakmonte</p>
+      <Link to="/" className="text-sm font-semibold uppercase tracking-wide text-neutral-500">
+        Oakmonte
+      </Link>
       <h1 className="mt-2 text-3xl font-extrabold leading-tight">Guides for fashion sellers</h1>
       <p className="mt-3 text-neutral-600">
-        How to get an online store for your fashion brand in Nigeria and across Africa.
+        Open a fashion store in Nigeria, take orders from Instagram, and help shoppers buy the
+        pieces they see in your videos.
       </p>
       <ul className="mt-8 space-y-4">
         {LEARN_ARTICLES.map((a) => (
@@ -48,10 +52,11 @@ function LearnIndex() {
       <div className="mt-10 rounded-2xl bg-neutral-900 p-5 text-white">
         <p className="font-bold">Ready to sell?</p>
         <p className="mt-1 text-sm text-neutral-300">
-          Open a customizable storefront on Oakmonte. 4.5% all-in (3% Oakmonte + 1.5% Paystack).
+          Set up your storefront, add your catalogue, and share your shop link.
         </p>
         <Link
-          to="/"
+          to="/set-up-store"
+          onClick={() => track("seller_guide_cta_clicked", { guide: "index" })}
           className="mt-3 inline-block rounded-full bg-white px-4 py-2 text-sm font-semibold text-neutral-900"
         >
           Sell on Oakmonte

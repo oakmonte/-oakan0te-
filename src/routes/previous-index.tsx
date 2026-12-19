@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import logoO from "@/assets/logo-o.png";
 import oakmonteO from "@/assets/logo-o.png";
@@ -74,6 +74,9 @@ function HeaderAuth() {
 }
 
 export const Route = createFileRoute("/previous-index")({
+  beforeLoad: () => {
+    throw redirect({ to: "/", statusCode: 301 });
+  },
   component: Index,
 });
 

@@ -1,33 +1,33 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ORIGIN } from "@/lib/seo";
 
-// Search engines and AI crawlers are welcome on the public pages. The signed-in
-// app and every API route stay out: nothing there is worth indexing, and the
-// crawl budget is better spent on /learn and the storefronts.
-const BODY = `User-agent: *
-Allow: /
+// Public guides and storefronts are crawlable. Named bots need the same rules
+// as the wildcard group because a specific robots.txt group takes precedence.
+const RULES = `Allow: /
 Disallow: /api/
+Disallow: /store$
 Disallow: /store/
+Disallow: /staff
+Disallow: /checkout/
+Disallow: /orders$
+Disallow: /order/
 Disallow: /create
 Disallow: /settings
 Disallow: /messages
 Disallow: /cart
 Disallow: /auth/
+Disallow: /relay/
+`;
 
-# AI assistants may read and cite the public pages.
+const BODY = `User-agent: *
+${RULES}
 User-agent: GPTBot
-Allow: /
 User-agent: OAI-SearchBot
-Allow: /
 User-agent: ChatGPT-User
-Allow: /
 User-agent: ClaudeBot
-Allow: /
 User-agent: PerplexityBot
-Allow: /
 User-agent: Google-Extended
-Allow: /
-
+${RULES}
 Sitemap: ${ORIGIN}/sitemap.xml
 `;
 
