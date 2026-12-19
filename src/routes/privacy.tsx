@@ -29,9 +29,9 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          {COMPANY_NAME} ("Oakmonte", "we", "us") runs the Oakmonte marketplace. We are the data
-          controller for the personal data described in this policy, under the Nigeria Data
-          Protection Act 2023 (NDPA).
+          {COMPANY_NAME} ("Oakmonte", "we", "us") operates Oakmonte, a platform for building and
+          running online stores. We are the data controller for the personal data described in this
+          policy, under the Nigeria Data Protection Act 2023 (NDPA).
         </p>
         <p>
           For anything about your data, including requests to our data protection contact, email{" "}

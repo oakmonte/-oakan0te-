@@ -30,7 +30,7 @@ import { BackgroundUploadToast } from "../components/BackgroundUploadToast";
 import { setLastNonCreateRoute } from "../lib/last-visited-route";
 import { attachNavStack } from "@/lib/nav-stack";
 import { EdgeSwipeBack } from "@/components/EdgeSwipeBack";
-import { jsonLdScript, organizationJsonLd } from "@/lib/seo";
+import { jsonLdScript, organizationJsonLd, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import { isHeldLight, surfaceForPathname } from "@/lib/surface";
 import { useDarkOverlayActive } from "@/lib/dark-overlay";
 import { identifyAnalytics, startAnalytics } from "@/lib/analytics";
@@ -182,27 +182,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // instead of fighting it.
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Oakmonte" },
-      { title: "Oakmonte — Share your style" },
-      {
-        name: "description",
-        content:
-          "Oakmonte is an ecosystem for vetted sellers, honest creators and style curators — a content-driven fashion marketplace.",
-      },
-      { property: "og:title", content: "Oakmonte — Share your style" },
-      {
-        property: "og:description",
-        content:
-          "Oakmonte is an ecosystem for vetted sellers, honest creators and style curators — a content-driven fashion marketplace.",
-      },
+      { title: SITE_TITLE },
+      { name: "description", content: SITE_DESCRIPTION },
+      { property: "og:title", content: SITE_TITLE },
+      { property: "og:description", content: SITE_DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Oakmonte — Share your style" },
-      {
-        name: "twitter:description",
-        content:
-          "Oakmonte is an ecosystem for vetted sellers, honest creators and style curators — a content-driven fashion marketplace.",
-      },
-      ...ogImageMeta("home", "Oakmonte: Share your style. Safely."),
+      { name: "twitter:title", content: SITE_TITLE },
+      { name: "twitter:description", content: SITE_DESCRIPTION },
+      ...ogImageMeta("sellers", "Sell on Oakmonte: Start something remarkable."),
     ],
     scripts: [jsonLdScript(organizationJsonLd)],
     links: [

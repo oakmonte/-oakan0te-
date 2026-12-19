@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ogImageMeta } from "@/lib/og-image";
-import { canonicalLink, SITE_DESCRIPTION } from "@/lib/seo";
+import { canonicalLink, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isStandalone } from "@/lib/standalone";
 import { supabase } from "@/lib/integrations/my-supabase/client";
@@ -10,17 +10,15 @@ import { DashboardDemo } from "@/components/landing/DashboardDemo";
 import { DeliveryDemo } from "@/components/landing/DeliveryDemo";
 import { MessagingDemo } from "@/components/landing/MessagingDemo";
 
-const TITLE = "Online store builder for Nigerian fashion brands | Oakmonte";
-
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       // White page, so the iOS status strip must be white too — see the
       // theme-color note in __root.tsx.
       { name: "theme-color", content: "#ffffff" },
-      { title: TITLE },
+      { title: SITE_TITLE },
       { name: "description", content: SITE_DESCRIPTION },
-      { property: "og:title", content: TITLE },
+      { property: "og:title", content: SITE_TITLE },
       { property: "og:description", content: SITE_DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -116,13 +114,13 @@ const INCLUDED = [
   "Unlimited products and collections",
   "Unlimited content posting",
   "Unlimited in-web messaging",
-  "Automatic deliveries",
+  "Automatic delivery quotes and courier booking",
   "Delivery tracking",
   "Escrow-protected payments on every sale",
   "Seller Studio — orders, products, customers, signals",
   "Growth insights and analytics",
-  "Marketing tools and creator distribution",
-  "Collaborate with creators and produce genius",
+  "Link products to your storefront videos",
+  "Share your store link on Instagram and WhatsApp",
   "Full creative control over your store's direction",
   "Priority seller support",
   "Oakmonte Manufacturers access",
@@ -327,8 +325,8 @@ function SellersLanding() {
           <p>
             Build an online store for your fashion brand in Nigeria.
             <span className="hero-gap" />
-            Sell through shoppable videos, accept payments in Naira, and manage orders and delivery
-            from your store dashboard.
+            Sell through shoppable videos, chat with buyers on your website, and take Naira payments
+            with automated delivery quotes at checkout.
           </p>
           <div className="hero-buttons">
             <Link className="pill-button pill-button-acid" to="/set-up-store">
@@ -663,8 +661,8 @@ function SellersLanding() {
           </a>
           <span>© 2026 Oakmonte Multi-Global LTD</span>
           <span>
-            <Link to="/learn">Seller guides</Link> · <Link to="/privacy">Privacy</Link> ·{" "}
-            <Link to="/terms">Terms</Link>
+            <Link to="/Info">About Oakmonte</Link> · <Link to="/learn">Seller guides</Link> ·{" "}
+            <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
           </span>
         </div>
       </footer>

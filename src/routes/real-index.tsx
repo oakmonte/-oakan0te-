@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { ogImageMeta } from "@/lib/og-image";
 import { useEffect, useRef, useState } from "react";
 import { isStandalone } from "@/lib/standalone";
@@ -24,6 +24,9 @@ import slide14 from "@/assets/Index page fastloading slideshow/photo_14_2026-09-
 import slide15 from "@/assets/Index page fastloading slideshow/photo_2026-09-07_04-48-53.jpg";
 
 export const Route = createFileRoute("/real-index")({
+  beforeLoad: () => {
+    throw redirect({ to: "/", statusCode: 301 });
+  },
   head: () => ({
     meta: [
       { title: "Oakmonte — Sell, Share & Shop Fashion Safely" },

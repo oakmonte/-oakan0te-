@@ -7,11 +7,15 @@
 
 export const ORIGIN = "https://oakmonte.store";
 
+export const SITE_TITLE = "Online store builder for Nigerian fashion brands | Oakmonte";
+
 export const SITE_DESCRIPTION =
   "Build an online store for your fashion brand in Nigeria with Oakmonte. Add shoppable videos, accept Naira payments through Paystack, and manage orders and delivery.";
 
 export const STORE_FEES =
   "Opening an Oakmonte store is free. On a sale, Oakmonte charges 3% of the item price and Paystack charges a 1.5% processing fee. Delivery is charged separately.";
+
+export const SHOPPABLE_VIDEOS_SLUG = "shoppable-videos-for-fashion-stores";
 
 export type LearnArticle = {
   slug: string;
@@ -32,7 +36,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
     title: "How to create an online store for your fashion brand in Nigeria",
     description:
       "Set up a website for your Nigerian fashion brand, list sizes and stock, accept Naira payments, and share your shop on Instagram or WhatsApp.",
-    updated: "2026-12-18",
+    updated: "2026-12-19",
     intro:
       "To sell clothes online in Nigeria, you need a store link, product listings with prices in Naira, a way to take payment, and a delivery plan. With Oakmonte, you can put those on your own hosted storefront and link the clothes you sell directly from videos on the site.",
     sections: [
@@ -52,7 +56,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
       {
         heading: "Set up checkout and decide how you will deliver",
         paragraphs: [
-          "Add your payout and pickup details. Buyers pay at checkout through Paystack. Sellers can arrange delivery themselves or book an available courier through Oakmonte. Decide which option you can reliably fulfil before you share the shop.",
+          "Add your payout and pickup details. Buyers pay at checkout through Paystack. For courier orders, Oakmonte shows live delivery rates at checkout. When you tap Book courier on a paid order, Oakmonte uses the saved checkout details to arrange pickup. You can also arrange delivery yourself.",
         ],
       },
       {
@@ -78,7 +82,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
     title: "How to take fashion orders from Instagram without relying on DMs",
     description:
       "Keep posting on Instagram and move sizes, stock, payments, and delivery addresses into a storefront your customers can open from your bio.",
-    updated: "2026-12-18",
+    updated: "2026-12-19",
     intro:
       "Keep using Instagram to show your clothes and send shoppers to one store link to order. Buyers can check the price, choose a size, pay, and enter their delivery details in checkout. On Oakmonte, those orders come into your seller dashboard.",
     sections: [
@@ -98,7 +102,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
       {
         heading: "Give buyers one place to order and pay",
         paragraphs: [
-          "On Oakmonte, shoppers use Paystack at checkout and enter their delivery details there. Use your seller dashboard to review the order and arrange fulfilment. Save a short reply with your store link for people who still ask how to buy in DMs.",
+          "On Oakmonte, shoppers use Paystack at checkout and enter their delivery details there. Use your seller dashboard to review the order and arrange fulfilment. Shoppers can also use the Messages tab on your storefront to ask about products or orders, and you can reply from your Oakmonte inbox.",
         ],
       },
     ],
@@ -114,7 +118,7 @@ export const LEARN_ARTICLES: LearnArticle[] = [
     ],
   },
   {
-    slug: "shoppable-videos-for-fashion-stores",
+    slug: SHOPPABLE_VIDEOS_SLUG,
     title: "How to add shoppable videos to your fashion store",
     description:
       "Create a shoppable video feed for your fashion store. Learn how to link products to try-on videos, styling clips, and new-drop previews.",
@@ -211,20 +215,8 @@ export function getArticle(slug: string): LearnArticle | undefined {
   return LEARN_ARTICLES.find((a) => a.slug === slug);
 }
 
-/** Static pages that belong in the sitemap and llms.txt. */
-export const PUBLIC_PAGES: { path: string; label: string; blurb: string }[] = [
-  { path: "/", label: "Sell on Oakmonte", blurb: "Open a storefront and start selling." },
-  {
-    path: "/creators",
-    label: "Become a creator",
-    blurb: "Earn by showing fashion you believe in.",
-  },
-  {
-    path: "/learn",
-    label: "Guides for sellers",
-    blurb: "How to get an online store for your fashion brand.",
-  },
-];
+/** Static pages that belong in the sitemap. */
+export const PUBLIC_PAGES = ["/", "/Info", "/learn"];
 
 // ---- JSON-LD -------------------------------------------------------------
 
