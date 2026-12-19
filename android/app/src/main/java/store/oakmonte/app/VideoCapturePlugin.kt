@@ -119,11 +119,13 @@ class VideoCapturePlugin : Plugin() {
                     val trim = Intent(context, VideoTrimActivity::class.java)
                         .putExtra(VideoTrimActivity.CAPTURE_ID, id)
                     waitingForTrim = true
-                    try {
-                        startActivityForResult(call, trim, "trimResult")
-                    } catch (error: RuntimeException) {
-                        waitingForTrim = false
-                        resolveVideo(call, id, output)
+                    bridge.executeOnMainThread {
+                        try {
+                            startActivityForResult(call, trim, "trimResult")
+                        } catch (error: RuntimeException) {
+                            activeId = null
+                            resolveVideo(call, id, output)
+                        }
                     }
                 } else {
                     resolveVideo(call, id, output)
