@@ -1,4 +1,4 @@
-import type { CaptureResult, PostHog } from "posthog-js";
+import type { CaptureOptions, CaptureResult, PostHog } from "posthog-js";
 
 /** Product analytics (PostHog). Off -- every call a no-op -- unless
  *  VITE_PUBLIC_POSTHOG_KEY is set, and never on the server.
@@ -22,6 +22,7 @@ const KEY = import.meta.env.VITE_PUBLIC_POSTHOG_KEY as string | undefined;
 const REGION = import.meta.env.VITE_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us";
 
 let loading: Promise<PostHog | null> | null = null;
+let analyticsClient: PostHog | null = null;
 
 function enabled(): boolean {
   return typeof window !== "undefined" && !!KEY;
@@ -94,6 +95,7 @@ function load(): Promise<PostHog | null> {
         respect_dnt: true,
         before_send: scrubEvent,
       });
+      analyticsClient = posthog;
       return posthog;
     })
     .catch(() => null);
@@ -110,9 +112,16 @@ export function startAnalytics() {
 
 /** Records one event. Never put personal data (names, emails, phone numbers,
  *  addresses, message text) in `props`: ids and amounts only. */
-export function track(event: string, props?: Record<string, unknown>) {
+export function track(event: string, props?: Record<string, unknown>, options?: CaptureOptions) {
   if (!enabled()) return;
-  void load().then((ph) => ph?.capture(event, props));
+  void load().then((ph) => ph?.capture(event, props, options));
+}
+
+/** Links later order outcomes to the buyer's checkout without waiting for the SDK. */
+export function checkoutAnalyticsId(): string | undefined {
+  if (!analyticsClient || analyticsClient.has_opted_out_capturing()) return;
+  if (navigator.doNotTrack === "1" || navigator.doNotTrack === "yes") return;
+  return analyticsClient.get_distinct_id();
 }
 
 /** Ties this device's events to an account, or lets go of one. `null` on a

@@ -47,7 +47,9 @@ export const Route = createFileRoute("/api/orders/$orderId/received")({
         if (order.status !== "shipped") {
           return json({ error: "This order hasn't been sent yet." }, 409);
         }
-        const done = await markDelivered(order.id, "Confirmed by the buyer");
+        const done = await markDelivered(order.id, "Confirmed by the buyer", {
+          deliveryConfirmed: true,
+        });
         return done ? json({ ok: true }) : json({ error: "Couldn't update this order." }, 409);
       },
     },
