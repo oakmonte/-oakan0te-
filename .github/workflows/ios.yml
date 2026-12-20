@@ -236,6 +236,22 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      # An ad hoc archive preserves entitlements without a development profile.
+      # Xcode applies the distribution signature during export.
+      - name: Archive for distribution
+        if: env.HAS_ASC_KEY == 'true'
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive archive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" 2>&1 \
+            | tee build/xcodebuild-archive.log \
+            | if command -v xcbeautify >/dev/null; then xcbeautify; else cat; fi
+
       - name: Write App Store Connect key
         if: env.HAS_ASC_KEY == 'true'
         env:
@@ -248,23 +264,6 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
           echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
-
-      - name: Archive (Release, cloud signing)
-        if: env.HAS_ASC_KEY == 'true'
-        run: |
-          set -o pipefail
-          mkdir -p build
-          xcodebuild -project ios/App/App.xcodeproj -scheme App \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath build/App.xcarchive archive \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 \
-            | tee build/xcodebuild-archive.log \
-            | if command -v xcbeautify >/dev/null; then xcbeautify; else cat; fi
 
       - name: Export and upload to TestFlight
         if: env.HAS_ASC_KEY == 'true'
