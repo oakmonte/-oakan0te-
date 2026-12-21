@@ -103,6 +103,10 @@ interface TorchConstraintSet extends MediaTrackConstraintSet {
   torch?: boolean;
 }
 
+// Give Android WebView a blank poster while getUserMedia starts or resumes.
+const CAMERA_POSTER =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 // Centered crop rect (in source pixel coords) that matches what object-cover
 // would render inside a box of targetAspect — used identically for the live
 // preview box and for both capture paths, so they stay in sync.
@@ -1615,6 +1619,7 @@ function CreatePage() {
       >
         <video
           ref={videoRef}
+          poster={CAMERA_POSTER}
           autoPlay
           playsInline
           disablePictureInPicture
@@ -1701,6 +1706,7 @@ function CreatePage() {
                         cellVideoRefsRef.current[i] = el;
                         if (el && streamRef.current) el.srcObject = streamRef.current;
                       }}
+                      poster={CAMERA_POSTER}
                       autoPlay
                       muted
                       playsInline

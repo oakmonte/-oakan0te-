@@ -6,12 +6,15 @@ import { isNeutralAdjust, type PhotoAdjust } from "@/lib/photo-adjust";
 import type { Adjustments } from "@/lib/studio/types";
 import { useAfterShotLayers, type Layer } from "@/lib/after-shot-layers";
 import StudioEditor, { type StudioDone } from "@/components/studio/StudioEditor";
-import { projectFrom } from "@/lib/studio/boot";
+import { makeLibrarySound, projectFrom } from "@/lib/studio/boot";
 import { combineCredits } from "@/lib/studio/credits";
+import { fetchLibraryTrack } from "@/lib/sound-fetch";
 import { loadSource } from "@/lib/studio/sources";
-import type { SourceMap, StudioProject } from "@/lib/studio/types";
+import type { SourceMap, StudioProject, StudioSource } from "@/lib/studio/types";
 
 export const Route = createFileRoute("/create/after-shot/studio")({
+  validateSearch: (search: Record<string, unknown>): { trimSound?: true } =>
+    search.trimSound === true ? { trimSound: true } : {},
   head: () => ({ meta: [{ title: "Studio — Oakmonte" }] }),
   component: StudioRoute,
 });
@@ -65,24 +68,40 @@ function probeAspect(url: string, type: "photo" | "video"): Promise<number | nul
 
 function StudioRoute() {
   const { media, edits } = useAfterShotContext();
-  const [boot, setBoot] = useState<{ project: StudioProject; sources: SourceMap } | null>(null);
+  const { trimSound } = Route.useSearch();
+  const [boot, setBoot] = useState<{
+    project: StudioProject;
+    sources: SourceMap;
+    initialAudioId?: string;
+  } | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
-  const started = useRef(false);
-
   useEffect(() => {
-    // StrictMode mounts this twice in dev; probing the same blob twice would
-    // create two sources and two object URLs for one clip.
-    if (started.current) return;
-    started.current = true;
+    const abort = new AbortController();
 
     // The after-shot filter and Adjust go in as the clip's grade, so the
     // studio draws them UNDER the captions it bakes. Left on the after-shot
     // side they would be applied over the studio's render — captions,
     // stickers and drawings included — tinting text the preview showed clean.
     const graded = edits.filterId !== NO_EDITS.filterId || !isNeutralAdjust(edits.adjust);
-    loadSource(media.blob, "original")
-      .then((source) => {
-        const booted = projectFrom([source]);
+    const audio = trimSound && media.audio?.access && !media.audio.bakedIn ? media.audio : null;
+    async function start() {
+      if (abort.signal.aborted) return;
+      const unclaimed: StudioSource[] = [];
+      try {
+        let sound: StudioSource | null = null;
+        if (audio) {
+          const file = await fetchLibraryTrack(
+            { streamUrl: audio.url, access: audio.access },
+            abort.signal,
+          );
+          sound = { ...(await loadSource(file, audio.name)), credit: audio.credit ?? undefined };
+          unclaimed.push(sound);
+        }
+        if (abort.signal.aborted) return;
+        const picture = await loadSource(media.blob, "original");
+        unclaimed.push(picture);
+        if (abort.signal.aborted) return;
+        const booted = projectFrom(sound ? [picture, sound] : [picture]);
         if (graded) {
           booted.project.clips = booted.project.clips.map((clip) => ({
             ...clip,
@@ -91,16 +110,35 @@ function StudioRoute() {
             adjustments: toStudioAdjustments(edits.adjust),
           }));
         }
-        setBoot(booted);
-      })
-      .catch((err: unknown) => {
-        setBootError(err instanceof Error ? err.message : "Could not open that clip");
-      });
+        if (sound) {
+          const clip = { ...makeLibrarySound(sound, 0, "music"), volume: 1, fadeIn: 0, fadeOut: 0 };
+          booted.project.audio = [clip];
+          // The selected soundtrack replaces the video audio on the feed.
+          booted.project.clips = booted.project.clips.map((pictureClip) => ({
+            ...pictureClip,
+            muted: true,
+          }));
+          setBoot({ ...booted, initialAudioId: clip.id });
+        } else {
+          setBoot(booted);
+        }
+        unclaimed.length = 0;
+      } catch (error) {
+        if (!abort.signal.aborted) {
+          setBootError(error instanceof Error ? error.message : "Could not open that clip");
+        }
+      } finally {
+        for (const source of unclaimed) URL.revokeObjectURL(source.url);
+      }
+    }
+    // StrictMode's first setup is aborted before its microtask runs.
+    void Promise.resolve().then(start);
+    return () => abort.abort();
     // The grade is read once, at boot: the studio clears it from the
     // after-shot side on mount, and re-booting on that change would reload
     // the clip without it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [media.blob]);
+  }, [media.blob, trimSound]);
 
   if (bootError) {
     return (
@@ -119,10 +157,18 @@ function StudioRoute() {
     );
   }
 
-  return <AfterShotStudio project={boot.project} sources={boot.sources} />;
+  return <AfterShotStudio {...boot} />;
 }
 
-function AfterShotStudio({ project, sources }: { project: StudioProject; sources: SourceMap }) {
+function AfterShotStudio({
+  project,
+  sources,
+  initialAudioId,
+}: {
+  project: StudioProject;
+  sources: SourceMap;
+  initialAudioId?: string;
+}) {
   const navigate = useNavigate();
   const { media, setMedia, edits, setEdits } = useAfterShotContext();
   const { layers, replaceLayers } = useAfterShotLayers();
@@ -183,7 +229,7 @@ function AfterShotStudio({ project, sources }: { project: StudioProject; sources
               bakedIn: true,
             },
           }
-        : audio && !result.hasOwnAudio
+        : audio && !result.hasOwnAudio && !initialAudioId
           ? { audio }
           : {};
       const previousUrl = media.url;
@@ -217,13 +263,14 @@ function AfterShotStudio({ project, sources }: { project: StudioProject; sources
         navigate({ to: "/create/after-shot" });
       });
     },
-    [media, navigate, setMedia, setEdits, inheritedCrop, inherited],
+    [media, navigate, setMedia, setEdits, inheritedCrop, inherited, initialAudioId],
   );
 
   return (
     <StudioEditor
       initialProject={project}
       initialSources={sources}
+      initialAudioId={initialAudioId}
       inheritedLayers={inherited}
       onDone={handleDone}
       onLeave={() => navigate({ to: "/create/after-shot" })}

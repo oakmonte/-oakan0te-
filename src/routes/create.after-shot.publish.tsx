@@ -30,6 +30,7 @@ import { clearAutosave } from "@/lib/studio/autosave";
 import { discardPhotoEditorSession } from "@/lib/photo-carousel";
 import { blockedContentMessage, findBlockedContent } from "@/lib/content-policy";
 import CameraPanel from "@/components/camera/CameraPanel";
+import CoverPickerSheet from "@/components/camera/CoverPickerSheet";
 import { LinkProductsSheet } from "@/components/feed/LinkProductsSheet";
 import { useLockedBanner } from "@/components/LockedBanner";
 import {
@@ -533,8 +534,8 @@ function PublishPage() {
         <CoverPickerSheet
           url={media.url}
           onClose={() => setCoverOpen(false)}
-          onPick={(poster) => {
-            setPublished({ ...media, poster });
+          onPick={(blob) => {
+            setPublished({ ...media, poster: { blob, url: URL.createObjectURL(blob) } });
             setCoverOpen(false);
           }}
         />
@@ -646,151 +647,6 @@ async function saveToDevice(blob: Blob, type: "photo" | "video") {
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-/** Pick which frame of the video represents the post.
- *
- *  A plain <video> seek rather than a decode through mediabunny: the source is
- *  a local blob the browser can already scrub, and one frame does not justify
- *  spinning up the full demuxer. Capturing is a canvas read, which is safe
- *  here for the same reason — the blob is same-origin, so the canvas never
- *  gets tainted. Or the seller uploads an image of their own instead. */
-function CoverPickerSheet({
-  url,
-  onPick,
-  onClose,
-}: {
-  url: string;
-  onPick: (poster: { blob: Blob; url: string }) => void;
-  onClose: () => void;
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [duration, setDuration] = useState(0);
-  const [at, setAt] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  // An uploaded cover, redrawn as a JPEG no longer than 1440px on its long
-  // side: a phone photo can be 10MB+, far more than a feed thumbnail needs.
-  const pickImage = useCallback(
-    async (file: File) => {
-      if (saving) return;
-      setSaving(true);
-      try {
-        const bitmap = await createImageBitmap(file);
-        const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close();
-        const blob = await new Promise<Blob | null>((done) =>
-          canvas.toBlob(done, "image/jpeg", 0.9),
-        );
-        if (blob) onPick({ blob, url: URL.createObjectURL(blob) });
-      } catch {
-        // Not an image the browser can read: stay on the frame picker.
-      } finally {
-        setSaving(false);
-      }
-    },
-    [onPick, saving],
-  );
-
-  const capture = useCallback(() => {
-    const video = videoRef.current;
-    if (!video || saving) return;
-    setSaving(true);
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return setSaving(false);
-    ctx.drawImage(video, 0, 0);
-    canvas.toBlob(
-      (blob) => {
-        setSaving(false);
-        if (blob) onPick({ blob, url: URL.createObjectURL(blob) });
-      },
-      "image/jpeg",
-      0.92,
-    );
-  }, [onPick, saving]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex min-h-dvh flex-col bg-black text-white">
-      <div className="flex h-14 items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
-        <button onClick={onClose} type="button" className="-ml-1 text-sm text-white/70">
-          Cancel
-        </button>
-        <span className="text-[15px] font-semibold">Choose cover</span>
-        <button
-          onClick={capture}
-          type="button"
-          disabled={saving}
-          className="text-sm font-semibold disabled:opacity-40"
-        >
-          Done
-        </button>
-      </div>
-
-      <div className="flex flex-1 items-center justify-center px-6">
-        <video
-          ref={videoRef}
-          src={url}
-          muted
-          playsInline
-          disablePictureInPicture
-          disableRemotePlayback
-          preload="auto"
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-          className="max-h-full w-full rounded-xl object-contain"
-        />
-      </div>
-
-      <div className="flex items-center gap-3 px-6 py-4">
-        <span className="text-[12px] tabular-nums text-white/60">{at.toFixed(1)}s</span>
-        <input
-          type="range"
-          min={0}
-          max={Math.max(duration, 0.1)}
-          step={0.05}
-          value={at}
-          onChange={(e) => {
-            const next = Number(e.target.value);
-            setAt(next);
-            if (videoRef.current) videoRef.current.currentTime = next;
-          }}
-          aria-label="Cover frame"
-          className="oak-adjust-range flex-1"
-        />
-      </div>
-      <div
-        className="flex justify-center px-6"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 20px)" }}
-      >
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          disabled={saving}
-          className="oak-motion-control flex items-center gap-2 rounded-full bg-white/15 px-5 py-2.5 text-[14px] font-semibold active:scale-95 disabled:opacity-40"
-        >
-          <ImageIcon size={16} /> Upload an image
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void pickImage(file);
-          }}
-        />
-      </div>
-    </div>
-  );
 }
 
 function VisibilityPanel({

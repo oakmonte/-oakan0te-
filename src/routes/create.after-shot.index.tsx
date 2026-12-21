@@ -220,6 +220,7 @@ function AfterShotIndexPage() {
           blob: null,
           url: track.streamUrl,
           name: track.title,
+          access: track.access,
           credit: creditFor(track),
         },
       });
@@ -674,6 +675,18 @@ function AfterShotIndexPage() {
                     <Play size={11} fill="currentColor" strokeWidth={0} className="ml-[1px]" />
                   )}
                 </button>
+                {media.type === "video" && media.audio.access && !media.audio.bakedIn && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate({ to: "/create/after-shot/studio", search: { trimSound: true } })
+                    }
+                    aria-label="Trim sound"
+                    className="oak-hit oak-motion-control h-7 shrink-0 rounded-full bg-white/15 px-2 text-[11px] font-semibold active:scale-90"
+                  >
+                    Trim
+                  </button>
+                )}
                 <button
                   onClick={removeSound}
                   aria-label="Remove sound"
