@@ -176,10 +176,12 @@ export function ClipVolumePanel({
   );
 }
 
-type AudioTab = "volume" | "fade" | "timing";
+type AudioTab = "trim" | "volume" | "fade" | "timing";
 
 export function AudioClipPanel({
   audio,
+  sourceDuration,
+  startOnTrim,
   currentTime,
   onPatch,
   onDelete,
@@ -188,6 +190,8 @@ export function AudioClipPanel({
   group,
 }: {
   audio: AudioClip;
+  sourceDuration: number;
+  startOnTrim: boolean;
   currentTime: number;
   onPatch: (patch: Partial<AudioClip>) => void;
   onDelete: () => void;
@@ -195,8 +199,9 @@ export function AudioClipPanel({
   onDone: () => void;
   group: Group;
 }) {
-  const [tab, setTab] = useState<AudioTab>("volume");
+  const [tab, setTab] = useState<AudioTab>(startOnTrim ? "trim" : "volume");
   const length = (audio.outPoint - audio.inPoint) / audio.speed;
+  const minLength = Math.min(0.1, sourceDuration);
   const title =
     audio.kind === "detached"
       ? "Clip sound"
@@ -212,6 +217,7 @@ export function AudioClipPanel({
     >
       <PanelTabs<AudioTab>
         tabs={[
+          { id: "trim", label: "Trim" },
           { id: "volume", label: "Volume" },
           { id: "fade", label: "Fade" },
           { id: "timing", label: "Timing" },
@@ -219,6 +225,39 @@ export function AudioClipPanel({
         value={tab}
         onChange={setTab}
       />
+      {tab === "trim" && (
+        <>
+          <StudioSlider
+            label="Start"
+            value={audio.inPoint}
+            min={0}
+            max={sourceDuration}
+            step={0.05}
+            format={seconds}
+            onChange={(v) =>
+              onPatch({ inPoint: Math.min(v, Math.max(0, audio.outPoint - minLength)) })
+            }
+            onCommitStart={group.begin}
+            onCommitEnd={group.end}
+          />
+          <StudioSlider
+            label="End"
+            value={audio.outPoint}
+            min={0}
+            max={sourceDuration}
+            step={0.05}
+            format={seconds}
+            onChange={(v) =>
+              onPatch({
+                outPoint: Math.min(sourceDuration, Math.max(v, audio.inPoint + minLength)),
+              })
+            }
+            onCommitStart={group.begin}
+            onCommitEnd={group.end}
+          />
+          <p className="px-1 pb-2 text-xs tabular-nums text-white/60">{seconds(length)} selected</p>
+        </>
+      )}
       {tab === "volume" && (
         <>
           <div className={audio.muted ? "opacity-40" : undefined}>

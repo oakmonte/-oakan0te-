@@ -8,11 +8,34 @@ import {
   NEUTRAL_ADJUSTMENTS,
   NO_TRANSITION,
   uid,
+  type AudioClip,
   type SourceMap,
   type StudioProject,
   type StudioSource,
   type VideoClip,
 } from "./types";
+
+export function makeLibrarySound(
+  source: StudioSource,
+  timelineStart: number,
+  kind: "music" | "sfx",
+): AudioClip {
+  const effect = kind === "sfx";
+  return {
+    id: uid("audio"),
+    sourceId: source.id,
+    kind,
+    label: source.name,
+    timelineStart,
+    inPoint: 0,
+    outPoint: source.duration,
+    speed: 1,
+    volume: effect ? 1 : 0.8,
+    muted: false,
+    fadeIn: effect ? 0 : 0.15,
+    fadeOut: effect ? 0.05 : 0.4,
+  };
+}
 
 /** The canvas closest to the first clip's own shape, so a portrait phone
  *  video opens as 9:16 rather than letterboxed into something else. */

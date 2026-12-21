@@ -3,7 +3,7 @@
 // client-side route navigation never reloads the page, a plain module variable
 // survives the trip fine. Known limitation: a hard refresh on /create/edit loses
 // this — that route falls back to /create if nothing's pending.
-import type { SoundCredit } from "@/lib/sound-library";
+import type { LibraryTrack, SoundCredit } from "@/lib/sound-library";
 
 /** The screen publish should return to.
  *
@@ -39,6 +39,8 @@ export type CaptureAudio = {
    *  is nothing to point an `<audio>` at. */
   url: string;
   name: string;
+  /** Catalogue stamp for opening this selection in Studio during this edit. */
+  access?: LibraryTrack["access"];
   /** Provenance. Null only when the licence asks for no credit — a CC0 or
    *  public-domain track. */
   credit?: SoundCredit | null;

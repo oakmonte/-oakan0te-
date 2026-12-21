@@ -14,13 +14,16 @@ import type { LibraryTrack } from "@/lib/sound-library";
  *  The access stamp travels with the track from `/api/sounds`. Without it the
  *  proxy refuses — it only serves URLs the catalogue issued, so a track
  *  assembled anywhere else cannot be laundered through it. */
-export async function fetchLibraryTrack(track: LibraryTrack): Promise<File> {
+export async function fetchLibraryTrack(
+  track: Pick<LibraryTrack, "streamUrl" | "access">,
+  signal?: AbortSignal,
+): Promise<File> {
   const query = new URLSearchParams({ url: track.streamUrl });
   if (track.access) {
     query.set("sig", track.access.sig);
     query.set("exp", String(track.access.exp));
   }
-  const res = await authedFetch(`/api/sound-file?${query.toString()}`);
+  const res = await authedFetch(`/api/sound-file?${query.toString()}`, { signal });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new Error(body?.error ?? "Couldn't load that sound");

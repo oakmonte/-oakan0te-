@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   Download,
+  ImageIcon,
   Link2,
   Loader2,
   PackagePlus,
@@ -74,6 +75,7 @@ type CopyState = "idle" | "copied" | "manual";
 export type PostManageActions = {
   caption: string | null;
   saveCaption: (caption: string) => Promise<void>;
+  editCover?: () => void;
   linkProducts: () => void;
   deletePost: () => Promise<void>;
 };
@@ -391,6 +393,18 @@ export function PostShareSheet({
                     setStep("caption");
                   }}
                 />
+                {manage.editCover && (
+                  <div className="border-t border-chat-border">
+                    <Row
+                      icon={ImageIcon}
+                      label="Edit cover"
+                      onPress={() => {
+                        onClose();
+                        manage.editCover?.();
+                      }}
+                    />
+                  </div>
+                )}
                 <div className="border-t border-chat-border">
                   <Row
                     icon={PackagePlus}

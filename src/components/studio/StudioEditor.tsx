@@ -44,7 +44,7 @@ import {
   type SoundKind,
 } from "@/lib/sound-library";
 import { creditsInMix } from "@/lib/studio/credits";
-import { makeClip } from "@/lib/studio/boot";
+import { makeClip, makeLibrarySound } from "@/lib/studio/boot";
 import { canSplitAt, duplicateAfter, splitAt } from "@/lib/studio/overlay-edit";
 import { useStudioProject } from "@/lib/studio/project";
 import { usePlayback } from "@/lib/studio/use-playback";
@@ -130,6 +130,7 @@ export default function StudioEditor({
   initialProject,
   initialSources,
   inheritedLayers,
+  initialAudioId,
   onDone,
   onLeave,
   park,
@@ -140,6 +141,7 @@ export default function StudioEditor({
   initialSources: SourceMap;
   /** Captions, stickers and drawings the host already has for this video. */
   inheritedLayers?: Layer[];
+  initialAudioId?: string;
   onDone: (result: StudioDone) => void | Promise<void>;
   /** Leave without a result: Back, or Discard on the confirmation. */
   onLeave: () => void;
@@ -199,8 +201,10 @@ export default function StudioEditor({
     onChangeRef.current?.({ project, sources });
   }, [project, sources]);
   const playback = usePlayback(project);
-  const [selection, setSelection] = useState<StudioSelection>(null);
-  const [panel, setPanel] = useState<PanelId | null>(null);
+  const [selection, setSelection] = useState<StudioSelection>(
+    initialAudioId ? { kind: "audio", id: initialAudioId } : null,
+  );
+  const [panel, setPanel] = useState<PanelId | null>(initialAudioId ? "audio" : null);
   const [filterPreviewId, setFilterPreviewId] = useState<string | null>(null);
   const [showGuides, setShowGuides] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -545,27 +549,10 @@ export default function StudioEditor({
         const loaded = await loadSource(file, track.title);
         const source = { ...loaded, credit: creditFor(track) };
         const timelineEnd = projectDuration(project);
-        const effect = kind === "sfx";
         setSources((prev) => ({ ...prev, [source.id]: source }));
         dispatch({
           type: "addAudio",
-          clip: {
-            id: uid("audio"),
-            sourceId: source.id,
-            kind: effect ? "sfx" : "music",
-            label: track.title,
-            timelineStart: Math.min(playback.timeRef.current, timelineEnd),
-            inPoint: 0,
-            outPoint: source.duration,
-            speed: 1,
-            // Music sits under the clips, where a seller talking about the
-            // fit can still be heard; an effect is the moment, at full level
-            // and with no fade-in to blunt its attack.
-            volume: effect ? 1 : 0.8,
-            muted: false,
-            fadeIn: effect ? 0 : 0.15,
-            fadeOut: effect ? 0.05 : 0.4,
-          },
+          clip: makeLibrarySound(source, Math.min(playback.timeRef.current, timelineEnd), kind),
         });
       } catch (err) {
         console.error("Studio: could not add library sound", err);
@@ -1106,7 +1093,10 @@ export default function StudioEditor({
     if (panel === "audio" && selectedAudio) {
       return (
         <AudioClipPanel
+          key={selectedAudio.id}
           audio={selectedAudio}
+          sourceDuration={sources[selectedAudio.sourceId]?.duration ?? selectedAudio.outPoint}
+          startOnTrim={selectedAudio.id === initialAudioId}
           currentTime={playback.time}
           group={group}
           onPatch={(patch) => dispatch({ type: "updateAudio", id: selectedAudio.id, patch })}

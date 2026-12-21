@@ -440,21 +440,49 @@ export const Route = createFileRoute("/api/posts")({
         return Response.json({ id: post.id, status: post.status }, { status: 201 });
       },
 
-      // Edit a post's caption: { id, caption }. Posts are written only here
-      // (service role), so this is the owner's one way to change one; the
-      // caller must be the post's author.
+      // Edit a caption or video cover. Only the author may update either.
       PATCH: async ({ request }: { request: Request }) => {
         const user = await getRequestUser(request);
         if (!user) return Response.json({ error: "Not signed in" }, { status: 401 });
-        let body: { id?: unknown; caption?: unknown };
+        let body: { id?: unknown; caption?: unknown; thumbnailUrl?: unknown };
         try {
           body = (await request.json()) as typeof body;
         } catch {
           return Response.json({ error: "Bad request" }, { status: 400 });
         }
+        if (!body || typeof body !== "object") {
+          return Response.json({ error: "Bad request" }, { status: 400 });
+        }
         const id = typeof body.id === "string" ? body.id : "";
         if (!/^[0-9a-f-]{36}$/i.test(id)) {
           return Response.json({ error: "Invalid id" }, { status: 400 });
+        }
+        if ("thumbnailUrl" in body) {
+          const pullZone = process.env.BUNNY_PULL_ZONE_HOSTNAME;
+          if (
+            !pullZone ||
+            typeof body.thumbnailUrl !== "string" ||
+            !isOwnPostMediaUrl(body.thumbnailUrl, pullZone, user.id)
+          ) {
+            return Response.json({ error: "Invalid cover image" }, { status: 400 });
+          }
+          const { supabaseAdmin } = await import("@/lib/integrations/my-supabase/client.server");
+          // All cover readers use the posts row for the first item. A single
+          // update keeps the card and profile grid consistent on retries.
+          const { data, error } = await supabaseAdmin
+            .from("posts")
+            .update({ thumbnail_url: body.thumbnailUrl })
+            .eq("id", id)
+            .eq("user_id", user.id)
+            .eq("media_type", "video")
+            .select("id");
+          if (error) {
+            console.error("Post cover edit failed", error);
+            return Response.json({ error: "Couldn’t save the cover" }, { status: 500 });
+          }
+          if (!data?.length)
+            return Response.json({ error: "Video post not found" }, { status: 404 });
+          return Response.json({ ok: true });
         }
         if (body.caption != null && typeof body.caption !== "string") {
           return Response.json({ error: "Invalid caption" }, { status: 400 });
