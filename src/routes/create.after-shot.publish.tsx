@@ -206,7 +206,7 @@ function PublishPage() {
       // The device copy of a New video edit goes once THAT edit is posted —
       // not when some other post goes out while it waits to be resumed.
       if (media.origin === "video-editor") void clearAutosave();
-      discardPhotoEditorSession();
+      if (media.origin !== "native-photo") discardPhotoEditorSession();
 
       // FormData already holds the Blobs themselves (not the object URLs),
       // so it's safe to release ours now instead of waiting for the
@@ -289,17 +289,21 @@ function PublishPage() {
           // hardcoded to the after-shot screen, which a video-editor post
           // never passes through — you'd tap back and land in a different
           // editor holding your finished video.
-          onClick={() =>
-            navigate({
+          onClick={() => {
+            if (media.origin === "native-photo") {
+              void navigate({ to: "/create", search: { tab: "create" } });
+              return;
+            }
+            void navigate({
               to:
                 media.origin === "video-editor"
                   ? "/create/studio"
                   : media.origin === "photo-editor"
                     ? "/create/photo-editor"
                     : "/create/after-shot",
-            })
-          }
-          aria-label="Back to editor"
+            });
+          }}
+          aria-label={media.origin === "native-photo" ? "Back to Create" : "Back to editor"}
           className="oak-motion-control flex items-center justify-center w-9 h-9 -ml-1 active:scale-90"
         >
           <ArrowLeft size={20} />

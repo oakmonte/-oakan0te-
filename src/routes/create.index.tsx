@@ -51,6 +51,7 @@ import { CAMERA_LAYOUTS } from "@/components/camera/layout-data";
 import type { CameraLayout, LayoutCell } from "@/components/camera/layout-data";
 import { useLockedViewport } from "@/hooks/use-locked-viewport";
 import { GLASS_RIM, glassClear } from "@/lib/liquid-glass";
+import { hasNativePlugin, nativePlatform } from "@/lib/native/platform";
 import { canOpenAppSettings, isPermissionRefusal, openAppSettings } from "@/lib/native/settings";
 
 export const Route = createFileRoute("/create/")({
@@ -287,6 +288,7 @@ function CreatePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const nativePhotoRequest = useRef<AbortController | null>(null);
   const filterStripRef = useRef<HTMLDivElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -321,6 +323,7 @@ function CreatePage() {
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [section, setSection] = useState<Section>(search.tab === "create" ? "create" : "shoot");
   const [labelsVisible, setLabelsVisible] = useState(false);
+  const [nativePhotoOpen, setNativePhotoOpen] = useState(false);
 
   // --- Camera panel architecture ---
   // CreatePage owns state; each panel owns its own UI/interaction.
@@ -415,6 +418,7 @@ function CreatePage() {
   }, [cameraBlocked]);
 
   useEffect(() => {
+    if (nativePhotoOpen) return;
     let cancelled = false;
     async function start() {
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -474,7 +478,45 @@ function CreatePage() {
       cancelled = true;
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
-  }, [facing, cameraAttempt]);
+  }, [facing, cameraAttempt, nativePhotoOpen]);
+
+  useEffect(() => () => nativePhotoRequest.current?.abort(), []);
+
+  async function openPhotoPost() {
+    if (nativePlatform() !== "ios" || !hasNativePlugin("OakmontePhotoCreate")) {
+      void navigate({ to: "/create/photo-editor" });
+      return;
+    }
+    if (nativePhotoRequest.current) return;
+    const request = new AbortController();
+    nativePhotoRequest.current = request;
+    setNativePhotoOpen(true);
+    try {
+      const { createNativePhoto } = await import("@/lib/native/photo-create");
+      if (request.signal.aborted) return;
+      const result = await createNativePhoto(request.signal);
+      if (request.signal.aborted || result === null) return;
+      if (result === "studio") {
+        await navigate({ to: "/create/photo-editor" });
+        return;
+      }
+      setPendingCapture({
+        type: "photo",
+        origin: "native-photo",
+        blob: result,
+        url: URL.createObjectURL(result),
+      });
+      await navigate({ to: "/create/after-shot/publish" });
+    } catch {
+      if (!request.signal.aborted) {
+        const { toast } = await import("sonner");
+        toast.error("Couldn’t open the iPhone photo. Please try again.");
+      }
+    } finally {
+      nativePhotoRequest.current = null;
+      if (!request.signal.aborted) setNativePhotoOpen(false);
+    }
+  }
 
   // Rebind every per-cell live-preview video to the current stream whenever
   // it changes — these elements set srcObject imperatively via ref callback
@@ -2261,7 +2303,7 @@ function CreatePage() {
         <CreatePanel
           onClose={handleBack}
           draftCount={draftCount}
-          onPhotoEditor={() => navigate({ to: "/create/photo-editor" })}
+          onPhotoEditor={() => void openPhotoPost()}
           onNewVideo={() => navigate({ to: "/create/studio" })}
           onDrafts={() => navigate({ to: "/create/drafts" })}
         />

@@ -12,7 +12,7 @@ import type { SoundCredit } from "@/lib/sound-library";
  *  means after-shot and the field stays unset. Add a value here only when a
  *  new screen genuinely skips that step, or back will send people to a screen
  *  they were never on. */
-export type CaptureOrigin = "video-editor" | "photo-editor";
+export type CaptureOrigin = "video-editor" | "photo-editor" | "native-photo";
 
 /** One extra carousel item, beyond the cover. */
 export type ExtraMedia = { type: "photo" | "video"; blob: Blob; url: string };
