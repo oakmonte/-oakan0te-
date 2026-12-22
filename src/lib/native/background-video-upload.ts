@@ -74,8 +74,9 @@ export async function uploadIosVideo(
     await checkpoint(state);
   }
 
+  const uploadUrl = state.url;
   const readOffset = async () => {
-    const response = await fetch(state.url!, { method: "HEAD", headers: auth, cache: "no-store" });
+    const response = await fetch(uploadUrl, { method: "HEAD", headers: auth, cache: "no-store" });
     const value = response.headers.get("Upload-Offset");
     const offset = value !== null && /^\d+$/.test(value) ? Number(value) : NaN;
     if (!response.ok || !Number.isSafeInteger(offset) || offset > state.video.size) {
@@ -88,7 +89,7 @@ export async function uploadIosVideo(
     try {
       await transfer.send({
         key: state.key,
-        url: state.url,
+        url: uploadUrl,
         uri,
         offset,
         videoId,
