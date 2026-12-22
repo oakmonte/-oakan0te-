@@ -5,7 +5,7 @@ import Foundation
 public final class BackgroundVideoUploadPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "BackgroundVideoUploadPlugin"
     public let jsName = "OakmonteBackgroundVideoUpload"
-    public let pluginMethods = [
+    public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "send", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "active", returnType: CAPPluginReturnPromise)
     ]
