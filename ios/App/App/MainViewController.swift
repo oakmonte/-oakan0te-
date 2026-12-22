@@ -16,6 +16,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(GalleryPlugin())
         bridge?.registerPluginInstance(PaymentNavigationPlugin())
         bridge?.registerPluginInstance(AppSettingsPlugin())
+        bridge?.registerPluginInstance(BackgroundVideoUploadPlugin())
         bridge?.registerPluginInstance(PhotoCreatePlugin())
         bridge?.registerPluginInstance(VideoCapturePlugin())
 
