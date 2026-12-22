@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   simulator:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -74,6 +74,7 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version | awk -F. '{ print "iOS simulator SDK " $0; if ($1 < 27) exit 1 }'
 
       - name: Build for simulator
         run: |
@@ -96,7 +97,7 @@ jobs:
   testflight:
     needs: simulator
     if: inputs.upload
-    runs-on: macos-26
+    runs-on: xcode-27
     name: Internal TestFlight
     timeout-minutes: 45
     # Same env-flag pattern as ci.yml's e2e job: skipped until the secrets exist.
@@ -173,6 +174,7 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version | awk -F. '{ print "iOS SDK " $0; if ($1 < 27) exit 1 }'
 
       # An ad hoc archive preserves entitlements without a development profile.
       # Xcode applies the distribution signature during export.
