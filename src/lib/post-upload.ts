@@ -1,3 +1,5 @@
+import type { IosPostJob } from "@/lib/native/ios-post-jobs";
+import { hasNativePlugin, nativePlatform } from "@/lib/native/platform";
 import { authedFetch } from "@/lib/authed-fetch";
 import { posterFromVideo, uploadPostPhoto, uploadPostVideo } from "@/lib/post-media-upload";
 
@@ -45,6 +47,8 @@ type Job = {
    *  the final step re-sends just this, instead of uploading every photo and
    *  video again (and opening fresh video slots each time). */
   publishForm?: FormData;
+  ios?: IosPostJob;
+  preparation?: Promise<{ error: unknown } | void>;
 };
 
 let nextJobId = 1;
@@ -121,7 +125,11 @@ async function coverOf(fd: FormData): Promise<{ blob: Blob | null; isPoster: boo
   return { blob: first, isPoster: false };
 }
 
-async function toPublishForm(fd: FormData, poster: Blob | null): Promise<FormData> {
+async function toPublishForm(
+  fd: FormData,
+  poster: Blob | null,
+  ios?: IosPostJob,
+): Promise<FormData> {
   const files = fd.getAll("files").filter((f): f is File => f instanceof File);
   const types = JSON.parse(String(fd.get("mediaTypes") ?? "[]")) as string[];
   const thumbnail = poster;
@@ -132,7 +140,17 @@ async function toPublishForm(fd: FormData, poster: Blob | null): Promise<FormDat
   )[] = [];
   for (const [i, file] of files.entries()) {
     if (types[i] === "video") {
-      items.push({ type: "video", ...(await uploadPostVideo(file)) });
+      if (ios) {
+        const { uploadIosVideo } = await import("./native/background-video-upload");
+        const { saveIosPost } = await import("./native/ios-post-jobs");
+        const video = await uploadIosVideo(file, ios.videos[i], async (checkpoint) => {
+          ios.videos[i] = checkpoint;
+          await saveIosPost(ios);
+        });
+        items.push({ type: "video", ...video });
+      } else {
+        items.push({ type: "video", ...(await uploadPostVideo(file)) });
+      }
     } else {
       items.push({ type: "photo", ...(await uploadPostPhoto(file, `media-${i}`)) });
     }
@@ -154,6 +172,12 @@ async function runJob(job: Job) {
   job.phase = "uploading";
   setState({ status: "uploading", kind: job.kind, preview: job.preview });
   try {
+    if (job.preparation) {
+      const result = await job.preparation;
+      job.preparation = undefined;
+      if (result) throw result.error;
+    }
+    if (canQueueIosVideo() && hasVideo(job.fd)) await persistIosJob(job);
     // A retry that already has its publish form needs no cover: the poster
     // was uploaded the first time round and the preview is still held.
     const cover = job.publishForm ? { blob: null, isPoster: false } : await coverOf(job.fd);
@@ -162,7 +186,14 @@ async function runJob(job: Job) {
       setState({ status: "uploading", kind: job.kind, preview: job.preview });
     }
     const publishForm =
-      job.publishForm ?? (await toPublishForm(job.fd, cover.isPoster ? cover.blob : null));
+      job.publishForm ?? (await toPublishForm(job.fd, cover.isPoster ? cover.blob : null, job.ios));
+    if (job.ios) {
+      publishForm.set("iosUploadPostId", job.ios.id);
+      publishForm.set("iosUploadOwner", job.ios.owner);
+      job.ios.publishEntries = Array.from(publishForm.entries());
+      const { saveIosPost } = await import("./native/ios-post-jobs");
+      await saveIosPost(job.ios);
+    }
     job.publishForm = publishForm;
     const res = await authedFetch("/api/posts", { method: "POST", body: publishForm });
     if (!res.ok) {
@@ -170,6 +201,10 @@ async function runJob(job: Job) {
       throw new Error(body.error || "Could not publish");
     }
     const { id } = (await res.json()) as { id: string };
+    if (job.ios) {
+      const { removeIosPost } = await import("./native/ios-post-jobs");
+      await removeIosPost(job.ios.id);
+    }
     job.postId = id;
     job.phase = "landed";
     landed.push(job);
@@ -222,11 +257,75 @@ function pump() {
   void runJob(next);
 }
 
+function canQueueIosVideo() {
+  return nativePlatform() === "ios" && hasNativePlugin("OakmonteBackgroundVideoUpload");
+}
+
+function hasVideo(form: FormData) {
+  return (JSON.parse(String(form.get("mediaTypes") ?? "[]")) as string[]).includes("video");
+}
+
+async function persistIosJob(job: Job) {
+  const { iosUploadOwner, saveIosPost } = await import("./native/ios-post-jobs");
+  const owner = await iosUploadOwner();
+  if (!owner || (job.ios && job.ios.owner !== owner)) {
+    throw new Error("Sign in to the account that started this upload to resume.");
+  }
+  if (job.ios) {
+    await saveIosPost(job.ios);
+    return;
+  }
+  const ios: IosPostJob = {
+    id: crypto.randomUUID(),
+    owner,
+    createdAt: Date.now(),
+    kind: job.kind,
+    entries: Array.from(job.fd.entries()),
+    videos: {},
+  };
+  job.ios = ios;
+  await saveIosPost(ios);
+}
+
+function restoreForm(entries: IosPostJob["entries"]) {
+  const form = new FormData();
+  for (const [key, value] of entries) form.append(key, value);
+  return form;
+}
+
+export async function resumeIosPostUploads() {
+  if (!canQueueIosVideo()) return;
+  const { iosUploadOwner, listIosPosts } = await import("./native/ios-post-jobs");
+  const owner = await iosUploadOwner();
+  if (!owner) return;
+  const saved = await listIosPosts(owner);
+  const known = new Set([active, failed, ...queue, ...landed].map((job) => job?.ios?.id));
+  for (const ios of saved) {
+    if (known.has(ios.id)) continue;
+    queue.push({
+      id: nextJobId++,
+      fd: restoreForm(ios.entries),
+      ios,
+      kind: ios.kind,
+      preview: null,
+      postId: null,
+      phase: "queued",
+      publishForm: ios.publishEntries && restoreForm(ios.publishEntries),
+    });
+  }
+  if (failed?.ios?.owner === owner) retryPostUpload();
+  else pump();
+}
+
 /** Kicks off a post/draft upload in the background. Caller should navigate
  *  away immediately after calling this rather than awaiting it. Queued
  *  behind any upload already running. */
 export function startPostUpload(fd: FormData, kind: PostUploadKind) {
-  queue.push({ id: nextJobId++, fd, kind, preview: null, postId: null, phase: "queued" });
+  const job: Job = { id: nextJobId++, fd, kind, preview: null, postId: null, phase: "queued" };
+  if (canQueueIosVideo() && hasVideo(fd)) {
+    job.preparation = persistIosJob(job).catch((error: unknown) => ({ error }));
+  }
+  queue.push(job);
   pump();
 }
 
@@ -243,11 +342,31 @@ export function retryPostUpload() {
 }
 
 export function dismissPostUpload() {
-  if (failed) {
-    release(failed);
-    failed = null;
+  const job = failed;
+  if (!job?.ios) {
+    finishDismiss(job);
+    return;
   }
+  const id = job.ios.id;
+  void import("./native/ios-post-jobs")
+    .then(({ removeIosPost }) => removeIosPost(id))
+    .then(() => {
+      if (failed === job) finishDismiss(job);
+    })
+    .catch(() => {
+      if (failed === job)
+        setState({
+          status: "error",
+          kind: job.kind,
+          preview: job.preview,
+          message: "Could not remove the local upload. Try again.",
+        });
+    });
+}
+
+function finishDismiss(job: Job | null) {
+  if (job) release(job);
+  failed = null;
   setState(null);
-  // Anything queued behind the dismissed failure goes now.
   pump();
 }

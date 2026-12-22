@@ -42,6 +42,24 @@ export const Route = createFileRoute("/api/post-video")({
         const user = await getRequestUser(request);
         if (!user) return Response.json({ error: "Not signed in" }, { status: 401 });
 
+        const resumeId = new URL(request.url).searchParams.get("videoId");
+        if (resumeId !== null) {
+          if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(resumeId)) {
+            return Response.json({ error: "Invalid video ID" }, { status: 400 });
+          }
+          const lookup = await fetch(
+            "https://video.bunnycdn.com/library/" + libraryId + "/videos/" + resumeId,
+            { headers: { AccessKey: apiKey, Accept: "application/json" } },
+          );
+          if (!lookup.ok)
+            return Response.json({ error: "Could not verify the upload" }, { status: 502 });
+          const { title } = (await lookup.json()) as { title?: string };
+          if (!title?.startsWith(user.id + "/")) {
+            return Response.json({ error: "Video not found" }, { status: 404 });
+          }
+          return signedUpload(libraryId, apiKey, resumeId, title);
+        }
+
         // Counted from the library itself (every video this route makes is
         // titled "<user id>/..."), so no table to keep in step with Bunny.
         const recent = await fetch(
@@ -87,10 +105,18 @@ export const Route = createFileRoute("/api/post-video")({
         }
         const { guid } = (await res.json()) as { guid: string };
 
-        const expires = Math.floor(Date.now() / 1000) + SIGNATURE_TTL_SECONDS;
-        const signature = await sha256Hex(`${libraryId}${apiKey}${expires}${guid}`);
-        return Response.json({ libraryId, videoId: guid, title, expires, signature });
+        return signedUpload(libraryId, apiKey, guid, title);
       },
     },
   },
 });
+
+function signatureExpiry() {
+  return Math.floor(Date.now() / 1000) + SIGNATURE_TTL_SECONDS;
+}
+
+async function signedUpload(libraryId: string, apiKey: string, videoId: string, title: string) {
+  const expires = signatureExpiry();
+  const signature = await sha256Hex(libraryId + apiKey + expires + videoId);
+  return Response.json({ libraryId, videoId, title, expires, signature });
+}
