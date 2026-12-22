@@ -7,6 +7,7 @@
 
 import type { AnyRouter } from "@tanstack/react-router";
 import { appReturnPath, closeSignInBrowser } from "./oauth";
+import { hasNativePlugin } from "./platform";
 import { installSharePolyfill } from "./share";
 import { clearHandoffFiles } from "./files";
 
@@ -88,11 +89,8 @@ export async function startNativeApp(router: AnyRouter): Promise<() => void> {
 }
 
 // ---- Status bar --------------------------------------------------------
-// The app draws edge to edge, so the page shows through the status bar and
-// only the icons' colour is ours to pick. The site already keeps theme-color
-// equal to what is painted at the top of the screen (src/lib/status-strip.ts,
-// and the per-surface pairs in __root.tsx); dark icons over a light colour,
-// light icons over a dark one.
+// Match icon contrast to the page's theme color. Android builds with a
+// fitted WebView also paint the native space around it with that color.
 
 function rgbOf(color: string): [number, number, number] | null {
   const value = color.trim().toLowerCase();
@@ -133,13 +131,29 @@ export function isLightColor(color: string): boolean | null {
 }
 
 async function followThemeColor(): Promise<() => void> {
-  const { SystemBars, SystemBarsStyle, SystemBarType } = await import("@capacitor/core");
+  const { registerPlugin, SystemBars, SystemBarsStyle, SystemBarType } =
+    await import("@capacitor/core");
+  const chrome = hasNativePlugin("OakmonteWindowChrome")
+    ? registerPlugin<{ setBackground(options: { color: string }): Promise<void> }>(
+        "OakmonteWindowChrome",
+      )
+    : null;
+  const scheme = window.matchMedia("(prefers-color-scheme: dark)");
   let last: string | null = null;
   let frame = 0;
 
   const apply = () => {
     frame = 0;
     const color = activeThemeColor();
+    const rgb = chrome
+      ? (color && rgbOf(color)) || (scheme.matches ? [0, 0, 0] : [255, 255, 255])
+      : null;
+    const background = rgb
+      ? "#" +
+        rgb
+          .map((component) => Math.min(255, Math.round(component)).toString(16).padStart(2, "0"))
+          .join("")
+      : null;
     const light = color ? isLightColor(color) : null;
     const style =
       light === null
@@ -147,9 +161,13 @@ async function followThemeColor(): Promise<() => void> {
         : light
           ? SystemBarsStyle.Light
           : SystemBarsStyle.Dark;
-    if (style === last) return;
-    last = style;
-    void SystemBars.setStyle({ style, bar: SystemBarType.StatusBar }).catch(() => {});
+    const appearance = `${style}:${background ?? ""}`;
+    if (appearance === last) return;
+    last = appearance;
+    if (chrome && background) void chrome.setBackground({ color: background }).catch(() => {});
+    void SystemBars.setStyle(chrome ? { style } : { style, bar: SystemBarType.StatusBar }).catch(
+      () => {},
+    );
   };
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(apply);
@@ -163,7 +181,6 @@ async function followThemeColor(): Promise<() => void> {
     attributes: true,
     attributeFilter: ["content", "media"],
   });
-  const scheme = window.matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener("change", schedule);
 
   return () => {

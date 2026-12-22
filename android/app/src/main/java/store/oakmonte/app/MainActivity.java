@@ -17,11 +17,13 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // Local plugins register before super.onCreate, which starts the bridge.
+        registerPlugin(WindowChromePlugin.class);
         registerPlugin(GalleryPlugin.class);
         registerPlugin(AppSettingsPlugin.class);
         super.onCreate(savedInstanceState);
 
         bridge.setWebViewClient(new OakmonteWebViewClient(bridge));
+        WebViewInsets.install(getWindow());
 
         // Passkeys (WebAuthn) inside the WebView, answered by the phone's
         // credential manager for oakmonte.store. Android only allows it for an
