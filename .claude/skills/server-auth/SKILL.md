@@ -27,12 +27,18 @@ const { storeId, user } = owns.value;
 
 ### `requireOwnStore(request)` — prefer this
 
-Derives the seller's store from the session. Never reads a storeId from the request at all. Because
-there's nothing to tamper with, this is the safer choice for any route where the handler always
-operates on "the signed-in seller's store."
+The store the seller is working in. A seller can own several, so the app names the one on screen in
+the `X-Oak-Store` header (`authedFetch` adds it, from `src/lib/active-store.ts`). It is a claim, never
+trusted: the caller must own it, and a store that isn't theirs is a 404, never a quiet fallback to
+another of theirs. No header means their oldest store.
 
 Use it for: import routes, credential writes, payout requests — anything where "which store" is
 answered by "the one this seller owns."
+
+### `requireOrderStore(request, orderId)` — anything about one order
+
+The order's own store, whichever of theirs the seller is in, so a notification for one store opens
+while the app is on another. Everything else is a 404.
 
 ### `requireStoreOwner(request, storeId)` — use only when storeId must come from the client
 

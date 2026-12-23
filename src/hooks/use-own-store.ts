@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  clearActiveStore,
+  onActiveStoreChange,
+  pinTab,
+  resolveActiveStore,
+  saveActiveStore,
+  savedActiveStore,
+} from "@/lib/active-store";
 import { recall, remember } from "@/lib/remembered";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 
 export type OwnedStoreSummary = { id: string; brand_name: string; store_username: string };
-
-const ACTIVE_STORE_KEY = "oak_active_store_id";
 
 /** Fired after a store's own details change (EditIdentitySheet renames it),
  *  so every screen holding the stores list reads it again. */
@@ -15,20 +21,14 @@ export function announceStoresChanged() {
   window.dispatchEvent(new Event(STORES_CHANGED));
 }
 
-function readStoredActiveId(): string | null {
-  try {
-    return sessionStorage.getItem(ACTIVE_STORE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredActiveId(id: string) {
-  try {
-    sessionStorage.setItem(ACTIVE_STORE_KEY, id);
-  } catch {
-    // Safari private browsing etc — the switcher just won't survive a reload.
-  }
+/** A store just created: in the remembered list at once, so the next screen
+ *  opens on it instead of waiting for a refetch. */
+export function addOwnedStore(userId: string, store: OwnedStoreSummary) {
+  const key = `stores:${userId}`;
+  const known = recall<OwnedStoreSummary[]>(key) ?? [];
+  if (known.length > 0) remember(key, [...known.filter((s) => s.id !== store.id), store]);
+  saveActiveStore(userId, store.id);
+  announceStoresChanged();
 }
 
 /** Every store the signed-in user owns, oldest first — the same tie-break
@@ -38,6 +38,8 @@ export function useOwnStores(enabled = true) {
   const { user, loading: sessionLoading } = useSession();
   const [stores, setStores] = useState<OwnedStoreSummary[]>([]);
   const [loading, setLoading] = useState(enabled);
+  // Whether `stores` came from the server this time, not from memory.
+  const [fresh, setFresh] = useState(false);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -54,6 +56,7 @@ export function useOwnStores(enabled = true) {
       return;
     }
     let cancelled = false;
+    setFresh(false);
     // Last-known stores first (instant, and offline); the fetch refreshes them.
     const key = `stores:${user.id}`;
     const cached = recall<OwnedStoreSummary[]>(key);
@@ -84,6 +87,7 @@ export function useOwnStores(enabled = true) {
         }
         setStores(data ?? []);
         remember(key, data ?? []);
+        setFresh(true);
         setLoading(false);
       });
     return () => {
@@ -91,37 +95,52 @@ export function useOwnStores(enabled = true) {
     };
   }, [user, sessionLoading, enabled, version]);
 
-  return { stores, loading };
+  return { stores, loading, fresh };
 }
 
-/** The store every /store/* screen should read and write. Defaults to the
- *  oldest store and remembers an explicit pick from the store switcher (in
- *  sessionStorage, so it's per-tab and never touches the localStorage session
- *  token) for the rest of that pick's relevance — cleared the moment it no
- *  longer names one of the account's stores. */
+/** The store every /store/* screen should read and write: the one picked in
+ *  the store switcher (lib/active-store.ts, remembered between visits), else
+ *  the account's oldest. Every component using this sees a switch at once, and
+ *  authedFetch tells the server the same store. */
 export function useActiveStore(enabled = true) {
-  const { stores, loading } = useOwnStores(enabled);
-  const [activeId, setActiveIdState] = useState<string | null>(null);
+  const { user } = useSession();
+  const userId = user?.id ?? null;
+  const { stores, loading: storesLoading, fresh } = useOwnStores(enabled);
+  const picked = useSyncExternalStore(
+    onActiveStoreChange,
+    () => (userId ? savedActiveStore(userId) : null),
+    () => null,
+  );
+  const { store, pending, stale } = resolveActiveStore(stores, picked, fresh);
 
+  // The picked store is gone (deleted, or handed to someone else): forget it,
+  // or every request would keep naming a store the server refuses.
+  const forget = stale && !storesLoading && fresh;
   useEffect(() => {
-    if (loading) return;
-    if (stores.length === 0) {
-      setActiveIdState(null);
-      return;
-    }
-    const stored = readStoredActiveId();
-    const valid = stored && stores.some((s) => s.id === stored);
-    setActiveIdState(valid ? stored : stores[0].id);
-  }, [stores, loading]);
+    if (forget) clearActiveStore();
+  }, [forget]);
 
-  const setActiveId = useCallback((id: string) => {
-    writeStoredActiveId(id);
-    setActiveIdState(id);
-  }, []);
+  // Never switched: this tab is on their oldest store, and stays there even if
+  // another tab picks a different one.
+  const pin = !picked && fresh && userId && store ? store.id : null;
+  useEffect(() => {
+    if (pin && userId) pinTab(userId, pin);
+  }, [pin, userId]);
 
-  const store = stores.find((s) => s.id === activeId) ?? null;
+  const setActiveId = useCallback(
+    (id: string) => {
+      if (userId) saveActiveStore(userId, id);
+    },
+    [userId],
+  );
 
-  return { store, storeId: store?.id ?? null, stores, loading, setActiveId };
+  return {
+    store,
+    storeId: store?.id ?? null,
+    stores,
+    loading: storesLoading || (enabled && pending),
+    setActiveId,
+  };
 }
 
 /** `enabled` false skips the stores-by-owner fetch, for a hook that was handed

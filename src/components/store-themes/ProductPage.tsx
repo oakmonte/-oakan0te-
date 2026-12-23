@@ -194,6 +194,10 @@ export function ProductPage({
   // On a store's website the message button opens an enquiry about this
   // piece (EnquirySheet); anywhere else it falls back to plain Messages.
   const storefrontChat = useStorefrontChat();
+  // The seller takes no messages: no message button, and no offers either,
+  // since their answer would come back in Messages.
+  const canMessage = storefrontChat?.messagesEnabled ?? true;
+  const canOffer = OFFERS_ENABLED && canMessage;
   const { banner: offerBanner, showLocked } = useLockedBanner();
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
@@ -538,7 +542,7 @@ export function ProductPage({
                             ? `Starts in ${formatCountdown(lockMsLeft)}`
                             : "Buy Now"}
                       </button>
-                      {data && (
+                      {data && canMessage && (
                         <button
                           type="button"
                           aria-label="Message the seller"
@@ -557,7 +561,7 @@ export function ProductPage({
                         </button>
                       )}
                     </div>
-                    {OFFERS_ENABLED && (
+                    {canOffer && (
                       <button
                         type="button"
                         disabled={soldOut || dropLocked || !variant?.price}
@@ -572,8 +576,8 @@ export function ProductPage({
                       type="button"
                       disabled={soldOut || dropLocked || !data || !variant?.price}
                       onClick={addToBag}
-                      // The whole row when Make Offer is hidden (OFFERS_ENABLED).
-                      className={`h-14 rounded-2xl text-[16px] font-semibold disabled:opacity-40 ${OFFERS_ENABLED ? "" : "col-span-2"}`}
+                      // The whole row when Make Offer is hidden.
+                      className={`h-14 rounded-2xl text-[16px] font-semibold disabled:opacity-40 ${canOffer ? "" : "col-span-2"}`}
                       style={btn}
                     >
                       Add to Bag

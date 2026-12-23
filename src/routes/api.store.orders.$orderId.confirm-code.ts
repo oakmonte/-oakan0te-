@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { requireOwnStore } from "@/lib/server-auth";
+import { requireOrderStore } from "@/lib/server-auth";
 import { isOrderId } from "@/lib/order-status";
 import { readCodeInput } from "@/lib/delivery-code";
 import { sellerConfirm } from "@/lib/delivery-code.server";
@@ -19,11 +19,8 @@ export const Route = createFileRoute("/api/store/orders/$orderId/confirm-code")(
   server: {
     handlers: {
       POST: async ({ request, params }: { request: Request; params: { orderId: string } }) => {
-        const auth = await requireOwnStore(request);
-        if (!auth.ok) {
-          if (auth.response.status === 403) return json({ error: "Not found" }, 404);
-          return auth.response;
-        }
+        const auth = await requireOrderStore(request, params.orderId);
+        if (!auth.ok) return auth.response;
         if (!isOrderId(params.orderId)) return json({ error: "Not found" }, 404);
         const { data: order } = await supabaseAdmin
           .from("orders")

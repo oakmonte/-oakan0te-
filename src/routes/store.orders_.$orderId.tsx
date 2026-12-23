@@ -6,6 +6,7 @@ import { DeclineOrderSheet } from "@/components/orders/DeclineOrderSheet";
 import { SelfDeliverySheet } from "@/components/orders/SelfDeliverySheet";
 import { OrderTimeline, StatusChip } from "@/components/orders/order-ui";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
+import { useActiveStore } from "@/hooks/use-own-store";
 import { authedFetch } from "@/lib/authed-fetch";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-status";
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/store/orders_/$orderId")({
 
 type Detail = {
   id: string;
+  storeId: string;
   status: string;
   createdAt: string;
   itemsKobo: number;
@@ -143,8 +145,15 @@ const HEADLINE: Record<string, { title: string; note: (o: Detail) => string }> =
 function StoreOrderPage() {
   const { orderId } = Route.useParams();
   const { deliver } = Route.useSearch();
-  // undefined = loading, null = not this store's (or not real).
+  // undefined = loading, null = not theirs (or not real).
   const [order, setOrder] = useState<Detail | null | undefined>(undefined);
+  // Opened from a notification while the app was on another of their stores:
+  // move to this order's, so Back leads to its order list, not the other's.
+  const { setActiveId } = useActiveStore();
+  const orderStoreId = order?.storeId;
+  useEffect(() => {
+    if (orderStoreId) setActiveId(orderStoreId);
+  }, [orderStoreId, setActiveId]);
   // The Book courier / Decline bar takes the bottom of the screen.
   useHideStoreNav(!!order && (order.canShip || order.canDecline || order.canDeliverMyself));
   const [loadError, setLoadError] = useState(false);

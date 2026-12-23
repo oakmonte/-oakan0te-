@@ -30,6 +30,7 @@ import { isOwnPostMediaUrl } from "@/lib/post-media-url";
  *   visibility   'public' | 'followers' | 'only_me'             (default 'public')
  *   status       'published' | 'draft'                         (default 'published')
  *   createdWith  'camera' | 'photo-editor' | 'video-editor'     (optional)
+ *   storeId      which of the caller's stores it's for            (optional)
  *   productIds   JSON array of product ids to tag               (optional)
  *
  * Every URL must sit under this caller's own posts/<user id>/ folder, and
@@ -121,6 +122,17 @@ export const Route = createFileRoute("/api/posts")({
           form = await request.formData();
         } catch {
           return Response.json({ error: "Expected multipart/form-data" }, { status: 400 });
+        }
+
+        // Theirs, or refused. Unnamed (an older build of the app), the database
+        // files it under their oldest store (posts_set_store).
+        const storeIdRaw = form.get("storeId");
+        let storeId: string | null = null;
+        if (typeof storeIdRaw === "string" && storeIdRaw) {
+          const { requireStoreOwner } = await import("@/lib/server-auth");
+          const owned = await requireStoreOwner(request, storeIdRaw);
+          if (!owned.ok) return owned.response;
+          storeId = owned.value.storeId;
         }
 
         const uploadPostId = form.get("iosUploadPostId");
@@ -366,6 +378,7 @@ export const Route = createFileRoute("/api/posts")({
         const postRow = {
           id: postId,
           user_id: user.id,
+          store_id: storeId,
           media_url: cover.url,
           media_type: cover.mediaType,
           thumbnail_url: thumbnailUrl,
@@ -407,6 +420,20 @@ export const Route = createFileRoute("/api/posts")({
           if (publishError) {
             console.error("Failed to finalize iOS video post:", publishError.message);
             return Response.json({ error: "Could not finalize the post" }, { status: 500 });
+          }
+          // The function predates stores on posts: it files the post under
+          // their oldest one, so name the right one here. An error is returned,
+          // not swallowed: the retry is safe (same post id) and moves it then.
+          if (storeId) {
+            const { error: storeError } = await supabase
+              .from("posts")
+              .update({ store_id: storeId })
+              .eq("id", postId)
+              .eq("user_id", user.id);
+            if (storeError) {
+              console.error("Failed to file iOS post under its store:", storeError.message);
+              return Response.json({ error: "Could not finalize the post" }, { status: 500 });
+            }
           }
           return Response.json(data, { status: 201 });
         }

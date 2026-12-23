@@ -400,11 +400,10 @@ function StoreProfilePage() {
                 {storeTabs.map(({ key }) => (
                   <div key={key} className="px-1 pt-4">
                     {key === "posts" && store ? (
-                      // Sellers-only: posts belong to the person, and the store
-                      // profile is the only profile now, so it shows the
-                      // owner's posts (the same ones the storefront feed plays).
+                      // This store's posts: the same ones its website's feed plays.
                       <PostsGrid
                         userId={store.owner_id}
+                        storeId={store.id}
                         storePicture={store.logo_url}
                         status="published"
                         emptyState={
@@ -414,6 +413,7 @@ function StoreProfilePage() {
                     ) : key === "drafts" && store && isOwnStoreProfile ? (
                       <PostsGrid
                         userId={store.owner_id}
+                        storeId={store.id}
                         storePicture={store.logo_url}
                         status="draft"
                         emptyState={<ProfileTabEmptyState tab={key} isOwnProfile />}

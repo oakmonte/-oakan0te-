@@ -4,6 +4,7 @@ import { PageSheet } from "@/components/PageSheet";
 import { Check, ImageIcon, Play, X } from "lucide-react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useSession } from "@/hooks/use-session";
+import { useActiveStoreId } from "@/hooks/use-own-store";
 import { markEmptyContentSeen } from "@/lib/own-content";
 import { ProfileTabStrip } from "@/components/profile/ProfileTabStrip";
 import { TabPager } from "@/components/profile/TabPager";
@@ -38,6 +39,8 @@ export function LinkContentSheet({
   onClose: () => void;
 }) {
   const { user, loading: sessionLoading } = useSession();
+  // Only this store's: a product and the video showing it share a store.
+  const { storeId, loading: storeLoading } = useActiveStoreId();
   const [posts, setPosts] = useState<Row[] | null>(null);
   const [drafts, setDrafts] = useState<Row[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set(linkedIds));
@@ -46,8 +49,8 @@ export function LinkContentSheet({
   const [pageWidth, setPageWidth] = useState(0);
 
   useEffect(() => {
-    if (sessionLoading) return;
-    if (!user) {
+    if (sessionLoading || storeLoading) return;
+    if (!user || !storeId) {
       setPosts([]);
       setDrafts([]);
       return;
@@ -58,6 +61,7 @@ export function LinkContentSheet({
       .from("posts")
       .select("id, caption, media_url, thumbnail_url, media_type")
       .eq("user_id", user.id)
+      .eq("store_id", storeId)
       .eq("status", "published")
       .order("created_at", { ascending: false })
       .then(({ data, error }) => {
@@ -70,6 +74,7 @@ export function LinkContentSheet({
       .from("posts")
       .select("id, caption, media_url, thumbnail_url, media_type")
       .eq("user_id", user.id)
+      .eq("store_id", storeId)
       .eq("status", "draft")
       .order("created_at", { ascending: false })
       .then(({ data, error }) => {
@@ -81,7 +86,7 @@ export function LinkContentSheet({
     return () => {
       cancelled = true;
     };
-  }, [user, sessionLoading]);
+  }, [user, sessionLoading, storeId, storeLoading]);
 
   // Nothing posted or drafted: the checklist may tick Link content once the
   // seller has looked in here and seen that for themselves.

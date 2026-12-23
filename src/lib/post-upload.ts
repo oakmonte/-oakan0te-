@@ -34,6 +34,8 @@ export type PendingPost = {
   kind: PostUploadKind;
   preview: string | null;
   postId: string | null;
+  /** The store it was posted from. */
+  storeId: string | null;
 };
 
 type Job = {
@@ -72,6 +74,7 @@ function notify() {
     kind: j.kind,
     preview: j.preview,
     postId: j.postId,
+    storeId: String(j.fd.get("storeId") ?? "") || null,
   }));
   listeners.forEach((l) => l());
 }

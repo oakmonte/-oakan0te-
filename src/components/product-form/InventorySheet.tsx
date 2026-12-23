@@ -50,11 +50,15 @@ export type InventoryValues = {
   delivery?: DeliveryForm;
 };
 
-type StoreLocationOption = { id: string; name: string };
+type StoreLocationOption = { id: string; name: string; courier_off: boolean };
 
 /** Stock held with no pickup location -- a row like any location's, so a
  *  seller who skipped locations can still count what they have. */
-const NO_LOCATION_OPTION: StoreLocationOption = { id: NO_LOCATION, name: "No location added" };
+const NO_LOCATION_OPTION: StoreLocationOption = {
+  id: NO_LOCATION,
+  name: "No location added",
+  courier_off: false,
+};
 
 /** How many of a store's locations start ticked on a fresh Inventory sheet. */
 const DEFAULT_TICKED_LOCATIONS = 3;
@@ -135,7 +139,7 @@ export function InventorySheet({
     let cancelled = false;
     supabase
       .from("store_locations")
-      .select("id, name")
+      .select("id, name, courier_off")
       .eq("store_id", storeId)
       .order("created_at", { ascending: true })
       .then(({ data, error }) => {
@@ -283,6 +287,7 @@ export function InventorySheet({
         {delivery && (
           <DeliveryCard
             value={delivery}
+            couriersOff={!!locations?.length && locations.every((l) => l.courier_off)}
             error={deliveryError}
             onChange={(next) => {
               setDelivery(next);
@@ -601,10 +606,13 @@ function InventoryLocationsPicker({
  *  the fees they set here. See product-delivery.ts. */
 function DeliveryCard({
   value,
+  couriersOff,
   error,
   onChange,
 }: {
   value: DeliveryForm;
+  /** Couriers can't find the store: "automatic" is the store's own prices. */
+  couriersOff: boolean;
   error: string | null;
   onChange: (next: DeliveryForm) => void;
 }) {
@@ -615,8 +623,8 @@ function DeliveryCard({
       <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-gray-100 p-1 ring-1 ring-gray-300">
         {(
           [
-            ["automatic", "Automatic delivery"],
-            ["self", "Deliver it myself"],
+            ["automatic", couriersOff ? "Store prices" : "Automatic delivery"],
+            ["self", couriersOff ? "Its own prices" : "Deliver it myself"],
           ] as const
         ).map(([mode, label]) => (
           <button
@@ -635,7 +643,9 @@ function DeliveryCard({
       <p className="mt-2.5 text-[13px] leading-snug text-gray-500">
         {self
           ? "You take it to the buyer. They pay the fee below for where they are; leave one blank if you don't deliver that far."
-          : "Buyers pick a courier at checkout and pay its price. You book it from the order."}
+          : couriersOff
+            ? "Couriers can't find your pickup location, so you deliver this yourself, at the prices set on that location."
+            : "Buyers pick a courier at checkout and pay its price. You book it from the order."}
       </p>
       {self && (
         <div className="mt-3 flex flex-col gap-3 animate-in fade-in slide-in-from-top-1 duration-200">

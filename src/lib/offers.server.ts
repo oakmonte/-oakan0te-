@@ -58,10 +58,15 @@ export async function loadOffer(id: string): Promise<OfferRow | null> {
   return (data as OfferRow | null) ?? null;
 }
 
-export async function listOffers(filter: { buyerId?: string; storeId?: string }) {
+export async function listOffers(filter: {
+  buyerId?: string;
+  storeId?: string;
+  storeIds?: string[];
+}) {
   let q = offersTable().select(COLUMNS).order("updated_at", { ascending: false }).limit(100);
   if (filter.buyerId) q = q.eq("buyer_id", filter.buyerId);
   if (filter.storeId) q = q.eq("store_id", filter.storeId);
+  if (filter.storeIds) q = q.in("store_id", filter.storeIds);
   const { data, error } = await q;
   if (error) throw error;
   return toViews((data ?? []) as OfferRow[]);

@@ -1,8 +1,9 @@
-import { createFileRoute, Outlet, Link, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
 import { useCallback, useState, useEffect } from "react";
 import {
   Menu,
+  Plus,
   X,
   Home,
   ShoppingBag,
@@ -137,6 +138,18 @@ function StoreLayoutInner() {
   const { user } = useSession();
   const [username, setUsername] = useState<string | null>(null);
   const { store, stores, setActiveId } = useActiveStore();
+  const navigate = useNavigate();
+  // Leaves the page first: a product half typed for one store must not still be
+  // open, and saveable, once the app is on another.
+  async function switchStore(id: string) {
+    if (id === store?.id) return closeDrawer();
+    if (pathname.replace(/\/$/, "") === "/store") {
+      setActiveId(id);
+      return closeDrawer();
+    }
+    await navigate({ to: "/store" });
+    if (window.location.pathname.replace(/\/$/, "") === "/store") setActiveId(id);
+  }
   const { rightAction } = useStoreHeader();
   const { banner: lockedBanner, showLocked } = useLockedBanner();
 
@@ -236,14 +249,12 @@ function StoreLayoutInner() {
               ))}
             </nav>
 
-            {/* Switching store lives here now, not in the header. The header's
-                native <select> was the only way to do it and was also acting as
-                the page title; the dashboard's identity block took over the job
-                but only exists on the home screen, so without this a seller with
-                two stores could not switch from Products or Finance. Rendered
-                only when there is something to switch between. */}
-            {stores.length > 1 && (
-              <div className="shrink-0 mt-3 pt-3 border-t border-white/30">
+            {/* Switching store from any screen, and adding another one. The
+                dashboard's identity block does both too, but only on Home. The
+                list scrolls by itself, so a seller with many stores can still
+                reach what's under it. */}
+            {store && (
+              <div className="mt-3 flex min-h-[132px] shrink flex-col overflow-y-auto overscroll-contain border-t border-white/30 pt-3">
                 <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">
                   Your stores
                 </p>
@@ -251,18 +262,24 @@ function StoreLayoutInner() {
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => {
-                      setActiveId(s.id);
-                      setDrawerOpen(false);
-                    }}
+                    aria-current={s.id === store.id ? "true" : undefined}
+                    onClick={() => void switchStore(s.id)}
                     className={`flex w-full shrink-0 items-center gap-3.5 px-3 py-3 rounded-xl text-left text-sm transition-colors duration-150 hover:bg-white/10 ${
-                      s.id === store?.id ? "bg-white/10" : "text-gray-300"
+                      s.id === store.id ? "bg-white/10" : "text-gray-300"
                     }`}
                   >
                     <StoreIcon size={18} />
                     <span className="truncate">{s.brand_name}</span>
                   </button>
                 ))}
+                <Link
+                  to="/name-your-store"
+                  search={{ new: true }}
+                  className="flex w-full shrink-0 items-center gap-3.5 rounded-xl px-3 py-3 text-sm text-gray-300 transition-colors duration-150 hover:bg-white/10"
+                >
+                  <Plus size={18} />
+                  Add a store
+                </Link>
               </div>
             )}
 

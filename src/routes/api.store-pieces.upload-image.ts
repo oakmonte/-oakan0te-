@@ -7,7 +7,7 @@ import { requireStoreOwner } from "@/lib/server-auth";
  * under a `store-pieces/` prefix.
  *
  * Uses requireStoreOwner (a caller-supplied storeId, verified) rather than
- * requireOwnStore (the caller's oldest store): the "Add piece" entry point is
+ * requireOwnStore (the store the app is on): the "Add piece" entry point is
  * always launched from a specific store's public profile, so a seller with
  * more than one store must not have this silently land on the wrong one --
  * see POSTPONED.md §3.3 for the bug that exact shortcut already caused

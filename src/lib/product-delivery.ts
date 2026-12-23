@@ -114,6 +114,36 @@ export function deliveryColumns(form: DeliveryForm): DeliveryRow {
   };
 }
 
+// --- Pickup places couriers can't find ----------------------------------------
+//
+// A seller can save a pickup address Shipbubble doesn't recognise
+// (store_locations.courier_off). No courier is offered from there: the seller
+// delivers, at the prices kept on that location.
+
+export type PickupRow = Omit<DeliveryRow, "delivery_mode"> & {
+  address_line: string | null;
+  courier_off: boolean;
+};
+
+/** Out of a store's locations, oldest first: `courier`, where couriers collect
+ *  (null = automatic delivery is off for this store), and `home`, where the
+ *  seller's own deliveries are priced from. */
+export function pickupPlaces<T extends PickupRow>(
+  locations: T[],
+): { courier: T | null; home: T | null } {
+  const real = locations.filter((l) => l.address_line);
+  const courier = real.find((l) => !l.courier_off) ?? null;
+  const priced = real.find((l) =>
+    DELIVERY_ZONES.some((z) => feesOf({ ...l, delivery_mode: "self" })[z.key] != null),
+  );
+  return { courier, home: (courier ? real[0] : (priced ?? real[0])) ?? null };
+}
+
+/** Why the prices on a courier-less location can't be saved, or null. */
+export function locationFeesProblem(form: Record<DeliveryZone, string>): string | null {
+  return deliveryFormProblem({ mode: "self", ...form });
+}
+
 // --- Checkout's side ----------------------------------------------------------
 
 export type Place = { state?: string | null; country?: string | null };

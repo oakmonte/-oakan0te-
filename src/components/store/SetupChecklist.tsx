@@ -125,6 +125,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     productCount,
     postCount,
     themeIdSet,
+    feedEnabled,
     installedApp,
     setLocationCount,
     locationsSkipped,
@@ -277,7 +278,8 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
       go: () => navigate({ to: "/store/theme", search: { checklist: true } }),
     },
   ];
-  const steps = inSetupOrder(allSteps);
+  // No feed on their website: nothing asks for posts.
+  const steps = inSetupOrder(allSteps.filter((s) => s.key !== "posts" || feedEnabled));
   const progress = setupProgress(steps);
 
   // Whether the step being warned about sits past the install step, and the

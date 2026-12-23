@@ -22,8 +22,9 @@ const getNoPendingPosts = () => NO_PENDING;
 async function fetchProfilePosts(
   userId: string,
   status: "published" | "draft",
+  storeId: string | undefined,
 ): Promise<PostRow[]> {
-  const { data, error } = await supabase
+  let query = supabase
     .from("posts")
     .select(
       "id, media_url, media_type, thumbnail_url, caption, location, created_with, post_media(count)",
@@ -31,6 +32,8 @@ async function fetchProfilePosts(
     .eq("user_id", userId)
     .eq("status", status)
     .order("created_at", { ascending: false });
+  if (storeId) query = query.eq("store_id", storeId);
+  const { data, error } = await query;
   // Thrown, not swallowed into []: react-query then keeps the grid it
   // already has. Returning [] on a flaky connection replaced a full grid
   // with the empty state.
@@ -61,7 +64,10 @@ export function PostsGrid({
   status,
   emptyState,
   storePicture = null,
+  storeId,
 }: {
+  /** Only this store's posts (a store profile). */
+  storeId?: string;
   /** The store's picture, for the post viewer's rail (sellers-only). */
   storePicture?: string | null;
   userId: string;
@@ -78,8 +84,8 @@ export function PostsGrid({
     refetch,
     dataUpdatedAt,
   } = useQuery({
-    queryKey: ["profile-posts", userId, status] as const,
-    queryFn: () => fetchProfilePosts(userId, status),
+    queryKey: ["profile-posts", userId, status, storeId ?? null] as const,
+    queryFn: () => fetchProfilePosts(userId, status, storeId),
     staleTime: 30_000,
   });
 
@@ -102,7 +108,12 @@ export function PostsGrid({
   }, [isOwnGrid, landedAt, dataUpdatedAt, refetch]);
   const shownIds = new Set((posts ?? []).map((p) => p.id));
   const pending = isOwnGrid
-    ? allPending.filter((j) => j.kind === status && !(j.postId && shownIds.has(j.postId)))
+    ? allPending.filter(
+        (j) =>
+          j.kind === status &&
+          !(j.postId && shownIds.has(j.postId)) &&
+          (!storeId || !j.storeId || j.storeId === storeId),
+      )
     : [];
 
   // Skeleton tiles rather than a centred "Loading…" line: same 3-col grid,
@@ -192,7 +203,7 @@ export function PostsGrid({
 
       {activeId && (
         <PostFeed
-          scope={{ type: "user", userId, status }}
+          scope={{ type: "user", userId, status, storeId }}
           initialPostId={activeId}
           onClose={closeViewer}
           storePicture={storePicture}

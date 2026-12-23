@@ -4,22 +4,12 @@ import { recall, remember } from "@/lib/remembered";
 import { X, MapPin, Plus, ChevronRight, BadgeCheck } from "lucide-react";
 import { PageSheet } from "@/components/PageSheet";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { LocationSheet, type StoreLocationValues } from "./LocationSheet";
+import { toast } from "sonner";
+import { feesOf } from "@/lib/product-delivery";
+import { locationColumns, type StoreLocationValues } from "@/lib/store-location";
+import { LocationSheet } from "./LocationSheet";
 
-type Row = {
-  id: string;
-  name: string;
-  addressLine: string;
-  addressLine2: string;
-  city: string;
-  state: string;
-  country: string;
-  postalCode: string;
-  lat: number | null;
-  lng: number | null;
-  notes: string;
-  verifiedAddress: string | null;
-};
+type Row = StoreLocationValues & { id: string };
 
 function toValues(row: Row): StoreLocationValues {
   return { ...row };
@@ -97,7 +87,7 @@ export function LocationsListSheet({
     supabase
       .from("store_locations")
       .select(
-        "id, name, address_line, address_line2, city, state, country, postal_code, lat, lng, notes, verified_address",
+        "id, name, address_line, address_line2, city, state, country, postal_code, lat, lng, notes, verified_address, courier_off, self_delivery_within_state_kobo, self_delivery_state_to_state_kobo, self_delivery_country_to_country_kobo",
       )
       .eq("store_id", storeId)
       .order("created_at", { ascending: true })
@@ -123,6 +113,8 @@ export function LocationsListSheet({
             lng: r.lng,
             notes: r.notes ?? "",
             verifiedAddress: r.verified_address,
+            courierOff: r.courier_off,
+            fees: feesOf({ ...r, delivery_mode: "self" }),
           })),
         );
       });
@@ -137,26 +129,13 @@ export function LocationsListSheet({
   }, [rows]);
 
   async function handleSave(values: StoreLocationValues) {
-    const payload = {
-      store_id: storeId,
-      name: values.name,
-      address_line: values.addressLine || null,
-      address_line2: values.addressLine2 || null,
-      city: values.city || null,
-      state: values.state || null,
-      country: values.country || null,
-      postal_code: values.postalCode || null,
-      lat: values.lat,
-      lng: values.lng,
-      notes: values.notes || null,
-      verified_address: values.verifiedAddress,
-      address_verified_at: values.verifiedAddress ? new Date().toISOString() : null,
-    };
+    const payload = locationColumns(storeId, values);
 
     if (values.id) {
       const { error } = await supabase.from("store_locations").update(payload).eq("id", values.id);
       if (error) {
         console.error("LocationsListSheet: failed to update location", error);
+        toast.error("Couldn't save this location. Try again.");
         return;
       }
       setRows(
@@ -171,6 +150,7 @@ export function LocationsListSheet({
         .single();
       if (error) {
         console.error("LocationsListSheet: failed to add location", error);
+        toast.error("Couldn't save this location. Try again.");
         return;
       }
       setRows((prev) => [...(prev ?? []), { ...values, id: data.id }]);
@@ -245,7 +225,11 @@ export function LocationsListSheet({
                     {row.verifiedAddress ??
                       [row.addressLine, row.city, row.state].filter(Boolean).join(", ")}
                   </p>
-                  {row.verifiedAddress ? (
+                  {row.courierOff ? (
+                    <p className="mt-1 text-[11px] text-sd-ink-muted">
+                      Automatic delivery off · you deliver from here
+                    </p>
+                  ) : row.verifiedAddress ? (
                     <p className="mt-1 flex items-center gap-1 text-[11px] text-sd-ink-muted">
                       <BadgeCheck size={12} className="text-sd-ink" /> Address checked
                     </p>

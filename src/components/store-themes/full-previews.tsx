@@ -1213,7 +1213,7 @@ export function PublicStorefront({
   const { themeId, loading: themeLoading } = useStoreTheme(storeId);
   // The storefront (Shop) is what a visitor lands on; Home, the store's
   // content feed, is one tap away.
-  const [tab, setTab] = useState<StorefrontTab>(initialTab);
+  const [picked, setTab] = useState<StorefrontTab>(initialTab);
   // Product and collection pages open over the shop (see StorefrontPagesContext).
   const pageClosers = useRef(new Set<() => void>());
   const [openPages, setOpenPages] = useState(0);
@@ -1237,6 +1237,18 @@ export function PublicStorefront({
   const askedInChat = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
+  // On /shop/<handle> the store row came with the page (StorefrontDataContext);
+  // the seller's Home preview has no seed and fetches it below.
+  const seed = useStorefrontSeed(storeId)?.store ?? null;
+  const [feedEnabled, setFeedEnabled] = useState(seed ? (seed.feed_enabled ?? true) : false);
+  const [messagesEnabled, setMessagesEnabled] = useState(seed?.messages_enabled ?? true);
+  // Opened on Messages by an order's own page: someone who has paid can always
+  // reach the seller, even one who takes no messages from browsers.
+  const messagesShown = messagesEnabled || initialTab === "messages";
+  const tab: StorefrontTab =
+    (picked === "home" && !feedEnabled) || (picked === "messages" && !messagesShown)
+      ? "shop"
+      : picked;
   usePaintChrome(
     !paintChrome || themeLoading
       ? null
@@ -1252,9 +1264,6 @@ export function PublicStorefront({
   // fictional demo brand (District 17, terra, ...). Still just a default: a
   // seller who's typed their own headline or logo text keeps that (see
   // state.text/logoMode below), same as any other field.
-  // On /shop/<handle> the store row came with the page (StorefrontDataContext);
-  // the seller's Home preview has no seed and fetches it here.
-  const seed = useStorefrontSeed(storeId)?.store ?? null;
   const [brandName, setBrandName] = useState<string | null>(seed ? seed.brand_name : null);
   const [ownerId, setOwnerId] = useState<string | null>(seed?.owner_id ?? null);
   // The one store picture (stores.logo_url), shared by the profile, the
@@ -1266,7 +1275,7 @@ export function PublicStorefront({
     setBrandName(null);
     supabase
       .from("stores")
-      .select("brand_name, owner_id, logo_url")
+      .select("brand_name, owner_id, logo_url, feed_enabled, messages_enabled")
       .eq("id", storeId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -1275,6 +1284,8 @@ export function PublicStorefront({
         setBrandName(data?.brand_name ?? "");
         setOwnerId(data?.owner_id ?? null);
         setStoreLogo(data?.logo_url ?? null);
+        setFeedEnabled(data?.feed_enabled ?? false);
+        setMessagesEnabled(data?.messages_enabled ?? true);
       });
     return () => {
       cancelled = true;
@@ -1293,8 +1304,8 @@ export function PublicStorefront({
   // page has settled, so tapping Home is close to instant.
   const { user: feedViewer } = useSession();
   useEffect(() => {
-    if (ownerId && pageLoaded) prefetchStoreFeed(ownerId, feedViewer?.id ?? null);
-  }, [ownerId, feedViewer?.id, pageLoaded]);
+    if (feedEnabled && pageLoaded) prefetchStoreFeed(storeId, feedViewer?.id ?? null);
+  }, [feedEnabled, storeId, feedViewer?.id, pageLoaded]);
 
   if (themeLoading || savedLoading || brandName === null) {
     // min-h-full so the sheet holds a consistent shape while data is still
@@ -1372,6 +1383,8 @@ export function PublicStorefront({
           ...buyer,
           ownerId,
           storeName: brandName || null,
+          feedEnabled,
+          messagesEnabled,
           openMessages: () => setTab("messages"),
           afterSend: (what) => {
             // Signed-out buyers only, and not the seller trying their own
@@ -1405,13 +1418,13 @@ export function PublicStorefront({
               initialFolder={initialFolder}
             />
           </div>
-        ) : tab === "home" && ownerId ? (
+        ) : tab === "home" ? (
           // One screen tall: 100dvh on a page (Home preview), clamped to the
           // sheet's height inside the website's storefront sheet. From md up the
           // 64px top bar (and its spacer) sits above, so the feed is that much
           // shorter: one screen minus the bar.
           <div className="h-dvh max-h-full">
-            <StorefrontFeed ownerId={ownerId} storePicture={storeLogo} />
+            <StorefrontFeed storeId={storeId} storePicture={storeLogo} />
           </div>
         ) : (
           // @container: the layout below answers to this box's own width, not the
@@ -1445,6 +1458,8 @@ export function PublicStorefront({
           <StorefrontNav
             storeId={storeId}
             active={tab}
+            showFeed={feedEnabled}
+            showMessages={messagesShown}
             overPage={openPages > 0}
             onSelect={(next) => {
               // Over a product or collection page, any tab closes it; Shop

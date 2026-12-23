@@ -4,7 +4,7 @@ import { GLASS_RIM, glassLens, glassLight } from "@/lib/liquid-glass";
 import { isStandalone } from "@/lib/standalone";
 import { useGoRoot } from "@/hooks/use-back";
 import { useSession } from "@/hooks/use-session";
-import { supabase } from "@/lib/integrations/my-supabase/client";
+import { useActiveStore } from "@/hooks/use-own-store";
 import type { NavTarget } from "@/lib/nav-hierarchy";
 import websiteIcon from "@/assets/website.svg";
 import messagesIcon from "@/assets/messages.svg";
@@ -72,40 +72,11 @@ function freshHeading() {
 // than a bounce.
 const LENS_SPRING = { type: "spring", stiffness: 420, damping: 32, mass: 0.9 } as const;
 
-// Sellers-only: Profile is the seller's STORE profile. Personal usernames and
-// display names are still saved, just not shown. Looked up once per account
-// and kept here, because every screen mounts its own nav.
-let ownStoreCache: { userId: string; storeUsername: string | null } | null = null;
-
-function useOwnStoreUsername(): string | null | undefined {
-  const { user } = useSession();
-  const cached =
-    user && ownStoreCache?.userId === user.id ? ownStoreCache.storeUsername : undefined;
-  const [storeUsername, setStoreUsername] = useState<string | null | undefined>(cached);
-  useEffect(() => {
-    if (!user || cached !== undefined) return;
-    let cancelled = false;
-    supabase
-      .from("stores")
-      .select("store_username")
-      .eq("owner_id", user.id)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (error || cancelled) return;
-        ownStoreCache = { userId: user.id, storeUsername: data?.store_username ?? null };
-        setStoreUsername(ownStoreCache.storeUsername);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user, cached]);
-  return cached ?? storeUsername;
-}
-
 export function BottomNav({ active, ownUsername }: BottomNavProps) {
-  const ownStoreUsername = useOwnStoreUsername();
+  // Sellers-only: Profile is the profile of the store they're in. Personal
+  // usernames and display names are still saved, just not shown.
+  const { store: ownStore } = useActiveStore();
+  const ownStoreUsername = ownStore?.store_username;
   // Warm the Messages inbox in the background as soon as the app knows who's
   // signed in, so opening Messages doesn't start from a loading screen.
   const { user: navUser } = useSession();

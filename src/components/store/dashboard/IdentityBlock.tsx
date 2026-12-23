@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, Pencil, Store as StoreIcon } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Store as StoreIcon } from "lucide-react";
 import { useActiveStore, type OwnedStoreSummary } from "@/hooks/use-own-store";
 import { startBackgroundUpload, onBackgroundUploadDone } from "@/lib/background-upload";
 import { saveStoreLogoUrl, type StoreLogo } from "@/lib/store-logo";
@@ -36,7 +36,6 @@ export function IdentityBlock({
   const switcherRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
-  const canSwitch = stores.length > 1;
   const logoUrl = logo?.url ?? null;
 
   // Outside tap and Escape both close. Not scroll -- a panel that vanishes
@@ -140,30 +139,23 @@ export function IdentityBlock({
 
         <div ref={switcherRef} className="relative min-w-0 flex-1">
           <h1>
-            {canSwitch ? (
-              <button
-                ref={triggerRef}
-                type="button"
-                onClick={() => setSwitcherOpen((v) => !v)}
-                aria-expanded={switcherOpen}
-                aria-controls={listId}
-                aria-label={`${store.brand_name}, switch store`}
-                className="-m-1 flex w-full items-center gap-1.5 rounded-xl p-1 text-left oak-motion-control active:scale-[0.98]"
-              >
-                {name}
-                <ChevronDown
-                  size={16}
-                  className={`shrink-0 text-sd-ink-muted transition-transform duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    switcherOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-            ) : (
-              // One store: a heading, not a disabled button. A screen reader
-              // announcing the seller's own name as a dimmed, unavailable
-              // button is a strange thing to be told about yourself.
-              name
-            )}
+            <button
+              ref={triggerRef}
+              type="button"
+              onClick={() => setSwitcherOpen((v) => !v)}
+              aria-expanded={switcherOpen}
+              aria-controls={listId}
+              aria-label={`${store.brand_name}, ${stores.length > 1 ? "switch store" : "add a store"}`}
+              className="-m-1 flex w-full items-center gap-1.5 rounded-xl p-1 text-left oak-motion-control active:scale-[0.98]"
+            >
+              {name}
+              <ChevronDown
+                size={16}
+                className={`shrink-0 text-sd-ink-muted transition-transform duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  switcherOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
           </h1>
           <p className="mt-0.5 truncate text-[13px] font-medium text-sd-ink-muted">
             @{store.store_username}
@@ -195,6 +187,14 @@ export function IdentityBlock({
                   <span className="text-[12px] text-sd-ink-muted">@{s.store_username}</span>
                 </button>
               ))}
+              <Link
+                to="/name-your-store"
+                search={{ new: true }}
+                className="oak-tap flex w-full items-center gap-2 border-t border-sd-line px-4 py-3.5 text-[14px] font-semibold text-sd-accent-ink oak-motion-control focus-visible:outline-offset-[-3px]"
+              >
+                <Plus size={16} />
+                Add a store
+              </Link>
             </div>
           )}
         </div>

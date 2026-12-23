@@ -99,6 +99,55 @@ export type Database = {
           },
         ];
       };
+      content_reports: {
+        Row: {
+          context_path: string | null;
+          created_at: string;
+          details: string;
+          id: string;
+          preview_url: string | null;
+          reason: string;
+          reporter_id: string | null;
+          review_note: string | null;
+          reviewed_at: string | null;
+          status: string;
+          subject: string;
+          target_id: string;
+          target_kind: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          context_path?: string | null;
+          created_at?: string;
+          details?: string;
+          id?: string;
+          preview_url?: string | null;
+          reason: string;
+          reporter_id?: string | null;
+          review_note?: string | null;
+          reviewed_at?: string | null;
+          status?: string;
+          subject: string;
+          target_id: string;
+          target_kind: string;
+        };
+        Update: {
+          context_path?: string | null;
+          created_at?: string;
+          details?: string;
+          id?: string;
+          preview_url?: string | null;
+          reason?: string;
+          reporter_id?: string | null;
+          review_note?: string | null;
+          reviewed_at?: string | null;
+          status?: string;
+          subject?: string;
+          target_id?: string;
+          target_kind?: string;
+        };
+        Relationships: [];
+      };
       conversation_members: {
         Row: {
           archived_at: string | null;
@@ -718,6 +767,25 @@ export type Database = {
           },
         ];
       };
+      ios_video_post_receipts: {
+        Row: {
+          post_id: string;
+          status: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          post_id: string;
+          status: string;
+          user_id: string;
+        };
+        Update: {
+          post_id?: string;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       message_flags: {
         Row: {
           blocked: boolean;
@@ -1157,6 +1225,30 @@ export type Database = {
           },
         ];
       };
+      order_checkout_analytics: {
+        Row: {
+          distinct_id: string;
+          order_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          distinct_id: string;
+          order_id: string;
+        };
+        Update: {
+          distinct_id?: string;
+          order_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "order_checkout_analytics_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: true;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       order_delivery_codes: {
         Row: {
           attempts: number;
@@ -1561,7 +1653,9 @@ export type Database = {
           media_bytes: number | null;
           media_type: string;
           media_url: string;
+          moderation_report_id: string | null;
           status: string;
+          store_id: string | null;
           thumbnail_url: string | null;
           user_id: string;
           visibility: string;
@@ -1581,7 +1675,9 @@ export type Database = {
           media_bytes?: number | null;
           media_type: string;
           media_url: string;
+          moderation_report_id?: string | null;
           status?: string;
+          store_id?: string | null;
           thumbnail_url?: string | null;
           user_id: string;
           visibility?: string;
@@ -1600,12 +1696,28 @@ export type Database = {
           media_bytes?: number | null;
           media_type?: string;
           media_url?: string;
+          moderation_report_id?: string | null;
           status?: string;
+          store_id?: string | null;
           thumbnail_url?: string | null;
           user_id?: string;
           visibility?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "posts_moderation_report_id_fkey";
+            columns: ["moderation_report_id"];
+            isOneToOne: false;
+            referencedRelation: "content_reports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "posts_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
+            referencedRelation: "stores";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "posts_user_id_fkey";
             columns: ["user_id"];
@@ -2014,6 +2126,7 @@ export type Database = {
           is_complete: boolean;
           manual_size_system: string | null;
           manual_size_value: string | null;
+          moderation_report_id: string | null;
           pass_fees_to_buyer: boolean;
           product_type: string | null;
           self_delivery_country_to_country_kobo: number | null;
@@ -2038,6 +2151,7 @@ export type Database = {
           is_complete?: boolean;
           manual_size_system?: string | null;
           manual_size_value?: string | null;
+          moderation_report_id?: string | null;
           pass_fees_to_buyer?: boolean;
           product_type?: string | null;
           self_delivery_country_to_country_kobo?: number | null;
@@ -2061,6 +2175,7 @@ export type Database = {
           is_complete?: boolean;
           manual_size_system?: string | null;
           manual_size_value?: string | null;
+          moderation_report_id?: string | null;
           pass_fees_to_buyer?: boolean;
           product_type?: string | null;
           self_delivery_country_to_country_kobo?: number | null;
@@ -2072,6 +2187,13 @@ export type Database = {
           title?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "products_moderation_report_id_fkey";
+            columns: ["moderation_report_id"];
+            isOneToOne: false;
+            referencedRelation: "content_reports";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "products_store_id_fkey";
             columns: ["store_id"];
@@ -2294,6 +2416,7 @@ export type Database = {
           address_verified_at: string | null;
           city: string | null;
           country: string | null;
+          courier_off: boolean;
           created_at: string;
           id: string;
           lat: number | null;
@@ -2301,6 +2424,9 @@ export type Database = {
           name: string;
           notes: string | null;
           postal_code: string | null;
+          self_delivery_country_to_country_kobo: number | null;
+          self_delivery_state_to_state_kobo: number | null;
+          self_delivery_within_state_kobo: number | null;
           state: string | null;
           store_id: string;
           verified_address: string | null;
@@ -2312,6 +2438,7 @@ export type Database = {
           address_verified_at?: string | null;
           city?: string | null;
           country?: string | null;
+          courier_off?: boolean;
           created_at?: string;
           id?: string;
           lat?: number | null;
@@ -2319,6 +2446,9 @@ export type Database = {
           name: string;
           notes?: string | null;
           postal_code?: string | null;
+          self_delivery_country_to_country_kobo?: number | null;
+          self_delivery_state_to_state_kobo?: number | null;
+          self_delivery_within_state_kobo?: number | null;
           state?: string | null;
           store_id: string;
           verified_address?: string | null;
@@ -2329,6 +2459,7 @@ export type Database = {
           address_verified_at?: string | null;
           city?: string | null;
           country?: string | null;
+          courier_off?: boolean;
           created_at?: string;
           id?: string;
           lat?: number | null;
@@ -2336,6 +2467,9 @@ export type Database = {
           name?: string;
           notes?: string | null;
           postal_code?: string | null;
+          self_delivery_country_to_country_kobo?: number | null;
+          self_delivery_state_to_state_kobo?: number | null;
+          self_delivery_within_state_kobo?: number | null;
           state?: string | null;
           store_id?: string;
           verified_address?: string | null;
@@ -2587,8 +2721,11 @@ export type Database = {
           business_phone: string | null;
           created_at: string | null;
           custom_domain: string | null;
+          feed_enabled: boolean;
           id: string;
           logo_url: string | null;
+          messages_enabled: boolean;
+          moderation_report_id: string | null;
           offers_custom_orders: boolean | null;
           onboarded_at: string | null;
           owner_id: string;
@@ -2622,8 +2759,11 @@ export type Database = {
           business_phone?: string | null;
           created_at?: string | null;
           custom_domain?: string | null;
+          feed_enabled?: boolean;
           id?: string;
           logo_url?: string | null;
+          messages_enabled?: boolean;
+          moderation_report_id?: string | null;
           offers_custom_orders?: boolean | null;
           onboarded_at?: string | null;
           owner_id: string;
@@ -2656,8 +2796,11 @@ export type Database = {
           business_phone?: string | null;
           created_at?: string | null;
           custom_domain?: string | null;
+          feed_enabled?: boolean;
           id?: string;
           logo_url?: string | null;
+          messages_enabled?: boolean;
+          moderation_report_id?: string | null;
           offers_custom_orders?: boolean | null;
           onboarded_at?: string | null;
           owner_id?: string;
@@ -2683,6 +2826,13 @@ export type Database = {
           theme_id?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "stores_moderation_report_id_fkey";
+            columns: ["moderation_report_id"];
+            isOneToOne: false;
+            referencedRelation: "content_reports";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "stores_owner_id_fkey";
             columns: ["owner_id"];
@@ -2930,6 +3080,25 @@ export type Database = {
         Args: { check_username: string };
         Returns: boolean;
       };
+      list_content_reports: {
+        Args: { p_offset: number; p_reviewed: boolean };
+        Returns: {
+          context_path: string;
+          created_at: string;
+          details: string;
+          hidden_by_report_id: string;
+          id: string;
+          preview_url: string;
+          reason: string;
+          review_note: string;
+          reviewed_at: string;
+          status: string;
+          subject: string;
+          target_exists: boolean;
+          target_id: string;
+          target_kind: string;
+        }[];
+      };
       list_inbox: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -2972,7 +3141,20 @@ export type Database = {
       owns_store: { Args: { sid: string }; Returns: boolean };
       owns_tag: { Args: { tid: string }; Returns: boolean };
       owns_variant: { Args: { vid: string }; Returns: boolean };
+      publish_ios_video_post: {
+        Args: { p_media: Json; p_post: Json; p_products: string[] };
+        Returns: Json;
+      };
       read_receipts_enabled: { Args: { uid: string }; Returns: boolean };
+      review_content_report: {
+        Args: {
+          p_action: string;
+          p_note: string;
+          p_report: string;
+          p_staff: string;
+        };
+        Returns: undefined;
+      };
       rider_forget_try: { Args: { p_id: number }; Returns: undefined };
       rider_note_try: {
         Args: { p_cap: number; p_who: string };
@@ -3001,6 +3183,19 @@ export type Database = {
       start_self_conversation: {
         Args: Record<PropertyKey, never>;
         Returns: string;
+      };
+      submit_content_report: {
+        Args: {
+          p_details: string;
+          p_kind: string;
+          p_path: string;
+          p_preview: string;
+          p_reason: string;
+          p_reporter: string;
+          p_subject: string;
+          p_target: string;
+        };
+        Returns: undefined;
       };
       touch_messaging_presence: {
         Args: Record<PropertyKey, never>;

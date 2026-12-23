@@ -1,27 +1,27 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { useSession } from "@/hooks/use-session";
+import { useActiveStoreId } from "@/hooks/use-own-store";
 
-// Whether the signed-in user has any posts or drafts at all -- the thing
+// Whether the store they're in has any posts or drafts at all -- the thing
 // "Link content" on a product depends on. A seller with nothing posted yet
 // can't link anything, so the product form stops asking them to.
 
-let cached: { userId: string; has: boolean } | null = null;
+let cached: { storeId: string; has: boolean } | null = null;
 
 /** true / false once known, null while loading or signed out. */
 export function useHasOwnContent(): boolean | null {
-  const { user } = useSession();
+  const { storeId } = useActiveStoreId();
   const [has, setHas] = useState<boolean | null>(
-    cached && user && cached.userId === user.id ? cached.has : null,
+    cached && storeId && cached.storeId === storeId ? cached.has : null,
   );
 
   useEffect(() => {
-    if (!user) return;
+    if (!storeId) return;
     let cancelled = false;
     supabase
       .from("posts")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
+      .eq("store_id", storeId)
       .in("status", ["published", "draft"])
       .then(({ count, error }) => {
         if (cancelled) return;
@@ -30,13 +30,13 @@ export function useHasOwnContent(): boolean | null {
           console.error("useHasOwnContent", error);
           return;
         }
-        cached = { userId: user.id, has: (count ?? 0) > 0 };
+        cached = { storeId, has: (count ?? 0) > 0 };
         setHas(cached.has);
       });
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [storeId]);
 
   return has;
 }

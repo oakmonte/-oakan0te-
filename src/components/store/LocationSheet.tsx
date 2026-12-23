@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { X, LocateFixed, ChevronRight, Check, BadgeCheck } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { X, LocateFixed, ChevronRight, Check, BadgeCheck, Truck } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,25 +38,16 @@ import {
   type NearbyPlace,
 } from "@/lib/current-location";
 import { NearbyPlacesPicker } from "@/components/NearbyPlacesPicker";
+import { supabase } from "@/lib/integrations/my-supabase/client";
+import { NO_FEES, type StoreLocationValues } from "@/lib/store-location";
+import {
+  DELIVERY_ZONES,
+  feeKoboFromText,
+  locationFeesProblem,
+  type DeliveryZone,
+  type SelfDeliveryFees,
+} from "@/lib/product-delivery";
 import { LocationListPicker, type LocationListItem } from "./LocationListPicker";
-
-export type StoreLocationValues = {
-  id?: string;
-  name: string;
-  addressLine: string;
-  addressLine2: string;
-  city: string;
-  state: string;
-  country: string;
-  postalCode: string;
-  lat: number | null;
-  lng: number | null;
-  /** Directions for riders that don't belong in the address itself. */
-  notes: string;
-  /** Shipbubble's version of the address when it last checked out; null when
-   *  it was never checked (older rows, or Shipbubble was down at save). */
-  verifiedAddress: string | null;
-};
 
 /** Full-screen sheet for adding or editing one of the store's pickup/dispatch
  *  locations. Opens straight to the manual address form, and a beat later
@@ -102,8 +93,43 @@ export function LocationSheet({
     lat: number | null;
     lng: number | null;
   } | null>(null);
+  // Saving an address couriers can't find: no automatic delivery from it, and
+  // the seller sets what they charge to deliver themselves.
+  const [courierOff, setCourierOff] = useState(!!initial?.courierOff);
+  const [notFound, setNotFound] = useState(false);
+  const [fees, setFees] = useState<Record<DeliveryZone, string>>(() => {
+    const saved = initial?.fees ?? NO_FEES;
+    const text = (z: DeliveryZone) => (saved[z] == null ? "" : String(saved[z]! / 100));
+    return {
+      within_state: text("within_state"),
+      state_to_state: text("state_to_state"),
+      country_to_country: text("country_to_country"),
+    };
+  });
+  const courierOffRef = useRef<HTMLDivElement>(null);
+  // Another location couriers can collect from: they carry on from there, so
+  // this one needs no delivery prices.
+  const [courierElsewhere, setCourierElsewhere] = useState(false);
+  const ownId = initial?.id;
+  useEffect(() => {
+    if (!storeId) return;
+    let cancelled = false;
+    void supabase
+      .from("store_locations")
+      .select("id, address_line")
+      .eq("store_id", storeId)
+      .eq("courier_off", false)
+      .then(({ data }) => {
+        if (!cancelled)
+          setCourierElsewhere(!!data?.some((l) => l.id !== ownId && !!l.address_line));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId, ownId]);
   useEffect(() => {
     setMatch(null);
+    setNotFound(false);
     setCheckError("");
   }, [addressLine, addressLine2, city, state, country, postalCode]);
 
@@ -316,7 +342,49 @@ export function LocationSheet({
       lng: pin.lng,
       notes: notes.trim(),
       verifiedAddress,
+      courierOff: false,
+      fees: NO_FEES,
     };
+  }
+
+  function turnCouriersOff() {
+    setMatch(null);
+    setNotFound(false);
+    setCheckError("");
+    setCourierOff(true);
+    // The prices to fill in are further up the sheet than the button.
+    requestAnimationFrame(() =>
+      courierOffRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+  }
+
+  async function saveWithoutCouriers() {
+    if (!valid) {
+      setShowErrors(true);
+      return;
+    }
+    const problem = courierElsewhere ? null : locationFeesProblem(fees);
+    if (problem) {
+      setCheckError(problem);
+      courierOffRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    const kobo = (z: DeliveryZone) => {
+      const k = feeKoboFromText(fees[z]);
+      return Number.isNaN(k) ? null : k;
+    };
+    const saved: SelfDeliveryFees = {
+      within_state: kobo("within_state"),
+      state_to_state: kobo("state_to_state"),
+      country_to_country: kobo("country_to_country"),
+    };
+    setCheckError("");
+    setSaving(true);
+    try {
+      await onSave({ ...values(null, { lat, lng }), courierOff: true, fees: saved });
+    } finally {
+      setSaving(false);
+    }
   }
 
   // Step 1: Shipbubble looks the address up and shows what it found. An
@@ -329,6 +397,7 @@ export function LocationSheet({
     }
     setSaving(true);
     setCheckError("");
+    setNotFound(false);
     try {
       const addressText = [addressLine, addressLine2, city, state, country, postalCode]
         .map((v) => v.trim())
@@ -348,6 +417,7 @@ export function LocationSheet({
         lat?: number | null;
         lng?: number | null;
         error?: string;
+        notFound?: boolean;
       } | null;
       if (res?.ok && body?.formattedAddress) {
         // The seller's own GPS pin beats a geocoded one.
@@ -361,6 +431,11 @@ export function LocationSheet({
       }
       if (res && res.status !== 503 && body?.error) {
         setCheckError(body.error);
+        setNotFound(!!body.notFound);
+        return;
+      }
+      if (courierOff) {
+        setCheckError("We couldn't check it right now. Try again soon.");
         return;
       }
       // No response, or Shipbubble itself is down: save unchecked rather than
@@ -545,6 +620,55 @@ export function LocationSheet({
             onClose={() => setPickerOpen(null)}
           />
         )}
+        {courierOff && (
+          <div
+            ref={courierOffRef}
+            className="sd-step-card p-5 animate-in fade-in slide-in-from-bottom-2 duration-200"
+          >
+            <p className="flex items-center gap-2 text-[17px] font-semibold text-sd-ink">
+              <Truck size={18} />
+              Automatic delivery is off here
+            </p>
+            <p className="mt-1.5 text-[13px] leading-snug text-sd-ink-muted">
+              {courierElsewhere
+                ? "Couriers can't find this address, so they'll keep collecting from your other location."
+                : "Couriers can't find this address, so you take orders to buyers yourself. They pay what you set below; leave one blank if you don't deliver that far."}
+            </p>
+            {!courierElsewhere && (
+              <div className="mt-4 flex flex-col gap-3">
+                {DELIVERY_ZONES.map((zone) => (
+                  <label key={zone.key} className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-[14.5px] font-medium text-sd-ink">{zone.label}</span>
+                      <span className="text-[12px] text-sd-ink-muted">{zone.hint}</span>
+                    </span>
+                    <span
+                      className={`flex h-12 w-[132px] shrink-0 items-center gap-1 rounded-xl border bg-sd-soft px-3 focus-within:border-sd-accent ${
+                        Number.isNaN(feeKoboFromText(fees[zone.key]))
+                          ? "border-sd-danger-mark/50"
+                          : "border-transparent"
+                      }`}
+                    >
+                      <span className="text-[15px] text-sd-ink-muted">₦</span>
+                      <input
+                        inputMode="decimal"
+                        value={fees[zone.key]}
+                        onChange={(e) => {
+                          const text = e.target.value;
+                          setFees((f) => ({ ...f, [zone.key]: text }));
+                          setCheckError("");
+                        }}
+                        placeholder="Not offered"
+                        aria-label={`${zone.label} delivery price`}
+                        className="min-w-0 flex-1 bg-transparent text-base text-sd-ink outline-none placeholder:text-[13px] placeholder:text-sd-ink-faint"
+                      />
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {initial?.verifiedAddress && (
           <div className="flex items-start gap-2 text-xs text-sd-ink-muted">
             <BadgeCheck size={14} className="text-sd-ink shrink-0 mt-px" />
@@ -634,7 +758,34 @@ export function LocationSheet({
                 {saving ? "Saving…" : "Yes, save it"}
               </button>
             </div>
+            <button
+              type="button"
+              onClick={turnCouriersOff}
+              disabled={saving}
+              className="mt-1 w-full py-2.5 text-[13px] font-medium text-sd-ink-muted underline underline-offset-4 disabled:opacity-50"
+            >
+              No, couriers have it wrong. Use my address
+            </button>
           </div>
+        ) : courierOff ? (
+          <>
+            <button
+              type="button"
+              onClick={() => void saveWithoutCouriers()}
+              disabled={saving}
+              className="w-full bg-sd-accent text-sd-on-accent text-sm font-semibold rounded-full py-3.5 active:bg-sd-accent-pressed disabled:opacity-50"
+            >
+              {saving ? "Saving…" : "Save without couriers"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCheck()}
+              disabled={saving}
+              className="mt-1 w-full py-2.5 text-[13px] font-medium text-sd-ink-muted underline underline-offset-4 disabled:opacity-50"
+            >
+              Check the address with couriers again
+            </button>
+          </>
         ) : (
           <button
             type="button"
@@ -643,6 +794,16 @@ export function LocationSheet({
             className="w-full bg-sd-accent text-sd-on-accent text-sm font-semibold rounded-full py-3.5 active:bg-sd-accent-pressed disabled:opacity-50"
           >
             {saving ? "Checking address…" : isEditing ? "Check and save" : "Check address"}
+          </button>
+        )}
+        {notFound && !courierOff && !match && (
+          <button
+            type="button"
+            onClick={turnCouriersOff}
+            disabled={saving}
+            className="mt-2 w-full rounded-full border border-sd-step-edge bg-[var(--sd-step-card)] py-3.5 text-sm font-medium text-sd-ink disabled:opacity-50"
+          >
+            Use it anyway, I&apos;ll deliver myself
           </button>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { STORE_HEADER } from "@/lib/active-store";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 
 // Every `api.*` handler that touches store-scoped data runs with the
@@ -56,13 +57,20 @@ export type OwnedStore = { storeId: string; user: ServerUser };
 
 export type StoreAuthResult = { ok: true; value: OwnedStore } | { ok: false; response: Response };
 
-/** Resolves the store the CALLER owns, ignoring any store id in the request.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Resolves the store the caller is working in.
  *
- *  Deriving the store from the session rather than validating a supplied one
- *  means there is no id to tamper with in the first place. `stores` has no
- *  unique constraint on owner_id, so this deliberately picks the oldest row —
- *  the same one the dashboard treats as the seller's store. */
+ *  A seller can own several, so the app names the one on screen (authedFetch's
+ *  STORE_HEADER). That's a claim, never trusted: requireStoreOwner checks the
+ *  caller owns it, and a store that isn't theirs is refused outright rather
+ *  than falling back to another of theirs -- a write must never land on a store
+ *  the seller isn't looking at. With no header (one store, or never switched)
+ *  it's their oldest, the same one the app opens on. */
 export async function requireOwnStore(request: Request): Promise<StoreAuthResult> {
+  const named = request.headers.get(STORE_HEADER);
+  if (named) return requireStoreOwner(request, named);
+
   const user = await getRequestUser(request);
   if (!user) {
     return {
@@ -114,6 +122,10 @@ export async function requireStoreOwner(
   if (!storeId) {
     return { ok: false, response: Response.json({ error: "storeId required" }, { status: 400 }) };
   }
+  // Not an id at all: the same answer as one that isn't theirs.
+  if (!UUID.test(storeId)) {
+    return { ok: false, response: Response.json({ error: "Store not found" }, { status: 404 }) };
+  }
 
   const { data, error } = await supabaseAdmin
     .from("stores")
@@ -137,4 +149,37 @@ export async function requireStoreOwner(
   }
 
   return { ok: true, value: { storeId: data.id, user } };
+}
+
+/** Verifies the caller owns the store an order belongs to, whichever of their
+ *  stores they're in: a notification for one store has to open while the app
+ *  is on another. Anything else -- no such order, someone else's -- is a 404. */
+export async function requireOrderStore(
+  request: Request,
+  orderId: string,
+): Promise<StoreAuthResult> {
+  const notFound: StoreAuthResult = {
+    ok: false,
+    response: Response.json({ error: "Not found" }, { status: 404 }),
+  };
+  let storeId: string | null = null;
+  if (UUID.test(orderId)) {
+    const { data, error } = await supabaseAdmin
+      .from("orders")
+      .select("store_id")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (error) {
+      console.error("requireOrderStore: order lookup failed", error);
+      return {
+        ok: false,
+        response: Response.json({ error: "Could not load this order" }, { status: 500 }),
+      };
+    }
+    storeId = data?.store_id ?? null;
+  }
+  const auth = await requireStoreOwner(request, storeId);
+  // Signed out stays 401 and a failed check 500; the rest all read the same.
+  if (!auth.ok && (auth.response.status === 400 || auth.response.status === 404)) return notFound;
+  return auth;
 }

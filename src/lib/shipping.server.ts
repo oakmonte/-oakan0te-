@@ -9,6 +9,7 @@ import {
   DELIVERY_COLUMNS,
   SELF_SERVICE_CODE,
   deliveryModeOf,
+  pickupPlaces,
   deliveryZone,
   feesOf,
   selfDeliveryFee,
@@ -187,31 +188,30 @@ export async function fetchRates(input: RatesInput): Promise<{
   const delivery = new Map(
     ((deliveryRows ?? []) as (DeliveryRow & { id: string })[]).map((r) => [r.id, r]),
   );
-  const selfProductIds = [...delivery.values()]
-    .filter((r) => deliveryModeOf(r) === "self")
-    .map((r) => r.id);
-  const courierItems = items.filter((i) => !selfProductIds.includes(i.productId));
 
-  const [{ data: store }, { data: loc }] = await Promise.all([
+  const [{ data: store }, locations] = await Promise.all([
     supabaseAdmin
       .from("stores")
       .select("brand_name, business_email, business_phone")
       .eq("id", storeId)
       .maybeSingle(),
-    supabaseAdmin
-      .from("store_locations")
-      .select("address_line, address_line2, city, state, country, lat, lng")
-      .eq("store_id", storeId)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
+    loadPickupPlaces(storeId),
   ]);
-  if (!store || !loc?.address_line) {
+  // Couriers collect from `pickup`; the seller's own trips start at `loc`.
+  const { courier: pickup, home: loc } = locations;
+  if (!store || !loc) {
     throw new ShippingError(
       "This seller hasn't set a pickup address yet, so delivery can't be priced.",
       422,
     );
   }
+
+  // No courier can find the seller: they deliver everything. A piece left on
+  // automatic goes at the prices kept on their location, others at their own.
+  const selfProductIds = [...delivery.values()]
+    .filter((r) => !pickup || deliveryModeOf(r) === "self")
+    .map((r) => r.id);
+  const courierItems = items.filter((i) => !selfProductIds.includes(i.productId));
 
   let sellerDeliveryKobo = 0;
   if (selfProductIds.length > 0) {
@@ -222,7 +222,11 @@ export async function fetchRates(input: RatesInput): Promise<{
     const fee = selfDeliveryFee(
       selfProductIds.map((id) => ({
         title: items.find((i) => i.productId === id)?.title ?? "This piece",
-        fees: feesOf(delivery.get(id)!),
+        fees: feesOf(
+          deliveryModeOf(delivery.get(id)) === "self"
+            ? delivery.get(id)!
+            : { ...loc, delivery_mode: "self" },
+        ),
       })),
       zone,
     );
@@ -252,9 +256,18 @@ export async function fetchRates(input: RatesInput): Promise<{
     };
   }
 
+  if (!pickup) throw new ShippingError("Couriers can't collect from this seller.", 422);
+  // An address couriers couldn't find (api.shipping.address.ts): fine for a
+  // seller who delivers, no use to a courier.
+  if (input.addressCode <= 0) {
+    throw new ShippingError(
+      "Couriers couldn't find that address. Add the street, area and city.",
+      422,
+    );
+  }
   const { requestToken, couriers } = await quoteCourier({
     store,
-    loc,
+    loc: pickup,
     items: courierItems,
     addressCode: input.addressCode,
     deliveryInstructions: input.deliveryInstructions,
@@ -270,6 +283,21 @@ export async function fetchRates(input: RatesInput): Promise<{
     selfProductIds,
     sellerDeliversAll: false,
   };
+}
+
+async function loadPickupPlaces(storeId: string) {
+  const { data, error } = await supabaseAdmin
+    .from("store_locations")
+    .select(
+      "address_line, address_line2, city, state, country, lat, lng, courier_off, self_delivery_within_state_kobo, self_delivery_state_to_state_kobo, self_delivery_country_to_country_kobo",
+    )
+    .eq("store_id", storeId)
+    .order("created_at", { ascending: true });
+  if (error) {
+    console.error("pickup locations lookup failed", error);
+    throw new ShippingError("Couldn't price delivery. Try again in a moment.", 503);
+  }
+  return pickupPlaces(data);
 }
 
 type StoreRow = {
@@ -383,10 +411,10 @@ export async function requoteCourierForOrder(order: {
   deliveryInstructions?: string;
 }): Promise<{ requestToken: string; couriers: Courier[] }> {
   const addressCode = Number((order.ship_to as { addressCode?: unknown } | null)?.addressCode);
-  if (!Number.isFinite(addressCode)) {
+  if (!Number.isFinite(addressCode) || addressCode <= 0) {
     throw new ShippingError("This order has no delivery address to quote.", 422);
   }
-  const [{ data: rows }, { data: store }, { data: loc }] = await Promise.all([
+  const [{ data: rows }, { data: store }, { courier: loc }] = await Promise.all([
     supabaseAdmin
       .from("order_items")
       .select(
@@ -398,16 +426,13 @@ export async function requoteCourierForOrder(order: {
       .select("brand_name, business_email, business_phone")
       .eq("id", order.store_id)
       .maybeSingle(),
-    supabaseAdmin
-      .from("store_locations")
-      .select("address_line, address_line2, city, state, country, lat, lng")
-      .eq("store_id", order.store_id)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
+    loadPickupPlaces(order.store_id),
   ]);
-  if (!store || !loc?.address_line) {
-    throw new ShippingError("Your pickup address is missing, so delivery can't be priced.", 422);
+  if (!store || !loc) {
+    throw new ShippingError(
+      "Couriers have no pickup address they can find, so this one is yours to deliver.",
+      422,
+    );
   }
   const items: PricedLine[] = (rows ?? [])
     .filter((r) => !r.self_delivered)

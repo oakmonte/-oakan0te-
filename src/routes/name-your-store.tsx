@@ -10,10 +10,14 @@ import {
   OnboardingChecking,
   OnboardingShell,
 } from "@/components/onboarding/OnboardingShell";
+import { addOwnedStore } from "@/hooks/use-own-store";
 import { useRequireSession } from "@/components/onboarding/use-require-session";
 import { usePrefetchNextStep } from "@/hooks/use-prefetch-next-step";
 
 export const Route = createFileRoute("/name-your-store")({
+  // ?new: "Add a store" from the dashboard, for someone who already has one.
+  validateSearch: (search: Record<string, unknown>): { new?: true } =>
+    search.new === true || search.new === "true" ? { new: true } : {},
   head: () => ({
     // White page, so the iOS status strip must be white too — the root
     // default is #000000 and would otherwise paint a black band above it.
@@ -45,6 +49,7 @@ function slugify(value: string) {
 function NameYourStorePage() {
   const navigate = useNavigate();
   const { userId, checking } = useRequireSession();
+  const { new: another } = Route.useSearch();
   usePrefetchNextStep("seller", "/name-your-store");
   const [brandName, setBrandName] = useState("");
   // Shown once someone types an apostrophe, which is dropped as they type.
@@ -90,8 +95,9 @@ function NameYourStorePage() {
     };
   }, [userId, draft, pendingFetched]);
 
-  const isBrand = draft?.storeType === "Brand";
-  const isArtist = draft?.storeType === "Artist";
+  // The onboarding answers describe their first store, not this one.
+  const isBrand = !another && draft?.storeType === "Brand";
+  const isArtist = !another && draft?.storeType === "Artist";
   const noun = isBrand ? "brand" : isArtist ? "store/gallery" : "store";
   const handle = slugify(brandName);
 
@@ -136,6 +142,34 @@ function NameYourStorePage() {
     if (!user) {
       setError("You're no longer signed in. Please sign in again.");
       setLoading(false);
+      return;
+    }
+
+    if (another) {
+      const { data: added, error: addError } = await supabase
+        .from("stores")
+        .insert({
+          owner_id: user.id,
+          brand_name: brandName.trim(),
+          store_username: handle,
+          business_email: businessEmail.trim() || null,
+        })
+        .select("id, brand_name, store_username")
+        .single();
+      if (addError) {
+        setLoading(false);
+        setError(
+          addError.code === "23505"
+            ? "That name is taken. Try another."
+            : "Something went wrong. Please try again.",
+        );
+        if (addError.code !== "23505") console.error(addError);
+        return;
+      }
+      // Straight to its own setup checklist. replace: Back must not reopen a
+      // filled-in form that would make a third.
+      addOwnedStore(user.id, added);
+      navigate({ to: "/store", replace: true });
       return;
     }
 
@@ -210,10 +244,22 @@ function NameYourStorePage() {
 
   return (
     <OnboardingShell
-      title={isBrand ? "Name your brand" : isArtist ? "Name your Store/Gallery" : "Name your store"}
-      subtitle={`Pick a name that reflects your ${noun}.`}
-      backTo={previousStep("seller", "/name-your-store")}
-      step={stepPosition("seller", "/name-your-store")}
+      title={
+        another
+          ? "Name your new store"
+          : isBrand
+            ? "Name your brand"
+            : isArtist
+              ? "Name your Store/Gallery"
+              : "Name your store"
+      }
+      subtitle={
+        another
+          ? "It gets its own website, products, orders and bank account."
+          : `Pick a name that reflects your ${noun}.`
+      }
+      backTo={another ? "/store" : previousStep("seller", "/name-your-store")}
+      step={another ? undefined : stepPosition("seller", "/name-your-store")}
     >
       <form onSubmit={handleSubmit} className="space-y-3">
         <label htmlFor="brand-name" className="sr-only">
@@ -262,7 +308,7 @@ function NameYourStorePage() {
           disabled={loading || !brandName.trim()}
           className="w-full rounded-full bg-brand-accent text-brand-bg py-3.5 text-sm font-medium uppercase tracking-widest hover:bg-brand-accent/90 hover:scale-[1.01] transition-all duration-300 disabled:opacity-40"
         >
-          {loading ? "Saving…" : "Finish"}
+          {loading ? "Saving…" : another ? "Create store" : "Finish"}
         </button>
         <FormError>{error}</FormError>
       </form>

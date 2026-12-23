@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Loader2, Check, X } from "lucide-react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { useSession } from "@/hooks/use-session";
+import { useActiveStoreId } from "@/hooks/use-own-store";
 import { POSTS_NEEDED } from "@/hooks/use-store-setup-status";
 import { endSetupPostGoal, inSetupPostGoal } from "@/lib/setup-post-goal";
 import {
@@ -83,16 +83,16 @@ export function PostUploadToast() {
  *  lands on /home and has to find their own way back for the second post. */
 function useSetupPostNudge(landedPostId: string | null) {
   const navigate = useNavigate();
-  const { user } = useSession();
+  const { storeId } = useActiveStoreId();
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!landedPostId || !user || !inSetupPostGoal()) return;
+    if (!landedPostId || !storeId || !inSetupPostGoal()) return;
     let cancelled = false;
     supabase
       .from("posts")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
+      .eq("store_id", storeId)
       .eq("status", "published")
       .then(({ count: n, error }) => {
         if (!cancelled && !error && n != null) setCount(n);
@@ -100,7 +100,7 @@ function useSetupPostNudge(landedPostId: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [landedPostId, user]);
+  }, [landedPostId, storeId]);
 
   if (count == null) return null;
   const done = count >= POSTS_NEEDED;

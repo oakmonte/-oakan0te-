@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { savedActiveStore, STORE_HEADER } from "@/lib/active-store";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 
 /** Attaches the caller's Supabase access token to an `api.*` request.
@@ -25,6 +26,10 @@ export async function authedFetch(
   const headers = new Headers(init.headers);
   if (data.session?.access_token) {
     headers.set("Authorization", `Bearer ${data.session.access_token}`);
+    // Which of their stores the seller is in. Theirs only: a storefront's
+    // buyer session (its own client) has no store.
+    const store = client === supabase ? savedActiveStore(data.session.user.id) : null;
+    if (store) headers.set(STORE_HEADER, store);
   }
   return fetch(input, { ...init, headers });
 }

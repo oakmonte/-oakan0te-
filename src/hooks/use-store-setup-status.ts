@@ -19,6 +19,8 @@ type RememberedSetup = {
   postCount: number | null;
   themeIdSet: boolean;
   onboardedAt: string | null;
+  /** Absent in what older versions remembered: on. */
+  feedEnabled?: boolean;
 };
 
 /** Called the moment a payout account saves: the setup checklist's remembered
@@ -69,9 +71,12 @@ export type StoreSetupStatus = {
   payoutStatus: string | null;
   locationCount: number | null;
   productCount: number | null;
-  // Published posts by the store's owner; the step needs POSTS_NEEDED.
+  // The store's published posts; the step needs POSTS_NEEDED.
   postCount: number | null;
   themeIdSet: boolean;
+  // Off when the seller turned their website's feed off: nothing to post, so
+  // the posts step goes too.
+  feedEnabled: boolean;
   // Whether this account has opened the installed app. The checklist shows a
   // step for it, but see `complete` below -- it is deliberately not one of the
   // signals that add up to a finished store.
@@ -142,6 +147,7 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
   const lastLandedAt = useSyncExternalStore(subscribePostUpload, getLastLandedAt, () => 0);
   const [themeIdSet, setThemeIdSet] = useState(false);
   const [themeLoaded, setThemeLoaded] = useState(false);
+  const [feedEnabled, setFeedEnabled] = useState(true);
   const [onboardedAt, setOnboardedAt] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   // Bumped by retry(); every fetch below depends on it.
@@ -167,6 +173,7 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
     setThemeIdSet(c.themeIdSet);
     setThemeLoaded(true);
     setOnboardedAt(c.onboardedAt);
+    setFeedEnabled(c.feedEnabled ?? true);
   }, [storeId]);
 
   useEffect(() => {
@@ -253,12 +260,12 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
   }, [storeId, attempt]);
 
   useEffect(() => {
-    if (!storeId || !user) return;
+    if (!storeId) return;
     let cancelled = false;
     supabase
       .from("posts")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
+      .eq("store_id", storeId)
       .eq("status", "published")
       .then(({ count, error }) => {
         // (Re-run below whenever an upload lands -- lastLandedAt.)
@@ -274,14 +281,14 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
     return () => {
       cancelled = true;
     };
-  }, [storeId, user, attempt, lastLandedAt]);
+  }, [storeId, attempt, lastLandedAt]);
 
   useEffect(() => {
     if (!storeId) return;
     let cancelled = false;
     supabase
       .from("stores")
-      .select("theme_id, onboarded_at")
+      .select("theme_id, onboarded_at, feed_enabled")
       .eq("id", storeId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -292,6 +299,7 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
           return;
         }
         setThemeIdSet(!!data?.theme_id);
+        setFeedEnabled(data?.feed_enabled ?? true);
         setOnboardedAt(data?.onboarded_at ?? null);
         setThemeLoaded(true);
       });
@@ -324,6 +332,7 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
       postCount,
       themeIdSet,
       onboardedAt,
+      feedEnabled,
     };
     remember(`setup:${storeId}`, snapshot);
   }, [
@@ -337,6 +346,7 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
     postCount,
     themeIdSet,
     onboardedAt,
+    feedEnabled,
   ]);
 
   const retry = useCallback(() => {
@@ -347,10 +357,13 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
   // Published posts still uploading, plus any that landed after the count
   // above was read (the refetch for them is on its way).
   const inFlight = pendingPosts.filter(
-    (j) => j.kind === "published" && (j.postId === null || lastLandedAt > postCountAt),
+    (j) =>
+      j.kind === "published" &&
+      (!j.storeId || j.storeId === storeId) &&
+      (j.postId === null || lastLandedAt > postCountAt),
   ).length;
   const shownPostCount = postCount === null ? null : postCount + inFlight;
-  const postsDone = (shownPostCount ?? 0) >= POSTS_NEEDED;
+  const postsDone = !feedEnabled || (shownPostCount ?? 0) >= POSTS_NEEDED;
   const skipLocations = useCallback(() => {
     if (!storeId) return;
     remember(`locations-skipped:${storeId}`, true);
@@ -404,6 +417,7 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
     productCount,
     postCount: shownPostCount,
     themeIdSet,
+    feedEnabled,
     installedApp: hasInstalledApp(user),
     complete,
     setLocationCount,

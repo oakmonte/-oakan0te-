@@ -5,7 +5,7 @@ import { agreedPriceFor, offersTable } from "@/lib/offers.server";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { getRequestUser } from "@/lib/server-auth";
 import { fetchRates, ShippingError } from "@/lib/shipping.server";
-import { verifyAddressPlace } from "@/lib/address-place.server";
+import { addressNames, verifyAddressPlace } from "@/lib/address-place.server";
 import {
   initializeTransaction,
   orderReference,
@@ -115,6 +115,11 @@ export const Route = createFileRoute("/api/orders")({
         try {
           // Signed by /api/shipping/address (address-place.server.ts).
           const place = await verifyAddressPlace(body.placeToken, addressCode);
+          // No courier recognised it (code 0): the state its fee is priced on
+          // has to be in the address the seller will deliver to.
+          if (addressCode <= 0 && (!place || !addressNames(address, place.state))) {
+            return json({ error: "Check your address again." }, 400);
+          }
           // An agreed price can be for several pieces: weigh the parcel for
           // that many, or the courier is priced (and later booked) for one.
           // Whether the offer may be used at all is checked again below.

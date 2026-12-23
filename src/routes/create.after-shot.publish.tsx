@@ -193,6 +193,9 @@ function PublishPage() {
       if (location.trim()) fd.set("location", location.trim());
       fd.set("visibility", visibility);
       fd.set("status", status);
+      // The store it's posted from, fixed now: the upload carries on behind
+      // whatever they do next, switching store included.
+      if (store) fd.set("storeId", store.id);
       if (taggedProducts.length > 0) {
         fd.set("productIds", JSON.stringify(taggedProducts.map((p) => p.id)));
       }
@@ -251,7 +254,7 @@ function PublishPage() {
       }
     },
     [
-      store?.store_username,
+      store,
       user,
       sessionLoading,
       submitting,

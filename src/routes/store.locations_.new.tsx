@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { LocationSheet, type StoreLocationValues } from "@/components/store/LocationSheet";
+import { toast } from "sonner";
+import { LocationSheet } from "@/components/store/LocationSheet";
+import { locationColumns, type StoreLocationValues } from "@/lib/store-location";
 import {
   hasPendingProductDraft,
   peekPendingProductDraftId,
@@ -31,25 +33,12 @@ function NewLocation() {
     if (!storeId) return;
     const { data: created, error } = await supabase
       .from("store_locations")
-      .insert({
-        store_id: storeId,
-        name: values.name,
-        address_line: values.addressLine || null,
-        address_line2: values.addressLine2 || null,
-        city: values.city || null,
-        state: values.state || null,
-        country: values.country || null,
-        postal_code: values.postalCode || null,
-        lat: values.lat,
-        lng: values.lng,
-        notes: values.notes || null,
-        verified_address: values.verifiedAddress,
-        address_verified_at: values.verifiedAddress ? new Date().toISOString() : null,
-      })
+      .insert(locationColumns(storeId, values))
       .select("id")
       .single();
     if (error || !created) {
       console.error("NewLocation: failed to create location", error);
+      toast.error("Couldn't save this location. Try again.");
       return;
     }
     if (hasPendingProductDraft()) {

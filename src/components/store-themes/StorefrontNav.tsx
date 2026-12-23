@@ -29,6 +29,8 @@ export function StorefrontNav({
   storeId,
   active,
   overPage = false,
+  showFeed,
+  showMessages,
   onSelect,
   preview,
   brandName,
@@ -42,6 +44,9 @@ export function StorefrontNav({
   /** A product or collection page is open: the bar sits above it (those
    *  pages are z-80/90; dialogs and notices over them are higher still). */
   overPage?: boolean;
+  /** The seller can turn the feed or messages off (Settings -> Store). */
+  showFeed: boolean;
+  showMessages: boolean;
   onSelect: (tab: StorefrontTab) => void;
   preview: boolean;
   /** The desktop bar's brand mark, and the colour it sits on (the page's own
@@ -56,11 +61,14 @@ export function StorefrontNav({
   const [searchOpen, setSearchOpen] = useState(false);
   const storeUsername = useStoreHandle(storeId);
 
-  const tabs: { key: StorefrontTab; label: string; icon: string }[] = [
+  const allTabs: { key: StorefrontTab; label: string; icon: string }[] = [
     { key: "shop", label: "Shop", icon: shopIcon },
     { key: "home", label: "Feed", icon: homeIcon },
     { key: "messages", label: "Messages", icon: messagesIcon },
   ];
+  const tabs = allTabs.filter(
+    ({ key }) => (key !== "home" || showFeed) && (key !== "messages" || showMessages),
+  );
 
   const round =
     "pointer-events-auto grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full text-black active:scale-[0.94] transition-transform duration-150";
@@ -222,7 +230,8 @@ export function StorefrontNav({
         )}
 
         <div
-          className={`${GLASS_RIM} pointer-events-auto relative flex h-[64px] items-center rounded-full p-[5px]`}
+          // Only the shop left: nothing to switch between, so no pill.
+          className={`${GLASS_RIM} pointer-events-auto relative h-[64px] items-center rounded-full p-[5px] ${tabs.length < 2 ? "hidden" : "flex"}`}
           style={glassLight}
         >
           {tabs.map(({ key, label, icon }) => (

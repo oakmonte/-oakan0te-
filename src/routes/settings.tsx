@@ -252,13 +252,18 @@ function MessagesSection({ userId }: { userId: string }) {
 /** Only rendered for accounts that actually have a store — creators/curators
  *  with no stores row see no "Store" section at all, same as how the rest of
  *  this page only shows what applies to the signed-in account. */
+type SiteSwitches = { feed_enabled: boolean; messages_enabled: boolean };
+
 // Sellers-only: the store is the account, so the old dual-account switches
 // (sell only from personal / store page, hide store from profile) are gone.
 function StoreSection() {
-  const { storeId, loading: storeLoading } = useActiveStore();
+  const { store, storeId, stores, loading: storeLoading } = useActiveStore();
   // Set once during onboarding (seller-type); changeable here afterwards.
   const [customOrders, setCustomOrders] = useState<boolean | null>(null);
   const [savingCustom, setSavingCustom] = useState(false);
+  // Parts of the store's website the seller can turn off.
+  const [site, setSite] = useState<SiteSwitches>({ feed_enabled: true, messages_enabled: true });
+  const [savingSite, setSavingSite] = useState(false);
   // Shown to buyers from the storefront footer's Shipping Policy pop-up.
   const [policy, setPolicy] = useState("");
   const [savedPolicy, setSavedPolicy] = useState("");
@@ -272,13 +277,17 @@ function StoreSection() {
     let cancelled = false;
     supabase
       .from("stores")
-      .select("offers_custom_orders, shipping_policy")
+      .select("offers_custom_orders, shipping_policy, feed_enabled, messages_enabled")
       .eq("id", storeId)
       .maybeSingle()
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) console.error("StoreSection: failed to load store", error);
         setCustomOrders(data?.offers_custom_orders ?? false);
+        setSite({
+          feed_enabled: data?.feed_enabled ?? true,
+          messages_enabled: data?.messages_enabled ?? true,
+        });
         setPolicy(data?.shipping_policy ?? "");
         setSavedPolicy(data?.shipping_policy ?? "");
       });
@@ -303,6 +312,19 @@ function StoreSection() {
     }
   }
 
+  async function toggleSite(part: keyof SiteSwitches) {
+    if (!storeId || savingSite) return;
+    const next = { ...site, [part]: !site[part] };
+    setSavingSite(true);
+    setSite(next);
+    const { error } = await supabase.from("stores").update(next).eq("id", storeId);
+    setSavingSite(false);
+    if (error) {
+      console.error("StoreSection: failed to save website switches", error);
+      setSite(site);
+    }
+  }
+
   async function savePolicy() {
     if (!storeId) return;
     const next = policy.trim();
@@ -324,8 +346,38 @@ function StoreSection() {
   if (storeLoading || !storeId || customOrders === null) return null;
 
   return (
-    <Section title="Store">
+    <Section title={stores.length > 1 && store ? `Store: ${store.brand_name}` : "Store"}>
       <Panel>
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+          <span className="text-[14px] text-white/90">
+            Video feed
+            <span className="block text-[12px] text-white/65 mt-0.5">
+              The Feed tab on your website. Turn it off to show only your shop. Your videos are
+              kept.
+            </span>
+          </span>
+          <Switch
+            checked={site.feed_enabled}
+            label="Video feed"
+            onClick={() => void toggleSite("feed_enabled")}
+            disabled={savingSite}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+          <span className="text-[14px] text-white/90">
+            Messages and offers
+            <span className="block text-[12px] text-white/65 mt-0.5">
+              Lets shoppers message you and make offers from your website. If you turn this off,
+              buyers can still message you about an order they&apos;ve placed.
+            </span>
+          </span>
+          <Switch
+            checked={site.messages_enabled}
+            label="Messages and offers"
+            onClick={() => void toggleSite("messages_enabled")}
+            disabled={savingSite}
+          />
+        </div>
         <div className="flex items-center justify-between gap-3 px-4 py-3.5">
           <span className="text-[14px] text-white/90">
             I offer custom orders

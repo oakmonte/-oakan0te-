@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { requireOwnStore } from "@/lib/server-auth";
+import { requireOrderStore } from "@/lib/server-auth";
 import { declineOrder } from "@/lib/order-decline.server";
 import { composeDeclineReason, isOrderId } from "@/lib/order-status";
 
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/api/store/orders/$orderId/decline")({
   server: {
     handlers: {
       POST: async ({ request, params }: { request: Request; params: { orderId: string } }) => {
-        const auth = await requireOwnStore(request);
+        const auth = await requireOrderStore(request, params.orderId);
         if (!auth.ok) return auth.response;
         if (!isOrderId(params.orderId)) return json({ error: "Not found" }, 404);
 

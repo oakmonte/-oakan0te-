@@ -94,14 +94,14 @@ export function PostShareSheet({
   open,
   onClose,
   post,
-  ownerId,
+  storeId,
   manage,
 }: {
   open: boolean;
   onClose: () => void;
   post: OfflinePostInput;
   /** The post's author, to find the store name the saved video is marked with. */
-  ownerId?: string;
+  storeId?: string | null;
   /** Sharing links is held back until launch (SHARING_LOCKED on storefronts):
    *  the link rows say so, Save for offline still works. */
   linksLocked?: boolean;
@@ -340,7 +340,7 @@ export function PostShareSheet({
                   <div className="border-t border-chat-border">
                     <SaveVideoRow
                       videoUrl={post.media[0].url}
-                      ownerId={ownerId}
+                      storeId={storeId}
                       fallbackName={post.author.displayName ?? post.author.username ?? "Oakmonte"}
                     />
                   </div>
@@ -450,11 +450,11 @@ type SaveVideoState =
  *  Photos only opens from a fresh tap, so "Save to Photos" is its own button. */
 function SaveVideoRow({
   videoUrl,
-  ownerId,
+  storeId,
   fallbackName,
 }: {
   videoUrl: string;
-  ownerId?: string;
+  storeId?: string | null;
   fallbackName: string;
 }) {
   const [state, setState] = useState<SaveVideoState>({ status: "idle" });
@@ -463,13 +463,11 @@ function SaveVideoRow({
     setState({ status: "preparing", fraction: 0 });
     try {
       let name = fallbackName;
-      if (ownerId) {
+      if (storeId) {
         const { data } = await supabase
           .from("stores")
           .select("brand_name, store_username")
-          .eq("owner_id", ownerId)
-          .order("created_at", { ascending: true })
-          .limit(1)
+          .eq("id", storeId)
           .maybeSingle();
         name = data?.brand_name || data?.store_username || name;
       }

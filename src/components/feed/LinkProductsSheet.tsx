@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronLeft, Layers, Search, X } from "lucide-react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { useOwnStores } from "@/hooks/use-own-store";
+import { useActiveStoreId } from "@/hooks/use-own-store";
 import type { TaggedProduct } from "@/components/feed/PostFeed";
 import {
   FAKE_STORES,
@@ -64,7 +64,8 @@ export function LinkProductsSheet({
 }) {
   const navigate = useNavigate();
   const dragControls = useDragControls();
-  const { stores, loading: storesLoading } = useOwnStores();
+  // The store they're in: its videos sell its own products.
+  const { storeId, loading: storesLoading } = useActiveStoreId();
   const [products, setProducts] = useState<OwnProduct[] | null>(null);
   // Ids mid-write, so a double tap can't fire two inserts for one product.
   const [busy, setBusy] = useState<Set<string>>(new Set());
@@ -100,8 +101,7 @@ export function LinkProductsSheet({
 
   useEffect(() => {
     if (!open || storesLoading) return;
-    const storeIds = stores.map((s) => s.id);
-    if (storeIds.length === 0) {
+    if (!storeId) {
       setProducts([]);
       return;
     }
@@ -109,7 +109,7 @@ export function LinkProductsSheet({
     supabase
       .from("collections")
       .select("id, title, product_collections(product_id)")
-      .in("store_id", storeIds)
+      .eq("store_id", storeId)
       // Draft collections aren't on the storefront, so they aren't offered.
       .eq("status", "active")
       .order("created_at", { ascending: false })
@@ -133,7 +133,7 @@ export function LinkProductsSheet({
     supabase
       .from("products")
       .select("id, title, status, product_variants(price, main_image_url)")
-      .in("store_id", storeIds)
+      .eq("store_id", storeId)
       .order("created_at", { ascending: false })
       .then(({ data, error }) => {
         if (cancelled) return;
@@ -157,7 +157,7 @@ export function LinkProductsSheet({
     return () => {
       cancelled = true;
     };
-  }, [open, stores, storesLoading]);
+  }, [open, storeId, storesLoading]);
 
   const visibleProducts = useMemo(() => {
     if (!products) return null;
@@ -412,12 +412,12 @@ export function LinkProductsSheet({
                     products={visibleProducts}
                     loading={products === null || storesLoading}
                     hasAnyProducts={(products?.length ?? 0) > 0}
-                    hasStore={stores.length > 0}
+                    hasStore={!!storeId}
                     linkedIds={linkedIds}
                     onToggle={(p) => void toggle(p)}
                     onEmptyAction={() => {
                       onClose();
-                      navigate({ to: stores.length === 0 ? "/store" : "/store/products/new" });
+                      navigate({ to: !storeId ? "/store" : "/store/products/new" });
                     }}
                   />
                 ) : view === "stores" ? (

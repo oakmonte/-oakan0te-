@@ -58,7 +58,6 @@ export const Route = createFileRoute("/api/store/growth")({
           : await requireOwnStore(request);
         if (!auth.ok) return auth.response;
         const store = auth.value.storeId;
-        // The owner's posts are the store's posts (posts belong to a user).
         const ownerId = auth.value.user.id;
 
         const now = new Date();
@@ -119,7 +118,7 @@ export const Route = createFileRoute("/api/store/growth")({
                   supabaseAdmin
                     .from("posts")
                     .select("created_at, post_product_tags(product_id)")
-                    .eq("user_id", ownerId)
+                    .eq("store_id", store)
                     .eq("status", "published")
                     .order("created_at", { ascending: true })
                     .order("id", { ascending: true })

@@ -66,10 +66,11 @@ const SETTLE_SPRING = { type: "spring" as const, stiffness: 400, damping: 40 };
 export type FeedScope =
   | { type: "for-you" }
   | { type: "following"; viewerId: string }
-  | { type: "user"; userId: string; status: "published" | "draft" }
-  /** One account's published posts as a feed rather than a profile viewer:
+  /** `storeId` narrows it to one of their stores (a store profile's grid). */
+  | { type: "user"; userId: string; status: "published" | "draft"; storeId?: string }
+  /** One store's published posts as a feed rather than a profile viewer:
    *  the storefront's Home tab. */
-  | { type: "author"; userId: string }
+  | { type: "author"; storeId: string }
   /** The published posts that link one product: a storefront tile's
    *  "See related content". */
   | { type: "product"; productId: string };
@@ -100,6 +101,7 @@ type FeedPost = Pick<
   Tables<"posts">,
   | "id"
   | "user_id"
+  | "store_id"
   | "media_url"
   | "media_type"
   | "thumbnail_url"
@@ -131,9 +133,9 @@ const SOCIAL = false;
 function scopeKey(scope: FeedScope): string {
   if (scope.type === "for-you") return "for-you";
   if (scope.type === "following") return `following:${scope.viewerId}`;
-  if (scope.type === "author") return `author:${scope.userId}`;
+  if (scope.type === "author") return `author:${scope.storeId}`;
   if (scope.type === "product") return `product:${scope.productId}`;
-  return `user:${scope.userId}:${scope.status}`;
+  return `user:${scope.userId}:${scope.status}:${scope.storeId ?? ""}`;
 }
 
 /** Feeds already fetched (or on their way), per scope + viewer, for the life
@@ -164,8 +166,8 @@ const warmedVideos = new Map<string, HTMLVideoElement>();
 /** Starts a store's feed loading before anyone opens it: the post list, then
  *  the first video's opening seconds, so it can play the moment Home is
  *  tapped. */
-export function prefetchStoreFeed(ownerId: string, viewerId: string | null) {
-  void loadFeed({ type: "author", userId: ownerId }, viewerId)
+export function prefetchStoreFeed(storeId: string, viewerId: string | null) {
+  void loadFeed({ type: "author", storeId }, viewerId)
     .then((rows) => {
       const first = rows[0]?.media[0];
       if (!first || first.type !== "video" || warmedVideos.has(first.url)) return;
@@ -188,7 +190,7 @@ async function fetchFeed(scope: FeedScope, viewerId: string | null): Promise<Fee
   let query = supabase
     .from("posts")
     .select(
-      "id, user_id, media_url, media_type, thumbnail_url, caption, location, audio_url, audio_name, audio_attribution, post_media(position, media_url, media_type, thumbnail_url), public_profiles(display_name, personal_username, avatar_url)",
+      "id, user_id, store_id, media_url, media_type, thumbnail_url, caption, location, audio_url, audio_name, audio_attribution, post_media(position, media_url, media_type, thumbnail_url), public_profiles(display_name, personal_username, avatar_url)",
     )
     .order("created_at", { ascending: false });
 
@@ -205,8 +207,9 @@ async function fetchFeed(scope: FeedScope, viewerId: string | null): Promise<Fee
     // finds, and capping here meant tapping anything past the cap scrolled to
     // a post that wasn't in the feed and silently landed on the first one.
     query = query.eq("user_id", scope.userId).eq("status", scope.status);
+    if (scope.storeId) query = query.eq("store_id", scope.storeId);
   } else if (scope.type === "author") {
-    query = query.eq("user_id", scope.userId).eq("status", "published").limit(FEED_LIMIT);
+    query = query.eq("store_id", scope.storeId).eq("status", "published").limit(FEED_LIMIT);
   } else {
     query = query.limit(FEED_LIMIT);
     query = query.eq("status", "published");
@@ -269,6 +272,7 @@ async function fetchFeed(scope: FeedScope, viewerId: string | null): Promise<Fee
   return data.map((p) => ({
     id: p.id,
     user_id: p.user_id,
+    store_id: p.store_id,
     media_url: p.media_url,
     media_type: p.media_type,
     thumbnail_url: p.thumbnail_url,
@@ -1920,7 +1924,7 @@ function FeedPostCard({
           <PostShareSheet
             open={share === "open"}
             onClose={() => setShare("closed")}
-            ownerId={post.user_id}
+            storeId={post.store_id}
             post={{
               postId: post.id,
               caption,

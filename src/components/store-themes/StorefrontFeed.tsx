@@ -57,10 +57,10 @@ const SETTLE = { type: "spring", stiffness: 420, damping: 40 } as const;
  *  left, its linked products beside it, and up/down arrows between. The panel
  *  follows the post on screen, so scrolling the feed changes the products. */
 export function StorefrontFeed({
-  ownerId,
+  storeId,
   storePicture,
 }: {
-  ownerId: string;
+  storeId: string;
   storePicture: string | null;
 }) {
   const [tab, setTab] = useState<Tab>("for-you");
@@ -241,7 +241,7 @@ export function StorefrontFeed({
           <div ref={feedRef} className="relative min-h-0 flex-1">
             <PostFeed
               mode="embedded"
-              scope={{ type: "author", userId: ownerId }}
+              scope={{ type: "author", storeId }}
               loop
               onActivePost={setActivePost}
               storePicture={storePicture}
@@ -336,7 +336,7 @@ export function StorefrontFeed({
           >
             <PostFeed
               mode="embedded"
-              scope={{ type: "author", userId: ownerId }}
+              scope={{ type: "author", storeId }}
               loop
               onActivePost={setActivePost}
               onSwipePastEnd={() => setTab("listed-items")}

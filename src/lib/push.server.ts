@@ -208,6 +208,24 @@ export function messagePreview(kind: string, body: string | null): string {
   return text.length > 100 ? `${text.slice(0, 99)}…` : text || "New message";
 }
 
+/** Whose store it is, and its name when they have others to mix it up with. */
+async function sellerOf(storeId: string): Promise<{ ownerId: string; label: string } | null> {
+  const { data: store } = await supabaseAdmin
+    .from("stores")
+    .select("owner_id, brand_name")
+    .eq("id", storeId)
+    .maybeSingle();
+  if (!store?.owner_id) return null;
+  const { count } = await supabaseAdmin
+    .from("stores")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", store.owner_id);
+  return {
+    ownerId: store.owner_id,
+    label: (count ?? 0) > 1 && store.brand_name ? ` · ${store.brand_name}` : "",
+  };
+}
+
 /** The seller hears about an order the moment it is paid. */
 export async function notifyNewOrder(orderId: string): Promise<void> {
   try {
@@ -218,17 +236,17 @@ export async function notifyNewOrder(orderId: string): Promise<void> {
       .maybeSingle();
     // A deleted store's order has no seller to tell.
     if (!order?.store_id) return;
-    const [{ data: store }, { count }] = await Promise.all([
-      supabaseAdmin.from("stores").select("owner_id").eq("id", order.store_id).maybeSingle(),
+    const [seller, { count }] = await Promise.all([
+      sellerOf(order.store_id),
       supabaseAdmin
         .from("order_items")
         .select("id", { count: "exact", head: true })
         .eq("order_id", orderId),
     ]);
-    if (!store?.owner_id) return;
+    if (!seller) return;
     const items = count ?? 0;
-    await sendToUser(store.owner_id, {
-      title: "New order",
+    await sendToUser(seller.ownerId, {
+      title: `New order${seller.label}`,
       body: `${items === 1 ? "1 item" : `${items} items`} · ${naira(order.total_kobo)}`,
       url: `/store/orders/${orderId}`,
       kind: "order",
@@ -249,14 +267,10 @@ export async function notifyCourierCancelled(orderId: string): Promise<void> {
       .eq("id", orderId)
       .maybeSingle();
     if (!order?.store_id) return;
-    const { data: store } = await supabaseAdmin
-      .from("stores")
-      .select("owner_id")
-      .eq("id", order.store_id)
-      .maybeSingle();
-    if (!store?.owner_id) return;
-    await sendToUser(store.owner_id, {
-      title: "Courier cancelled",
+    const seller = await sellerOf(order.store_id);
+    if (!seller) return;
+    await sendToUser(seller.ownerId, {
+      title: `Courier cancelled${seller.label}`,
       body: "The delivery was cancelled. Book it again, deliver it yourself, or decline the order.",
       url: `/store/orders/${orderId}`,
       kind: "order",

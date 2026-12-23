@@ -119,6 +119,9 @@ export function useStorefrontBuyer(ownerId: string | null): StorefrontBuyer {
 export type StorefrontChat = StorefrontBuyer & {
   ownerId: string | null;
   storeName: string | null;
+  /** Off when the seller turned that part of their website off. */
+  feedEnabled: boolean;
+  messagesEnabled: boolean;
   openMessages: () => void;
   /** After the buyer sends the seller something: a signed-out buyer is asked
    *  to sign in, so the reply can reach them. "chat" asks once per visit. */

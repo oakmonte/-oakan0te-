@@ -32,7 +32,7 @@ function privateJson(body: unknown, init?: ResponseInit) {
 // A seller with two stores names which one (`?storeId=`), and that id is
 // checked against the caller's own stores (requireStoreOwner: someone else's
 // id is a 404) -- without it every store's checklist and finance page read the
-// OLDEST store's account. No id falls back to that oldest store, as before.
+// OLDEST store's account. No id means the store the app is on (requireOwnStore).
 function storeFor(request: Request) {
   const storeId = new URL(request.url).searchParams.get("storeId");
   return storeId ? requireStoreOwner(request, storeId) : requireOwnStore(request);

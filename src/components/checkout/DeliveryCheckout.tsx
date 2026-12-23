@@ -48,6 +48,7 @@ type Courier = {
 };
 
 type Validated = {
+  /** 0 when couriers couldn't find it: only the seller can deliver there. */
   addressCode: number;
   formattedAddress: string;
   lat: number | null;
@@ -346,7 +347,7 @@ export function DeliveryCheckout({
         }),
       });
       const body = (await res.json().catch(() => null)) as (Validated & { error?: string }) | null;
-      if (!res.ok || !body?.addressCode) {
+      if (!res.ok || body?.addressCode == null) {
         setError(body?.error ?? "We couldn't check that address. Try again.");
         return;
       }
@@ -391,6 +392,13 @@ export function DeliveryCheckout({
         } | null;
         if (cancelled) return;
         if (!res.ok || !body?.couriers) {
+          // An address couriers can't find, for an order they'd carry: back to
+          // the form, where it can be fixed.
+          if (res.status === 422 && validated.addressCode === 0) {
+            setValidated(null);
+            setError(body?.error ?? "We couldn't find that address.");
+            return;
+          }
           setRatesError(body?.error ?? "Couldn't get delivery prices.");
           return;
         }
@@ -728,6 +736,12 @@ export function DeliveryCheckout({
             <p className="font-medium">{name}</p>
             <p className="text-white/60">{phone}</p>
             <p className="mt-2 text-white/80">{validated.formattedAddress}</p>
+            {validated.addressCode === 0 && couriers && (
+              <p className="mt-2 text-[13px] leading-snug text-white/60">
+                We couldn&apos;t find this on the map. The seller delivers this order, so check
+                it&apos;s written the way they&apos;d need it.
+              </p>
+            )}
           </div>
           <button
             type="button"

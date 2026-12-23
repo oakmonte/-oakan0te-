@@ -59,11 +59,15 @@ export const Route = createFileRoute("/api/offers")({
         }
         const { data: store } = await supabaseAdmin
           .from("stores")
-          .select("owner_id")
+          .select("owner_id, messages_enabled")
           .eq("id", product.store_id)
           .maybeSingle();
         if (store?.owner_id === user.id) {
           return json({ error: "You can't make an offer on your own piece." }, 400);
+        }
+        // Offers are answered in Messages, which this seller turned off.
+        if (store && !store.messages_enabled) {
+          return json({ error: "This store isn't taking offers." }, 409);
         }
 
         const listKobo = Math.round(Number(variant.price) * 100);

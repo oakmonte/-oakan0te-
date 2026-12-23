@@ -99,16 +99,9 @@ function isMissingColumnError(error: { code?: string } | null): boolean {
 
 /** Persists a newly uploaded picture as the store's own logo.
  *
- *  A direct client update rather than an api.* route, deliberately. Every store
- *  API route goes through requireOwnStore, which resolves the seller's OLDEST
- *  store and ignores whichever one they are actually looking at (POSTPONED.md
- *  3.8) -- so a seller with two stores would upload a logo on store B and watch
- *  it appear on store A. This takes the active storeId from the caller and is
- *  correct by construction. It also matches how stores.theme_id and
- *  personal_storefront_only are already written, and it is what the drafted
- *  owns_store UPDATE policy is designed to authorise once RLS lands -- whereas a
- *  service-role route would bypass that policy and put the authorisation logic
- *  in a second place. */
+ *  A direct client update rather than an api.* route: the caller names the
+ *  store, and the owner-only UPDATE policy on stores is what authorises it --
+ *  the same way stores.theme_id is written. */
 export async function saveStoreLogoUrl(storeId: string, url: string): Promise<void> {
   const { error } = await supabase.from("stores").update({ logo_url: url }).eq("id", storeId);
   if (error) throw error;

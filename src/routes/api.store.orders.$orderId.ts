@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { requireOwnStore } from "@/lib/server-auth";
+import { requireOrderStore } from "@/lib/server-auth";
 import { listOrderEvents, loadOrderPayment } from "@/lib/order-events.server";
 import { buildTimeline, isOrderId, refundStateFor } from "@/lib/order-status";
 import { paystackConfigured } from "@/lib/paystack.server";
@@ -15,7 +15,7 @@ import { unsentView } from "@/lib/unsent-orders.server";
 
 // One of the caller's own store's orders, with everything the seller's order
 // screen shows: items, who it goes to, delivery, money, the timeline and which
-// actions are still open. Scoped by the session's store, so another store's
+// actions are still open. Only the store it belongs to can read it, so someone else's
 // order is a 404 exactly like a made-up id.
 const PRIVATE = { "Cache-Control": "no-store, private", Vary: "Authorization" } as const;
 
@@ -27,12 +27,8 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
   server: {
     handlers: {
       GET: async ({ request, params }: { request: Request; params: { orderId: string } }) => {
-        const auth = await requireOwnStore(request);
-        if (!auth.ok) {
-          // No store on this account: there is no order of theirs to find.
-          if (auth.response.status === 403) return json({ error: "Not found" }, 404);
-          return auth.response;
-        }
+        const auth = await requireOrderStore(request, params.orderId);
+        if (!auth.ok) return auth.response;
         if (!isOrderId(params.orderId)) return json({ error: "Not found" }, 404);
 
         const { data: order, error } = await supabaseAdmin
@@ -111,6 +107,8 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
 
         return json({
           id: order.id,
+          // Which of the seller's stores it's for: the page switches to it.
+          storeId: auth.value.storeId,
           status: order.status,
           createdAt: order.created_at,
           itemsKobo: order.items_total_kobo,

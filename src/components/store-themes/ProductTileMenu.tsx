@@ -17,9 +17,9 @@ import { inStock, loadProduct } from "./ProductPage";
 type OfferProduct = Parameters<typeof OfferSheet>[0]["product"];
 
 const MENU_WIDTH = 196;
-// Three 38px rows plus padding; used only to decide whether the menu opens
-// above the button or below it.
-const MENU_HEIGHT = OFFERS_ENABLED ? 126 : 88;
+// 38px rows plus padding; used only to decide whether the menu opens above
+// the button or below it.
+const menuHeight = (rows: number) => 8 + 38 * rows;
 const EDGE = 8;
 
 /** The box a product tile's "..." button opens: Add to cart, See related
@@ -148,6 +148,8 @@ export function useProductTileMenu(): {
         <TileMenu
           anchor={menu.anchor}
           collection={menu.collection}
+          related={storefrontChat?.feedEnabled ?? true}
+          offer={OFFERS_ENABLED && (storefrontChat?.messagesEnabled ?? true)}
           onClose={() => setMenu(null)}
           onAddToCart={() =>
             void (menu.collection ? addCollectionToCart(menu.tile) : addToCart(menu.tile))
@@ -192,8 +194,13 @@ function TileMenu({
   onAddToCart,
   onRelated,
   onMakeOffer,
+  related,
+  offer,
   collection = false,
 }: {
+  /** The seller can turn their feed, or messages and offers, off. */
+  related: boolean;
+  offer: boolean;
   anchor: DOMRect;
   collection?: boolean;
   onClose: () => void;
@@ -228,7 +235,7 @@ function TileMenu({
     Math.max(EDGE, rightward ? anchor.left : anchor.right - MENU_WIDTH),
     window.innerWidth - MENU_WIDTH - EDGE,
   );
-  const height = collection ? 46 : MENU_HEIGHT;
+  const height = menuHeight(collection ? 1 : 1 + Number(related) + Number(offer));
   const above = anchor.top - height - 8 >= EDGE;
   const top = above ? anchor.top - height - 8 : anchor.bottom + 8;
 
@@ -255,13 +262,13 @@ function TileMenu({
           <ShoppingBag size={16} strokeWidth={2} />
           Add to cart
         </button>
-        {!collection && (
+        {!collection && related && (
           <button type="button" role="menuitem" className={row} onClick={choose(onRelated)}>
             <Clapperboard size={16} strokeWidth={2} />
             See related content
           </button>
         )}
-        {OFFERS_ENABLED && !collection && (
+        {!collection && offer && (
           <button type="button" role="menuitem" className={row} onClick={choose(onMakeOffer)}>
             <HandCoins size={16} strokeWidth={2} />
             Make offer

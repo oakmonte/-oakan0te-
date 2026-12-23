@@ -33,6 +33,9 @@ export type StorefrontData = {
     shipping_policy: string | null;
     /** The seller's own domain (amaka.com), when one is connected. */
     custom_domain: string | null;
+    /** The seller can turn either off (Settings -> Store). */
+    feed_enabled: boolean;
+    messages_enabled: boolean;
   };
   /** The theme the seller picked; null when they never did. */
   themeSlug: string | null;
@@ -57,7 +60,7 @@ export async function fetchStorefrontData(
   const { data: store, error } = await client
     .from("stores")
     .select(
-      "id, brand_name, owner_id, logo_url, store_username, shipping_policy, custom_domain, store_themes(slug)",
+      "id, brand_name, owner_id, logo_url, store_username, shipping_policy, custom_domain, feed_enabled, messages_enabled, store_themes(slug)",
     )
     .eq("store_username", handle)
     .maybeSingle();
@@ -103,6 +106,8 @@ export async function fetchStorefrontData(
       store_username: store.store_username,
       shipping_policy: store.shipping_policy,
       custom_domain: store.custom_domain,
+      feed_enabled: store.feed_enabled,
+      messages_enabled: store.messages_enabled,
     },
     themeSlug,
     customization: custom.data ? parseCustomizationRow(custom.data) : null,
@@ -146,7 +151,7 @@ export async function loadCheckoutProduct(productId: string): Promise<{
   const { data } = await anonClient
     .from("products")
     .select(
-      "stores(id, brand_name, owner_id, logo_url, store_username, shipping_policy, custom_domain)",
+      "stores(id, brand_name, owner_id, logo_url, store_username, shipping_policy, custom_domain, feed_enabled, messages_enabled)",
     )
     .eq("id", productId)
     .eq("status", "active")

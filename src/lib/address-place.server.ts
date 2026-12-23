@@ -79,6 +79,18 @@ export async function signAddressPlace(
   }
 }
 
+/** Whether an address, as written, says it's in `state`. For an address no
+ *  courier recognised, where the state is only the buyer's word: the fee it
+ *  earns has to match what the seller is shown. */
+export function addressNames(address: string, state: string): boolean {
+  const plain = (s: string) =>
+    ` ${s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()} `;
+  return state.trim().length > 0 && plain(address).includes(plain(state));
+}
+
 /** The place a token vouches for, if it is ours, unexpired and for this
  *  address_code; otherwise null. */
 export async function verifyAddressPlace(

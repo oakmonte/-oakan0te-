@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { clientIp } from "@/lib/client-ip";
 import { getRequestUser } from "@/lib/server-auth";
 import { shipbubbleName } from "@/lib/shipping.server";
-import { signAddressPlace } from "@/lib/address-place.server";
+import { addressNames, signAddressPlace } from "@/lib/address-place.server";
 
 // Validates a buyer's delivery address through Shipbubble and returns the
 // address_code the rates call needs. It spends the project's
@@ -109,6 +109,24 @@ export const Route = createFileRoute("/api/shipping/address")({
               { error: "Address checking is unavailable right now. Try again soon." },
               503,
             );
+          }
+          // Couriers can't find it, but the seller may be the one delivering,
+          // and they can. Handed back as typed with no courier code (0):
+          // pricing refuses it for anything a courier carries (fetchRates).
+          // The state is the buyer's word here, so the order must carry it in
+          // the address the seller reads (api.orders.ts).
+          const typedState = typeof body.state === "string" ? body.state.trim().slice(0, 80) : "";
+          const typedCountry =
+            typeof body.country === "string" ? body.country.trim().slice(0, 80) : "";
+          if (typedState && typedCountry && addressNames(address, typedState)) {
+            return json({
+              placeToken: await signAddressPlace(0, { state: typedState, country: typedCountry }),
+              addressCode: 0,
+              formattedAddress: address,
+              lat,
+              lng,
+              postalCode: null,
+            });
           }
           return json(
             { error: "We couldn't find that address. Add the street, area and city." },

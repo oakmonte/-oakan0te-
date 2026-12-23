@@ -7,7 +7,7 @@ type Props = {
   subtitle?: ReactNode;
   /** Omitted on the first step of a flow — the account already exists by then,
    *  so there is nothing useful behind it. */
-  backTo?: OnboardingStep | null;
+  backTo?: OnboardingStep | "/store" | null;
   step?: { current: number; total: number };
   onSkip?: () => void;
   /** For pages whose content changes height while you use them (filters, a

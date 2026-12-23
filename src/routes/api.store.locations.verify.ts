@@ -109,8 +109,10 @@ export const Route = createFileRoute("/api/store/locations/verify")({
           }
           return json(
             {
+              // The form offers to save it anyway, without couriers.
+              notFound: true,
               error:
-                "Shipbubble couldn't find this address. Check the street and city, or use your current location.",
+                "Couriers couldn't find this address. Check the street and city, or use your current location.",
             },
             422,
           );

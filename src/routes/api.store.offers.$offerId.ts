@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { requireOwnStore } from "@/lib/server-auth";
+import { requireStoreOwner } from "@/lib/server-auth";
 import { loadOffer, moveOffer } from "@/lib/offers.server";
 
 // The seller answering an offer: { action: "accept" } takes the buyer's price;
@@ -12,12 +12,13 @@ export const Route = createFileRoute("/api/store/offers/$offerId")({
   server: {
     handlers: {
       POST: async ({ request, params }: { request: Request; params: { offerId: string } }) => {
-        const auth = await requireOwnStore(request);
-        if (!auth.ok) return auth.response;
+        // The offer's own store, whichever of theirs the seller is in.
         const offer = await loadOffer(params.offerId);
-        if (!offer || offer.store_id !== auth.value.storeId) {
-          return json({ error: "Not found" }, 404);
+        const auth = await requireStoreOwner(request, offer?.store_id ?? null);
+        if (!auth.ok) {
+          return auth.response.status === 401 ? auth.response : json({ error: "Not found" }, 404);
         }
+        if (!offer) return json({ error: "Not found" }, 404);
         if (offer.status !== "pending") {
           return json({ error: "This offer has already been answered." }, 409);
         }
