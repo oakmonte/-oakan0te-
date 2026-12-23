@@ -135,3 +135,24 @@ export function loadStorefrontData(
   anonClient ??= createMyAnonClient();
   return fetchStorefrontData(anonClient, handle, productId);
 }
+
+/** The store and product a "straight to checkout" link is for, for its card
+ *  (checkoutCard). Null when it isn't a live product. */
+export async function loadCheckoutProduct(productId: string): Promise<{
+  store: StorefrontData["store"];
+  linkedProduct: NonNullable<StorefrontData["linkedProduct"]>;
+} | null> {
+  anonClient ??= createMyAnonClient();
+  const { data } = await anonClient
+    .from("products")
+    .select(
+      "stores(id, brand_name, owner_id, logo_url, store_username, shipping_policy, custom_domain)",
+    )
+    .eq("id", productId)
+    .eq("status", "active")
+    .maybeSingle();
+  if (!data?.stores) return null;
+  const linkedProduct = await fetchLinkedProduct(data.stores.id, productId, anonClient);
+  if (!linkedProduct) return null;
+  return { store: { ...data.stores, brand_name: data.stores.brand_name ?? "" }, linkedProduct };
+}

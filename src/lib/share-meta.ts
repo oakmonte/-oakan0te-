@@ -5,7 +5,7 @@
 
 import type { StorefrontData } from "./storefront-data";
 import { ogImageMeta } from "./og-image";
-import { withProduct } from "./product-link";
+import { withCheckout, withProduct } from "./product-link";
 import { storefrontUrl } from "./store-host";
 
 const ORIGIN = "https://oakmonte.store";
@@ -78,22 +78,42 @@ const firstCard = (urls: (string | null | undefined)[]) => {
   return null;
 };
 
+/** A "straight to checkout" link's card: the product's, saying what a tap does. */
+export function checkoutCard({
+  store,
+  linkedProduct,
+}: Pick<StorefrontData, "store"> & {
+  linkedProduct: NonNullable<StorefrontData["linkedProduct"]>;
+}): ShareCard {
+  const home = storefrontUrl(store.store_username, undefined, store.custom_domain);
+  return {
+    ...productCard(store, linkedProduct),
+    description: `Tap to buy from ${store.brand_name || store.store_username}.`,
+    url: withCheckout(home, linkedProduct.tile.id),
+  };
+}
+
+function productCard(
+  store: StorefrontData["store"],
+  { tile, description }: NonNullable<StorefrontData["linkedProduct"]>,
+): ShareCard {
+  const price = tile.price && tile.price > 0 ? tile.price : null;
+  return {
+    title: price ? `${tile.title} · ₦${price.toLocaleString("en-NG")}` : tile.title,
+    description:
+      plainLine(description) || `Shop it from ${store.brand_name || store.store_username}.`,
+    url: withProduct(storefrontUrl(store.store_username, undefined, store.custom_domain), tile.id),
+    image: firstCard([...tile.photos.map((p) => p.url), store.logo_url]),
+    price,
+  };
+}
+
 export function shareCard(data: StorefrontData): ShareCard {
   const { store, catalog, linkedProduct } = data;
   const brand = store.brand_name || store.store_username;
   const home = storefrontUrl(store.store_username, undefined, store.custom_domain);
 
-  if (linkedProduct) {
-    const { tile, description } = linkedProduct;
-    const price = tile.price && tile.price > 0 ? tile.price : null;
-    return {
-      title: price ? `${tile.title} · ₦${price.toLocaleString("en-NG")}` : tile.title,
-      description: plainLine(description) || `Shop it from ${brand}.`,
-      url: withProduct(home, tile.id),
-      image: firstCard([...tile.photos.map((p) => p.url), store.logo_url]),
-      price,
-    };
-  }
+  if (linkedProduct) return productCard(store, linkedProduct);
 
   const names = [...catalog.products, ...catalog.collections].slice(0, 3).map((t) => t.title);
   return {

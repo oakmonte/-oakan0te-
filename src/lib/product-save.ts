@@ -31,7 +31,17 @@ import {
 // once.
 export type ProductSaveState =
   | { status: "saving" }
-  | { status: "success" }
+  /** `live`: a product just published for the first time, to offer sharing. */
+  | {
+      status: "success";
+      live?: {
+        storeId: string;
+        id: string;
+        title: string;
+        price: number | null;
+        image: string | null;
+      };
+    }
   | { status: "error"; message: string }
   | null;
 
@@ -638,6 +648,8 @@ function hasBlobImageUrl(payload: ProductSavePayload): boolean {
 
 async function run(payload: ProductSavePayload) {
   setState({ status: "saving" });
+  // Set for a create, or the retry that finishes one.
+  let newId = payload.mode === "update" && pendingStartedAsCreate ? payload.productId : null;
   try {
     if (hasBlobImageUrl(payload)) {
       throw new Error(
@@ -646,6 +658,7 @@ async function run(payload: ProductSavePayload) {
     }
     if (payload.mode === "create") {
       await runCreate(payload, (productId) => {
+        newId = productId;
         // The products row is committed now. A create is many inserts across
         // several tables and only the first one is the product itself, so a
         // failure at any later step used to leave a real product behind — and
@@ -664,11 +677,31 @@ async function run(payload: ProductSavePayload) {
     clearAutosavedDraft(
       pendingStartedAsCreate || payload.mode === "create" ? undefined : payload.productId,
     );
-    setState({ status: "success" });
-    setTimeout(() => {
-      // Only clear if nothing newer has started since (a fast second save).
-      if (state?.status === "success") setState(null);
-    }, 2500);
+    const done: ProductSaveState = {
+      status: "success",
+      ...(newId && payload.status === "active"
+        ? {
+            live: {
+              storeId: payload.storeId,
+              id: newId,
+              title: payload.title.trim() || "Untitled",
+              price: chargedPrice(
+                payload.kind === "regular" ? payload.price : (payload.rows[0]?.price ?? ""),
+                payload.passFeesToBuyer,
+              ),
+              image: payload.mainImageUrl || payload.rows[0]?.mainImageUrl || null,
+            },
+          }
+        : {}),
+    };
+    setState(done);
+    setTimeout(
+      () => {
+        // Only clear if nothing newer has started since (a fast second save).
+        if (state === done) setState(null);
+      },
+      done.live ? 8000 : 2500,
+    );
   } catch (err) {
     setState({
       status: "error",

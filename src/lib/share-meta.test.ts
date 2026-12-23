@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { StorefrontData } from "./storefront-data";
 import { productParam, withProduct } from "./product-link";
-import { cardImage, plainLine, shareCard, shareMeta } from "./share-meta";
+import { cardImage, plainLine, checkoutCard, shareCard, shareMeta } from "./share-meta";
 
 const ID = "96295bac-984d-4d93-8903-7745065841c7";
 const photo = (name: string) => `https://cdn.oakmonte.store/products/x/${name}`;
@@ -96,6 +96,18 @@ describe("shareCard", () => {
     expect(card.title).toBe("Palm slides");
     expect(shareMeta(card).some((m) => "property" in m && m.property?.startsWith("product:"))).toBe(
       false,
+    );
+  });
+  test("a checkout link's card goes to checkout, on the store's own address", () => {
+    const d = data();
+    const linkedProduct = { tile: tile(), description: "x" };
+    const card = checkoutCard({ store: d.store, linkedProduct });
+    expect(card.title).toBe("Palm slides · ₦12,500");
+    expect(card.description).toBe("Tap to buy from Jade.");
+    expect(new URL(card.url).pathname).toBe(`/checkout/${ID}`);
+    d.store.custom_domain = "amaka.com";
+    expect(checkoutCard({ store: d.store, linkedProduct }).url).toBe(
+      `https://amaka.com/checkout/${ID}`,
     );
   });
   test("a connected domain is the link", () => {

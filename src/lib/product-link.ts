@@ -20,6 +20,14 @@ export function withProduct(storeUrl: string, productId: string): string {
   return url.toString();
 }
 
+/** `storeUrl` (storefrontUrl) straight to paying for the product. With no
+ *  variant named, checkout asks the buyer to pick one. */
+export function withCheckout(storeUrl: string, productId: string, variantId?: string): string {
+  const url = new URL(`/checkout/${productId}`, storeUrl);
+  if (variantId) url.searchParams.set("variant", variantId);
+  return url.toString();
+}
+
 /** The link a product's Share button sends. On the store's own site, that
  *  site (so a custom domain stays amaka.com); anywhere else, the store's
  *  public address. Browser only. */

@@ -2,7 +2,8 @@ import { BLANK_IMAGE } from "@/lib/blank-image";
 import { useState, useEffect, useCallback } from "react";
 import { ListSkeleton } from "@/components/store/ListSkeleton";
 import { recall, remember } from "@/lib/remembered";
-import { Search, Plus, Download, Check, Trash2, X } from "lucide-react";
+import { Search, Plus, Download, Check, Share2, Trash2, X } from "lucide-react";
+import { ShareProductSheet, type ShareableProduct } from "./ShareProductSheet";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useNavigate } from "@tanstack/react-router";
 import { CreateProductTypeModal } from "@/components/product-form/CreateProductTypeModal";
@@ -97,6 +98,7 @@ export function ProductsPanel({ checklist }: { checklist?: boolean }) {
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [createTypeOpen, setCreateTypeOpen] = useState(false);
+  const [sharing, setSharing] = useState<ShareableProduct | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const selectMode = selectedIds.size > 0;
   // The select bar takes the bottom of the screen while it's up.
@@ -241,6 +243,9 @@ export function ProductsPanel({ checklist }: { checklist?: boolean }) {
 
   return (
     <div>
+      {sharing && (
+        <ShareProductSheet storeId={storeId} product={sharing} onClose={() => setSharing(null)} />
+      )}
       {createTypeOpen && (
         <CreateProductTypeModal
           onClose={() => setCreateTypeOpen(false)}
@@ -378,6 +383,14 @@ export function ProductsPanel({ checklist }: { checklist?: boolean }) {
               product={p}
               selectMode={selectMode}
               selected={selectedIds.has(p.id)}
+              onShare={() =>
+                setSharing({
+                  id: p.id,
+                  title: p.title ?? "Untitled",
+                  price: p.product_variants[0]?.price ?? null,
+                  image: p.product_variants[0]?.main_image_url ?? null,
+                })
+              }
               onLongPress={() => toggleSelected(p.id)}
               onTap={() =>
                 selectMode
@@ -474,59 +487,74 @@ export function ProductsPanel({ checklist }: { checklist?: boolean }) {
   );
 }
 
-function ProductListRow({
+export function ProductListRow({
   product: p,
   selectMode,
   selected,
+  onShare,
   onLongPress,
   onTap,
 }: {
   product: ProductRow;
   selectMode: boolean;
   selected: boolean;
+  onShare: () => void;
   onLongPress: () => void;
   onTap: () => void;
 }) {
   const longPress = useLongPress(onLongPress, { onTap });
   const v = p.product_variants[0];
   const imported = p.source_platform && p.source_platform !== "manual";
+  const shareable = p.status === "active" && !selectMode;
   return (
-    <button
-      type="button"
-      {...longPress}
-      style={{ WebkitTouchCallout: "none" }}
-      className="oak-tap w-full flex items-center gap-3 border border-sd-ink/40 rounded-2xl p-3.5 text-left select-none oak-motion-control active:scale-[0.99]"
-    >
-      {selectMode && (
-        <span
-          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors duration-150 ${
-            selected ? "bg-sd-ink border-sd-ink" : "border-sd-line bg-sd-surface"
-          }`}
+    <div className="flex items-center border border-sd-ink/40 rounded-2xl">
+      <button
+        type="button"
+        {...longPress}
+        style={{ WebkitTouchCallout: "none" }}
+        className={`oak-tap min-w-0 flex-1 flex items-center gap-3 p-3.5 text-left select-none oak-motion-control active:scale-[0.99] ${shareable ? "pr-1" : ""}`}
+      >
+        {selectMode && (
+          <span
+            className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors duration-150 ${
+              selected ? "bg-sd-ink border-sd-ink" : "border-sd-line bg-sd-surface"
+            }`}
+          >
+            {selected && <Check size={13} className="text-sd-bg oak-motion-pop" />}
+          </span>
+        )}
+        <img
+          src={v?.main_image_url ?? BLANK_IMAGE}
+          className="w-14 h-14 rounded-xl object-cover bg-sd-soft shrink-0"
+          alt=""
+        />
+        <div className="flex-1 min-w-0">
+          <p className="text-[15px] font-semibold tracking-[-0.01em] truncate">
+            {p.title ?? "Untitled"}
+          </p>
+          <p className="text-[13px] text-sd-ink-muted truncate">
+            {v?.price != null ? `₦${v.price.toLocaleString()}` : "No price"} · {v?.stock_qty ?? 0}{" "}
+            in stock
+            {p.product_variants.length > 1 ? ` · ${p.product_variants.length} variants` : ""}
+            {imported ? ` · via ${p.source_platform}` : ""}
+          </p>
+        </div>
+        {!selectMode && (
+          <span className="text-[12px] font-medium px-2.5 py-1.5 rounded-full bg-sd-soft text-sd-ink-muted capitalize shrink-0">
+            {p.status}
+          </span>
+        )}
+      </button>
+      {shareable && (
+        <button
+          type="button"
+          onClick={onShare}
+          aria-label={`Share ${p.title ?? "product"}`}
+          className="oak-tap mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full text-sd-ink oak-motion-control active:scale-90"
         >
-          {selected && <Check size={13} className="text-sd-bg oak-motion-pop" />}
-        </span>
+          <Share2 size={18} />
+        </button>
       )}
-      <img
-        src={v?.main_image_url ?? BLANK_IMAGE}
-        className="w-14 h-14 rounded-xl object-cover bg-sd-soft shrink-0"
-        alt=""
-      />
-      <div className="flex-1 min-w-0">
-        <p className="text-[15px] font-semibold tracking-[-0.01em] truncate">
-          {p.title ?? "Untitled"}
-        </p>
-        <p className="text-[13px] text-sd-ink-muted truncate">
-          {v?.price != null ? `₦${v.price.toLocaleString()}` : "No price"} · {v?.stock_qty ?? 0} in
-          stock
-          {p.product_variants.length > 1 ? ` · ${p.product_variants.length} variants` : ""}
-          {imported ? ` · via ${p.source_platform}` : ""}
-        </p>
-      </div>
-      {!selectMode && (
-        <span className="text-[12px] font-medium px-2.5 py-1.5 rounded-full bg-sd-soft text-sd-ink-muted capitalize shrink-0">
-          {p.status}
-        </span>
-      )}
-    </button>
+    </div>
   );
 }

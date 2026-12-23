@@ -1,19 +1,41 @@
-import { useSyncExternalStore } from "react";
-import { Loader2, Check, X } from "lucide-react";
+import { lazy, Suspense, useState, useSyncExternalStore } from "react";
+import { Loader2, Check, Share2, X } from "lucide-react";
 import {
   subscribeProductSave,
   getProductSaveSnapshot,
   retryProductSave,
   dismissProductSave,
 } from "@/lib/product-save";
+import type { ProductSaveState } from "@/lib/product-save";
 import { GLASS_RIM, glassDark } from "@/lib/liquid-glass";
+
+// Only a seller who taps Share loads it; this toast is mounted on every page.
+const ShareProductSheet = lazy(() =>
+  import("@/components/store/products/ShareProductSheet").then((m) => ({
+    default: m.ShareProductSheet,
+  })),
+);
+
+type Live = NonNullable<Extract<ProductSaveState, { status: "success" }>["live"]>;
 
 /** Mounted once in __root.tsx so it survives navigating away from the
  *  product form — the save it's reporting on keeps running in the
  *  background regardless of what route the seller is on. See product-save.ts. */
 export function ProductSaveToast() {
   const state = useSyncExternalStore(subscribeProductSave, getProductSaveSnapshot, () => null);
+  const [sharing, setSharing] = useState<Live | null>(null);
+  if (sharing)
+    return (
+      <Suspense fallback={null}>
+        <ShareProductSheet
+          storeId={sharing.storeId}
+          product={sharing}
+          onClose={() => setSharing(null)}
+        />
+      </Suspense>
+    );
   if (!state) return null;
+  const live = state.status === "success" ? state.live : undefined;
 
   return (
     <div
@@ -35,7 +57,20 @@ export function ProductSaveToast() {
       {state.status === "success" && (
         <>
           <Check size={15} className="text-green-400 shrink-0" />
-          <span>Product saved</span>
+          <span className="whitespace-nowrap">{live ? "It's live" : "Product saved"}</span>
+          {live && (
+            <button
+              type="button"
+              onClick={() => {
+                setSharing(live);
+                dismissProductSave();
+              }}
+              className="-my-2.5 -mr-2 flex min-h-11 items-center gap-1.5 px-2 font-semibold whitespace-nowrap"
+            >
+              <Share2 size={14} />
+              Share it
+            </button>
+          )}
         </>
       )}
       {state.status === "error" && (
