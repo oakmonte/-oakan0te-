@@ -306,13 +306,14 @@ export function LocationSheet({
     );
   }
 
+  // No postal code: most Nigerian sellers don't know theirs, and couriers go by
+  // the street, city and state (checkout doesn't ask buyers for it either).
   const valid =
     name.trim().length > 0 &&
     addressLine.trim().length > 0 &&
     city.trim().length > 0 &&
     state.trim().length > 0 &&
-    country.trim().length > 0 &&
-    postalCode.trim().length > 0;
+    country.trim().length > 0;
   // What's still empty, in the order the form asks for it -- the error names
   // only these, not the whole list of required fields.
   const missing = [
@@ -320,7 +321,6 @@ export function LocationSheet({
     !country.trim() && "country",
     !state.trim() && "state",
     !city.trim() && "city",
-    !postalCode.trim() && "ZIP/postal code",
     !name.trim() && "location nickname",
   ].filter((f): f is string => !!f);
   const missingText =
@@ -587,10 +587,8 @@ export function LocationSheet({
             <input
               value={postalCode}
               onChange={(e) => setPostalCode(e.target.value)}
-              placeholder="ZIP/Postal code"
-              className={`w-full text-base bg-sd-soft border rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150 ${
-                showErrors && !postalCode.trim() ? "border-sd-danger-mark/50" : "border-transparent"
-              }`}
+              placeholder="ZIP/Postal code (optional)"
+              className="w-full text-base bg-sd-soft border border-transparent rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150"
             />
           </div>
           {showErrors && !valid && missing.length > 0 && (
