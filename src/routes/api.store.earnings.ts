@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/store/earnings")({
           supabaseAdmin
             .from("orders")
             .select(
-              "status, created_at, items_total_kobo, delivery_fee_kobo, delivery_method, seller_delivery_kobo",
+              "status, created_at, items_total_kobo, delivery_fee_kobo, delivery_method, seller_delivery_kobo, commission_credit_kobo",
             )
             .eq("store_id", store)
             .in("status", [...SALE_STATUSES])

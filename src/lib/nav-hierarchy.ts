@@ -35,7 +35,7 @@ const ROOT_PATHS = new Set(["/", "/home", "/messages", "/cart", "/staff"]);
  *
  *  Onboarding is a linear funnel with its own previousStep() and its own
  *  shell, not a hierarchy. */
-const UNMANAGED_PREFIXES = ["/create", "/auth"];
+const UNMANAGED_PREFIXES = ["/create", "/auth", "/invite"];
 const UNMANAGED_PATHS = new Set([
   // Public legal pages. Reachable from the landing footer as well as from
   // Settings, so they have no single parent — and sending a signed-out reader

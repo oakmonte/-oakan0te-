@@ -17,6 +17,8 @@ export type SaleOrder = {
   delivery_method: string | null;
   /** The seller's own-delivery part of a mixed order (product-delivery.ts). */
   seller_delivery_kobo?: number | null;
+  /** Commission their invite credit covered (referrals.ts). */
+  commission_credit_kobo?: number | null;
 };
 
 export type SalesDay = { date: string; kobo: number; orders: number };
@@ -55,6 +57,7 @@ export function summariseSales(
       deliveryKobo: o.delivery_fee_kobo,
       deliveryMethod: o.delivery_method,
       sellerDeliveryKobo: o.seller_delivery_kobo,
+      commissionCreditKobo: o.commission_credit_kobo,
     });
     totalKobo += kobo;
     const at = index.get(lagosDate(o.created_at));

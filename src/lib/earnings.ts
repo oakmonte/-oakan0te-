@@ -42,6 +42,7 @@ export function summariseEarnings(orders: EarningsOrder[], ledger: EarningsLedge
       deliveryKobo: o.delivery_fee_kobo,
       deliveryMethod: o.delivery_method,
       sellerDeliveryKobo: o.seller_delivery_kobo,
+      commissionCreditKobo: o.commission_credit_kobo,
     });
     totalKobo += kobo;
     totalOrders++;

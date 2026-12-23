@@ -3,6 +3,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { queueShowcase } from "@/lib/showcase-handoff";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
+import { authedFetch } from "@/lib/authed-fetch";
+import { rememberedInviter } from "@/lib/referrals";
 import { readStoreDraft, type StoreDraft } from "@/lib/onboarding-state";
 import { nextRoute, previousStep, stepPosition } from "@/lib/onboarding-flow";
 import {
@@ -106,6 +108,17 @@ function NameYourStorePage() {
   // The welcome screen clears the onboarding scratch state, not this step —
   // it still needs the local intent as a fallback if the profile read fails.
   const finish = () => {
+    // Who invited them (/invite/<store>), if anyone. Not waited for: the server
+    // decides whether it counts, and it's never the new seller's problem.
+    const inviter = rememberedInviter();
+    if (inviter) {
+      void authedFetch("/api/referrals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ store: inviter }),
+        keepalive: true,
+      }).catch((err) => console.error("NameYourStorePage: invite not recorded", err));
+    }
     // The real answer now lives on the stores row just written — best-effort,
     // non-blocking cleanup of the scratch copy on profiles so it doesn't sit
     // around looking like unresolved data.

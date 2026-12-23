@@ -84,6 +84,12 @@ export function parseTopUpNaira(
   return { ok: true, kobo: n * 100 };
 }
 
+/** Oakmonte's commission on an order's items, in kobo: the most credit from
+ *  inviting sellers (referrals.ts) can give back on it. */
+export function commissionKobo(itemsKobo: number): number {
+  return Math.floor(itemsKobo * COMMISSION_RATE);
+}
+
 /** The seller's payout for a delivered order, in kobo. The items less 4.5%
  *  (Oakmonte's commission + Paystack). The delivery fee is the courier's money
  *  on a courier order; when the seller delivered it themselves it is theirs,
@@ -91,17 +97,19 @@ export function parseTopUpNaira(
  *  On a courier order where the seller delivers some pieces themselves
  *  (product-delivery.ts), their part of the fee (orders.seller_delivery_kobo)
  *  is theirs on the same terms.
+ *  Commission their invite credit covered comes back to them.
  *  Rounded down to the kobo -- never pay out more than was taken. */
 export function sellerPayoutKobo(order: {
   itemsKobo: number;
   deliveryKobo: number;
   deliveryMethod: string | null | undefined;
   sellerDeliveryKobo?: number | null;
+  commissionCreditKobo?: number | null;
 }): number {
   const items = order.itemsKobo * (1 - COMMISSION_RATE - PAYSTACK_RATE);
   const theirs = isSelfDelivered(order.deliveryMethod)
     ? order.deliveryKobo
     : Math.min(order.sellerDeliveryKobo ?? 0, order.deliveryKobo);
   const delivery = theirs * (1 - PAYSTACK_RATE);
-  return Math.floor(items + delivery);
+  return Math.floor(items + delivery) + (order.commissionCreditKobo ?? 0);
 }

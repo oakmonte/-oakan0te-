@@ -39,6 +39,8 @@ type Detail = {
   itemsKobo: number;
   deliveryKobo: number;
   platformFeeKobo: number;
+  /** Commission their invite credit paid for them, once paid out. */
+  commissionCreditKobo: number;
   totalKobo: number;
   shipTo: { name: string; phone: string; address: string };
   courierName: string | null;
@@ -501,6 +503,12 @@ function StoreOrderPage() {
               <span className="tabular-nums">{nairaFromKobo(order.totalKobo)}</span>
             </div>
             <p className="mt-2 text-[12.5px] text-sd-ink-muted">{paymentLine(order)}</p>
+            {order.commissionCreditKobo > 0 && (
+              <p className="mt-1 text-[12.5px] text-sd-ink-muted">
+                {nairaFromKobo(order.commissionCreditKobo)} of commission was covered by your invite
+                credit.
+              </p>
+            )}
           </Section>
 
           <Section title="Deliver to">

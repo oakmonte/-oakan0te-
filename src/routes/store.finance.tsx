@@ -175,7 +175,7 @@ function FinancePage() {
     }
 
     setAccount(body.account ?? null);
-    markPayoutSaved(body.account?.status ?? "pending");
+    if (storeId) markPayoutSaved(storeId, body.account?.status ?? "pending");
     setSheetOpen(false);
   }
 

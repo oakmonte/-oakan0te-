@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
         const { data: order, error } = await supabaseAdmin
           .from("orders")
           .select(
-            "id, buyer_id, status, items_total_kobo, delivery_fee_kobo, platform_fee_kobo, total_kobo, delivery_method, ship_to, courier_name, courier_service_code, courier_id, shipbubble_request_token, shipbubble_order_id, tracking_url, decline_reason, created_at, updated_at",
+            "id, buyer_id, status, items_total_kobo, delivery_fee_kobo, platform_fee_kobo, commission_credit_kobo, total_kobo, delivery_method, ship_to, courier_name, courier_service_code, courier_id, shipbubble_request_token, shipbubble_order_id, tracking_url, decline_reason, created_at, updated_at",
           )
           .eq("id", params.orderId)
           .eq("store_id", auth.value.storeId)
@@ -114,6 +114,7 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
           itemsKobo: order.items_total_kobo,
           deliveryKobo: order.delivery_fee_kobo,
           platformFeeKobo: order.platform_fee_kobo,
+          commissionCreditKobo: order.commission_credit_kobo,
           totalKobo: order.total_kobo,
           deliveryMethod: order.delivery_method,
           shipTo: {

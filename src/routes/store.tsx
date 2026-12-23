@@ -11,6 +11,7 @@ import {
   TrendingUp,
   Tag,
   Wallet,
+  Gift,
   Globe,
   Settings,
   ArrowLeftCircle,
@@ -83,6 +84,7 @@ const NAV_ITEMS = [
   { label: "Discounts", to: "/store/discounts", icon: Tag },
   { label: "Finance", to: "/store/finance", icon: Wallet },
   { label: "Domain", to: "/store/domain", icon: Globe },
+  { label: "Invite sellers", to: "/store/invite", icon: Gift },
   { label: "Settings", to: "/settings", icon: Settings },
   // Store themes and Pickup locations are deliberately NOT here. They belong to
   // the store home only (the Edit store button and Quick actions on the

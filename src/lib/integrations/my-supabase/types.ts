@@ -99,6 +99,42 @@ export type Database = {
           },
         ];
       };
+      commission_credits: {
+        Row: {
+          amount_kobo: number;
+          created_at: string;
+          id: string;
+          order_id: string | null;
+          referred_user_id: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_kobo: number;
+          created_at?: string;
+          id?: string;
+          order_id?: string | null;
+          referred_user_id?: string | null;
+          user_id: string;
+        };
+        Update: {
+          amount_kobo?: number;
+          created_at?: string;
+          id?: string;
+          order_id?: string | null;
+          referred_user_id?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "commission_credits_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: true;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       content_reports: {
         Row: {
           context_path: string | null;
@@ -1429,6 +1465,7 @@ export type Database = {
       orders: {
         Row: {
           buyer_id: string | null;
+          commission_credit_kobo: number;
           courier_id: string | null;
           courier_name: string | null;
           courier_service_code: string | null;
@@ -1454,6 +1491,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           buyer_id?: string | null;
+          commission_credit_kobo?: number;
           courier_id?: string | null;
           courier_name?: string | null;
           courier_service_code?: string | null;
@@ -1478,6 +1516,7 @@ export type Database = {
         };
         Update: {
           buyer_id?: string | null;
+          commission_credit_kobo?: number;
           courier_id?: string | null;
           courier_name?: string | null;
           courier_service_code?: string | null;
@@ -2289,6 +2328,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      referrals: {
+        Row: {
+          created_at: string;
+          earned_at: string | null;
+          order_id: string | null;
+          referred_user_id: string;
+          referrer_user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          earned_at?: string | null;
+          order_id?: string | null;
+          referred_user_id: string;
+          referrer_user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          earned_at?: string | null;
+          order_id?: string | null;
+          referred_user_id?: string;
+          referrer_user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "referrals_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       rider_code_tries: {
         Row: {
           at: string;
@@ -3064,6 +3136,10 @@ export type Database = {
       };
     };
     Functions: {
+      award_referral: {
+        Args: { p_amount_kobo: number; p_order: string };
+        Returns: string;
+      };
       chat_media_conversation: {
         Args: { object_name: string };
         Returns: string;
@@ -3146,6 +3222,10 @@ export type Database = {
         Returns: Json;
       };
       read_receipts_enabled: { Args: { uid: string }; Returns: boolean };
+      return_commission_credit: {
+        Args: { p_order: string };
+        Returns: undefined;
+      };
       review_content_report: {
         Args: {
           p_action: string;
@@ -3175,6 +3255,10 @@ export type Database = {
           p_variants: Json;
         };
         Returns: undefined;
+      };
+      spend_commission_credit: {
+        Args: { p_commission_kobo: number; p_order: string };
+        Returns: number;
       };
       start_direct_conversation: {
         Args: { other_user: string };

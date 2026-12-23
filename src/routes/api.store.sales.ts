@@ -22,7 +22,9 @@ export const Route = createFileRoute("/api/store/sales")({
 
         const { data, error } = await supabaseAdmin
           .from("orders")
-          .select("id, created_at, items_total_kobo, delivery_fee_kobo, delivery_method")
+          .select(
+            "id, created_at, items_total_kobo, delivery_fee_kobo, delivery_method, commission_credit_kobo",
+          )
           .eq("store_id", auth.value.storeId)
           .in("status", [...SALE_STATUSES])
           .order("created_at", { ascending: false })

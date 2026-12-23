@@ -266,6 +266,14 @@ const SECTIONS: LegalSection[] = [
           least 14 days' notice before changing our fees.
         </li>
         <li>
+          <B>Invite credit.</B> If someone opens a store through your invite link and their first
+          order is delivered, we add commission credit to your account. The amount is shown on the
+          Invite sellers page. Credit pays Oakmonte's commission on your own sales until it is used
+          up; Paystack's fee still applies. It is not money: it cannot be withdrawn, transferred or
+          sold. We may remove credit earned by inviting yourself, using fake accounts or placing
+          fake orders.
+        </li>
+        <li>
           Payouts are sent to a Nigerian bank account in your name or your business's name. You are
           responsible for giving correct bank details; we are not responsible for a payout sent to
           an account number you entered wrongly.

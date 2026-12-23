@@ -58,6 +58,7 @@ import { Route as ApiOrdersRouteImport } from './routes/api.orders'
 import { Route as ApiPostMediaRouteImport } from './routes/api.post-media'
 import { Route as ApiPostVideoRouteImport } from './routes/api.post-video'
 import { Route as ApiPostsRouteImport } from './routes/api.posts'
+import { Route as ApiReferralsRouteImport } from './routes/api.referrals'
 import { Route as ApiRiderRouteImport } from './routes/api.rider'
 import { Route as ApiSoundFileRouteImport } from './routes/api.sound-file'
 import { Route as ApiSoundsRouteImport } from './routes/api.sounds'
@@ -72,6 +73,7 @@ import { Route as CreatePhotoEditorRouteImport } from './routes/create.photo-edi
 import { Route as CreateStorePieceRouteImport } from './routes/create.store-piece'
 import { Route as CreateStudioRouteImport } from './routes/create.studio'
 import { Route as CreateVideoEditorRouteImport } from './routes/create.video-editor'
+import { Route as InviteStoreUsernameRouteImport } from './routes/invite.$storeUsername'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
 import { Route as LearnSlugRouteImport } from './routes/learn.$slug'
 import { Route as MessagesChatIdRouteImport } from './routes/messages_.$chatId'
@@ -95,6 +97,7 @@ import { Route as StoreDomainRouteImport } from './routes/store.domain'
 import { Route as StoreFinanceRouteImport } from './routes/store.finance'
 import { Route as StoreGetTheWebappRouteImport } from './routes/store.get-the-webapp'
 import { Route as StoreGrowthRouteImport } from './routes/store.growth'
+import { Route as StoreInviteRouteImport } from './routes/store.invite'
 import { Route as StoreOrdersRouteImport } from './routes/store.orders'
 import { Route as StoreProductsRouteImport } from './routes/store.products'
 import { Route as StoreThemeRouteImport } from './routes/store.theme'
@@ -435,6 +438,11 @@ const ApiPostsRoute = ApiPostsRouteImport.update({
   path: '/api/posts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReferralsRoute = ApiReferralsRouteImport.update({
+  id: '/api/referrals',
+  path: '/api/referrals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRiderRoute = ApiRiderRouteImport.update({
   id: '/api/rider',
   path: '/api/rider',
@@ -504,6 +512,11 @@ const CreateVideoEditorRoute = CreateVideoEditorRouteImport.update({
   id: '/video-editor',
   path: '/video-editor',
   getParentRoute: () => CreateRoute,
+} as any)
+const InviteStoreUsernameRoute = InviteStoreUsernameRouteImport.update({
+  id: '/invite/$storeUsername',
+  path: '/invite/$storeUsername',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LearnIndexRoute = LearnIndexRouteImport.update({
   id: '/learn/',
@@ -619,6 +632,11 @@ const StoreGetTheWebappRoute = StoreGetTheWebappRouteImport.update({
 const StoreGrowthRoute = StoreGrowthRouteImport.update({
   id: '/growth',
   path: '/growth',
+  getParentRoute: () => StoreRoute,
+} as any)
+const StoreInviteRoute = StoreInviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
   getParentRoute: () => StoreRoute,
 } as any)
 const StoreOrdersRoute = StoreOrdersRouteImport.update({
@@ -1148,6 +1166,7 @@ export interface FileRoutesByFullPath {
   '/api/post-media': typeof ApiPostMediaRoute
   '/api/post-video': typeof ApiPostVideoRoute
   '/api/posts': typeof ApiPostsRoute
+  '/api/referrals': typeof ApiReferralsRoute
   '/api/rider': typeof ApiRiderRoute
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
@@ -1161,6 +1180,7 @@ export interface FileRoutesByFullPath {
   '/create/store-piece': typeof CreateStorePieceRoute
   '/create/studio': typeof CreateStudioRoute
   '/create/video-editor': typeof CreateVideoEditorRoute
+  '/invite/$storeUsername': typeof InviteStoreUsernameRoute
   '/learn/$slug': typeof LearnSlugRoute
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
@@ -1180,6 +1200,7 @@ export interface FileRoutesByFullPath {
   '/store/finance': typeof StoreFinanceRoute
   '/store/get-the-webapp': typeof StoreGetTheWebappRoute
   '/store/growth': typeof StoreGrowthRoute
+  '/store/invite': typeof StoreInviteRoute
   '/store/orders': typeof StoreOrdersRoute
   '/store/products': typeof StoreProductsRoute
   '/store/theme': typeof StoreThemeRoute
@@ -1326,6 +1347,7 @@ export interface FileRoutesByTo {
   '/api/post-media': typeof ApiPostMediaRoute
   '/api/post-video': typeof ApiPostVideoRoute
   '/api/posts': typeof ApiPostsRoute
+  '/api/referrals': typeof ApiReferralsRoute
   '/api/rider': typeof ApiRiderRoute
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
@@ -1338,6 +1360,7 @@ export interface FileRoutesByTo {
   '/create/store-piece': typeof CreateStorePieceRoute
   '/create/studio': typeof CreateStudioRoute
   '/create/video-editor': typeof CreateVideoEditorRoute
+  '/invite/$storeUsername': typeof InviteStoreUsernameRoute
   '/learn/$slug': typeof LearnSlugRoute
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
@@ -1357,6 +1380,7 @@ export interface FileRoutesByTo {
   '/store/finance': typeof StoreFinanceRoute
   '/store/get-the-webapp': typeof StoreGetTheWebappRoute
   '/store/growth': typeof StoreGrowthRoute
+  '/store/invite': typeof StoreInviteRoute
   '/store/orders': typeof StoreOrdersRoute
   '/store/products': typeof StoreProductsRoute
   '/store/theme': typeof StoreThemeRoute
@@ -1507,6 +1531,7 @@ export interface FileRoutesById {
   '/api/post-media': typeof ApiPostMediaRoute
   '/api/post-video': typeof ApiPostVideoRoute
   '/api/posts': typeof ApiPostsRoute
+  '/api/referrals': typeof ApiReferralsRoute
   '/api/rider': typeof ApiRiderRoute
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
@@ -1520,6 +1545,7 @@ export interface FileRoutesById {
   '/create/store-piece': typeof CreateStorePieceRoute
   '/create/studio': typeof CreateStudioRoute
   '/create/video-editor': typeof CreateVideoEditorRoute
+  '/invite/$storeUsername': typeof InviteStoreUsernameRoute
   '/learn/$slug': typeof LearnSlugRoute
   '/messages_/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
@@ -1539,6 +1565,7 @@ export interface FileRoutesById {
   '/store/finance': typeof StoreFinanceRoute
   '/store/get-the-webapp': typeof StoreGetTheWebappRoute
   '/store/growth': typeof StoreGrowthRoute
+  '/store/invite': typeof StoreInviteRoute
   '/store/orders': typeof StoreOrdersRoute
   '/store/products': typeof StoreProductsRoute
   '/store/theme': typeof StoreThemeRoute
@@ -1690,6 +1717,7 @@ export interface FileRouteTypes {
     | '/api/post-media'
     | '/api/post-video'
     | '/api/posts'
+    | '/api/referrals'
     | '/api/rider'
     | '/api/sound-file'
     | '/api/sounds'
@@ -1703,6 +1731,7 @@ export interface FileRouteTypes {
     | '/create/store-piece'
     | '/create/studio'
     | '/create/video-editor'
+    | '/invite/$storeUsername'
     | '/learn/$slug'
     | '/messages/$chatId'
     | '/order/$orderId'
@@ -1722,6 +1751,7 @@ export interface FileRouteTypes {
     | '/store/finance'
     | '/store/get-the-webapp'
     | '/store/growth'
+    | '/store/invite'
     | '/store/orders'
     | '/store/products'
     | '/store/theme'
@@ -1868,6 +1898,7 @@ export interface FileRouteTypes {
     | '/api/post-media'
     | '/api/post-video'
     | '/api/posts'
+    | '/api/referrals'
     | '/api/rider'
     | '/api/sound-file'
     | '/api/sounds'
@@ -1880,6 +1911,7 @@ export interface FileRouteTypes {
     | '/create/store-piece'
     | '/create/studio'
     | '/create/video-editor'
+    | '/invite/$storeUsername'
     | '/learn/$slug'
     | '/messages/$chatId'
     | '/order/$orderId'
@@ -1899,6 +1931,7 @@ export interface FileRouteTypes {
     | '/store/finance'
     | '/store/get-the-webapp'
     | '/store/growth'
+    | '/store/invite'
     | '/store/orders'
     | '/store/products'
     | '/store/theme'
@@ -2048,6 +2081,7 @@ export interface FileRouteTypes {
     | '/api/post-media'
     | '/api/post-video'
     | '/api/posts'
+    | '/api/referrals'
     | '/api/rider'
     | '/api/sound-file'
     | '/api/sounds'
@@ -2061,6 +2095,7 @@ export interface FileRouteTypes {
     | '/create/store-piece'
     | '/create/studio'
     | '/create/video-editor'
+    | '/invite/$storeUsername'
     | '/learn/$slug'
     | '/messages_/$chatId'
     | '/order/$orderId'
@@ -2080,6 +2115,7 @@ export interface FileRouteTypes {
     | '/store/finance'
     | '/store/get-the-webapp'
     | '/store/growth'
+    | '/store/invite'
     | '/store/orders'
     | '/store/products'
     | '/store/theme'
@@ -2230,6 +2266,7 @@ export interface RootRouteChildren {
   ApiPostMediaRoute: typeof ApiPostMediaRoute
   ApiPostVideoRoute: typeof ApiPostVideoRoute
   ApiPostsRoute: typeof ApiPostsRoute
+  ApiReferralsRoute: typeof ApiReferralsRoute
   ApiRiderRoute: typeof ApiRiderRoute
   ApiSoundFileRoute: typeof ApiSoundFileRoute
   ApiSoundsRoute: typeof ApiSoundsRoute
@@ -2237,6 +2274,7 @@ export interface RootRouteChildren {
   CheckoutProductIdRoute: typeof CheckoutProductIdRoute
   CheckoutCartRoute: typeof CheckoutCartRoute
   ConnectProviderRoute: typeof ConnectProviderRoute
+  InviteStoreUsernameRoute: typeof InviteStoreUsernameRoute
   LearnSlugRoute: typeof LearnSlugRoute
   MessagesChatIdRoute: typeof MessagesChatIdRoute
   OrderOrderIdRoute: typeof OrderOrderIdRoute
@@ -2648,6 +2686,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPostsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/referrals': {
+      id: '/api/referrals'
+      path: '/api/referrals'
+      fullPath: '/api/referrals'
+      preLoaderRoute: typeof ApiReferralsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/rider': {
       id: '/api/rider'
       path: '/api/rider'
@@ -2745,6 +2790,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/create/video-editor'
       preLoaderRoute: typeof CreateVideoEditorRouteImport
       parentRoute: typeof CreateRoute
+    }
+    '/invite/$storeUsername': {
+      id: '/invite/$storeUsername'
+      path: '/invite/$storeUsername'
+      fullPath: '/invite/$storeUsername'
+      preLoaderRoute: typeof InviteStoreUsernameRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/learn/': {
       id: '/learn/'
@@ -2905,6 +2957,13 @@ declare module '@tanstack/react-router' {
       path: '/growth'
       fullPath: '/store/growth'
       preLoaderRoute: typeof StoreGrowthRouteImport
+      parentRoute: typeof StoreRoute
+    }
+    '/store/invite': {
+      id: '/store/invite'
+      path: '/invite'
+      fullPath: '/store/invite'
+      preLoaderRoute: typeof StoreInviteRouteImport
       parentRoute: typeof StoreRoute
     }
     '/store/orders': {
@@ -3637,6 +3696,7 @@ interface StoreRouteChildren {
   StoreFinanceRoute: typeof StoreFinanceRoute
   StoreGetTheWebappRoute: typeof StoreGetTheWebappRoute
   StoreGrowthRoute: typeof StoreGrowthRoute
+  StoreInviteRoute: typeof StoreInviteRoute
   StoreOrdersRoute: typeof StoreOrdersRoute
   StoreProductsRoute: typeof StoreProductsRoute
   StoreThemeRoute: typeof StoreThemeRoute
@@ -3664,6 +3724,7 @@ const StoreRouteChildren: StoreRouteChildren = {
   StoreFinanceRoute: StoreFinanceRoute,
   StoreGetTheWebappRoute: StoreGetTheWebappRoute,
   StoreGrowthRoute: StoreGrowthRoute,
+  StoreInviteRoute: StoreInviteRoute,
   StoreOrdersRoute: StoreOrdersRoute,
   StoreProductsRoute: StoreProductsRoute,
   StoreThemeRoute: StoreThemeRoute,
@@ -3844,6 +3905,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPostMediaRoute: ApiPostMediaRoute,
   ApiPostVideoRoute: ApiPostVideoRoute,
   ApiPostsRoute: ApiPostsRoute,
+  ApiReferralsRoute: ApiReferralsRoute,
   ApiRiderRoute: ApiRiderRoute,
   ApiSoundFileRoute: ApiSoundFileRoute,
   ApiSoundsRoute: ApiSoundsRoute,
@@ -3851,6 +3913,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutProductIdRoute: CheckoutProductIdRoute,
   CheckoutCartRoute: CheckoutCartRoute,
   ConnectProviderRoute: ConnectProviderRoute,
+  InviteStoreUsernameRoute: InviteStoreUsernameRoute,
   LearnSlugRoute: LearnSlugRoute,
   MessagesChatIdRoute: MessagesChatIdRoute,
   OrderOrderIdRoute: OrderOrderIdRoute,

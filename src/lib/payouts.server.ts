@@ -7,6 +7,7 @@ import {
   lookupTransfer,
   paystackConfigured,
 } from "@/lib/paystack.server";
+import { awardReferral, returnCredit, spendCredit } from "@/lib/referrals.server";
 import { sellerPayoutKobo } from "@/lib/self-delivery";
 import {
   MAX_TRANSFER_ATTEMPTS,
@@ -141,6 +142,10 @@ export async function payOutOrder(orderId: string): Promise<void> {
       .limit(1);
     if (existing?.length) return;
 
+    // Credit from inviting sellers pays Oakmonte's commission first. Spent
+    // once per order however often this runs (spend_commission_credit).
+    const credit = await spendCredit(orderId, order.items_total_kobo);
+
     const { data: row, error } = await supabaseAdmin
       .from("payout_ledger")
       .insert({
@@ -154,6 +159,7 @@ export async function payOutOrder(orderId: string): Promise<void> {
           deliveryKobo: order.delivery_fee_kobo,
           deliveryMethod: order.delivery_method,
           sellerDeliveryKobo: sellerPart?.seller_delivery_kobo,
+          commissionCreditKobo: credit,
         }),
         status: "owed",
       })
@@ -162,8 +168,10 @@ export async function payOutOrder(orderId: string): Promise<void> {
     if (error || !row) {
       // Another release got there first: the unique index
       // (20261209090000_one_seller_payout_per_order.sql) makes the row the
-      // claim, so only one transfer ever goes out for an order.
+      // claim, so only one transfer ever goes out for an order. The credit
+      // stays spent: that row counted the same amount.
       if (error?.code === "23505") return;
+      await returnCredit(orderId);
       console.error("payout: ledger insert failed", orderId, error);
       return;
     }
@@ -172,6 +180,7 @@ export async function payOutOrder(orderId: string): Promise<void> {
     const claim = await confirmClaim(row.id, orderId);
     if (claim === "lost") {
       await supabaseAdmin.from("payout_ledger").delete().eq("id", row.id).eq("status", "owed");
+      await returnCredit(orderId);
       console.warn("payout: backed off, the order was settled another way", orderId);
       return;
     }
@@ -180,6 +189,9 @@ export async function payOutOrder(orderId: string): Promise<void> {
       // sent: it shows under Payouts owed in /staff for a person to retry.
       return await noteOwed(row.id, "Couldn't confirm the order before paying; retry from /staff");
     }
+
+    // Their sale is settled: whoever invited them earns theirs.
+    await awardReferral(orderId);
 
     if (feeUnread) {
       return await noteOwed(row.id, `${FEE_UNREAD}; check the order and settle`);
@@ -281,6 +293,10 @@ export async function retryOwedPayout(ledgerId: string): Promise<RetryResult> {
       error: `The order is ${order?.status ?? "gone"}, not delivered. Don't pay it from here.`,
     };
   }
+
+  // A payout held before this ran (payOutOrder's "unsure") skipped it; once
+  // credited it does nothing.
+  await awardReferral(row.order_id);
 
   // Claim the row: only the request whose note still matches goes on.
   const claimNote = `Retry started ${new Date().toISOString()} #${crypto.randomUUID().slice(0, 8)}`;
