@@ -42,7 +42,9 @@ async function send<T>(url: string, init?: { method: string; body: unknown }): P
     },
   );
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? "Something went wrong. Try again.");
+  if (!res.ok) {
+    throw new Error(data.error ?? "Something went wrong. Try again.", { cause: res.status });
+  }
   return data;
 }
 const said = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong.");
@@ -393,7 +395,8 @@ function Posts() {
     setNotes([]);
     let added = 0;
     let left = 0;
-    const missed = new Map<string, string[]>();
+    const missed = new Map<string, number>();
+    const again: string[] = [];
     for (const [i, postId] of chosen.entries()) {
       if (!alive.current) return;
       setAdding({ at: i + 1, of: chosen.length });
@@ -412,13 +415,16 @@ function Posts() {
             },
         );
       } catch (err) {
-        missed.set(said(err), [...(missed.get(said(err)) ?? []), postId]);
+        missed.set(said(err), (missed.get(said(err)) ?? 0) + 1);
+        // A 4xx is Instagram's last word on that post; anything else is worth
+        // another go, so it stays picked.
+        const status = err instanceof Error ? Number(err.cause ?? 0) : 0;
+        if (status < 400 || status >= 500) again.push(postId);
       }
     }
     if (!alive.current) return;
-    const stillPicked = [...missed.values()].flat();
     setNotes([
-      ...[...missed].map(([why, ids]) => problemText(ids.length, why)),
+      ...[...missed].map(([why, n]) => problemText(n, why)),
       ...(left > 0
         ? [
             `${left === 1 ? "1 video" : `${left} videos`} inside an album didn't come: Instagram doesn't share videos that use its music.`,
@@ -428,7 +434,7 @@ function Posts() {
     if (added > 0)
       toast(added === 1 ? "1 post is in your feed" : `${added} posts are in your feed`);
     setAdding(null);
-    setChosen(stillPicked.length > 0 ? stillPicked : null);
+    setChosen(again.length > 0 ? again : null);
   }
 
   function choose(next: TaggedProduct[]) {
