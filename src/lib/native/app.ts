@@ -7,7 +7,6 @@
 
 import type { AnyRouter } from "@tanstack/react-router";
 import { appReturnPath, closeSignInBrowser } from "./oauth";
-import { hasNativePlugin } from "./platform";
 import { installSharePolyfill } from "./share";
 import { clearHandoffFiles } from "./files";
 import { hasNativePlugin, nativePlatform } from "./platform";
