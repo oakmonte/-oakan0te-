@@ -14,7 +14,7 @@ export const Route = createFileRoute("/sitemap.xml")({
     handlers: {
       GET: async () => {
         const entries = [
-          ...PUBLIC_PAGES.map((p) => url(p.path)),
+          ...PUBLIC_PAGES.map((path) => url(path)),
           ...LEARN_ARTICLES.map((a) => url(`/learn/${a.slug}`, a.updated)),
         ];
 

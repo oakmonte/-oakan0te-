@@ -1,7 +1,7 @@
 {
   "name": "Oakmonte",
   "short_name": "Oakmonte",
-  "description": "An ecosystem for vetted sellers, honest creators and style curators — a content-driven fashion marketplace.",
+  "description": "Online stores with shoppable videos for fashion brands in Nigeria.",
   "start_url": "/welcome",
   "scope": "/",
   "display": "standalone",
