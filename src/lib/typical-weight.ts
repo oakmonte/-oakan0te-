@@ -23,7 +23,7 @@ const TYPICAL: { grams: number; words: string[] }[] = [
 
   // Footwear, boxed.
   { grams: 1800, words: ["boot", "doc marten", "timberland"] },
-  { grams: 700, words: ["slide", "slipper", "flip flop", "sandal", "crocs"] },
+  { grams: 700, words: ["slide", "slipper", "slips", "easy slip", "flip flop", "sandal", "crocs"] },
   { grams: 1000, words: ["flats", "ballet", "espadrille"] },
   { grams: 1300, words: ["shoe", "sneaker", "trainer", "loafer", "oxford", "brogue", "derby"] },
   { grams: 1300, words: ["heel", "pump", "stiletto", "wedge", "mule", "footwear", "jordan"] },

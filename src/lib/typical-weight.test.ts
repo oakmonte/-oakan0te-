@@ -29,6 +29,8 @@ describe("typicalWeightGrams", () => {
   test("the title only fills in when the category says nothing", () => {
     expect(typicalWeightGrams("Fashion", "Brown leather sandal")).toBe(700);
     expect(typicalWeightGrams(null, "Black and neon tank top")).toBe(200);
+    expect(typicalWeightGrams(null, "Topperman Palm Slips")).toBe(700);
+    expect(typicalWeightGrams("Slip Dresses", "Satin")).toBe(500);
     expect(typicalWeightGrams("T-Shirts", "Boot camp")).toBe(300);
     expect(typicalWeightGrams(null, null)).toBe(FALLBACK_WEIGHT_GRAMS);
   });
