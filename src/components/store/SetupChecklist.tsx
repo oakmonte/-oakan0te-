@@ -9,7 +9,7 @@ import { isStandalone } from "@/lib/standalone";
 import { startSetupPostGoal } from "@/lib/setup-post-goal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStoreSetupLook } from "@/components/store/store-nav";
-import { inSetupOrder, setupProgress, type SetupStepKey } from "@/lib/setup-order";
+import { setupProgress, setupStage, type SetupStepKey } from "@/lib/setup-order";
 import { payoutStepState, plainStepState, type StepState } from "@/lib/setup-step-state";
 
 function StepNumber({ n }: { n: number }) {
@@ -175,8 +175,6 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
   const allSteps: {
     key: SetupStepKey;
     label: string;
-    /** What the "next" button says; the label when it already reads as one. */
-    cta?: string;
     description: string;
     icon: typeof Wallet;
     done: boolean;
@@ -186,7 +184,6 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     {
       key: "payout",
       label: "Get your money",
-      cta: "Add your bank account",
       // No longer repeats "pending verification" -- StatusLabel below now says
       // that, and saying it twice in one row read as an error rather than a
       // state.
@@ -207,7 +204,6 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     {
       key: "locations",
       label: "Pickup locations",
-      cta: "Add a pickup location",
       description: locationCount
         ? `${locationCount} location${locationCount === 1 ? "" : "s"} saved — tap to manage.`
         : locationsSkipped
@@ -220,8 +216,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     },
     // Hidden entirely on desktop rather than shown as an impossible step: a
     // laptop cannot put anything on a home screen, so the card would be a
-    // permanent blocker with no way through. Sellers on a laptop get four
-    // steps; sellers on a phone get five.
+    // permanent blocker with no way through.
     ...(canInstallHere
       ? [
           {
@@ -240,7 +235,6 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     {
       key: "products",
       label: "List products",
-      cta: "Add your first product",
       description: productCount
         ? `${productCount} product${productCount === 1 ? "" : "s"} listed.`
         : "Add items or import your existing catalogue.",
@@ -278,8 +272,11 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
       go: () => navigate({ to: "/store/theme", search: { checklist: true } }),
     },
   ];
+  // Only the steps needed now; later ones stay hidden until these are done.
   // No feed on their website: nothing asks for posts.
-  const steps = inSetupOrder(allSteps.filter((s) => s.key !== "posts" || feedEnabled));
+  const { steps, title, intro } = setupStage(
+    allSteps.filter((s) => s.key !== "posts" || feedEnabled),
+  );
   const progress = setupProgress(steps);
 
   // Whether the step being warned about sits past the install step, and the
@@ -326,11 +323,13 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
   return (
     <div className="px-4 py-7 font-normal">
       <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.02em] mb-2">
-        Your online store is starting to take shape
+        {checklistLoading ? <Skeleton className="h-7 w-56 rounded" /> : title}
       </h1>
-      <p className="text-[16px] text-sd-ink-muted mb-6">We recommend this order for simplicity.</p>
+      <div className="text-[16px] text-sd-ink-muted mb-6">
+        {checklistLoading ? <Skeleton className="h-5 w-64 rounded" /> : intro}
+      </div>
       {!checklistLoading && (
-        <div className="mb-8">
+        <div className="mb-6">
           <div className="flex items-center gap-3">
             <div
               role="progressbar"
@@ -349,15 +348,6 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
               {progress.done} of {progress.total} done
             </span>
           </div>
-          {progress.next && (
-            <button
-              type="button"
-              onClick={progress.next.go}
-              className="mt-4 h-14 w-full rounded-full bg-sd-accent text-[16px] font-semibold text-sd-on-accent oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed"
-            >
-              {progress.next.cta ?? progress.next.label}
-            </button>
-          )}
         </div>
       )}
       {checklistLoading && (
