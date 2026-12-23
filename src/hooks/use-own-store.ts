@@ -38,15 +38,16 @@ export function useOwnStores(enabled = true) {
   const { user, loading: sessionLoading } = useSession();
   const [stores, setStores] = useState<OwnedStoreSummary[]>([]);
   const [loading, setLoading] = useState(enabled);
-  // Whether `stores` came from the server this time, not from memory.
-  const [fresh, setFresh] = useState(false);
+  // The store that was picked when `stores` was read from the server, or
+  // undefined while it's only from memory (see resolveActiveStore).
+  const [readFor, setReadFor] = useState<string | null | undefined>(undefined);
   const [version, setVersion] = useState(0);
 
+  const reread = useCallback(() => setVersion((v) => v + 1), []);
   useEffect(() => {
-    const reread = () => setVersion((v) => v + 1);
     window.addEventListener(STORES_CHANGED, reread);
     return () => window.removeEventListener(STORES_CHANGED, reread);
-  }, []);
+  }, [reread]);
 
   useEffect(() => {
     if (sessionLoading) return;
@@ -56,7 +57,8 @@ export function useOwnStores(enabled = true) {
       return;
     }
     let cancelled = false;
-    setFresh(false);
+    setReadFor(undefined);
+    const pickedNow = savedActiveStore(user.id);
     // Last-known stores first (instant, and offline); the fetch refreshes them.
     const key = `stores:${user.id}`;
     const cached = recall<OwnedStoreSummary[]>(key);
@@ -87,7 +89,7 @@ export function useOwnStores(enabled = true) {
         }
         setStores(data ?? []);
         remember(key, data ?? []);
-        setFresh(true);
+        setReadFor(pickedNow);
         setLoading(false);
       });
     return () => {
@@ -95,7 +97,7 @@ export function useOwnStores(enabled = true) {
     };
   }, [user, sessionLoading, enabled, version]);
 
-  return { stores, loading, fresh };
+  return { stores, loading, readFor, reread };
 }
 
 /** The store every /store/* screen should read and write: the one picked in
@@ -105,24 +107,30 @@ export function useOwnStores(enabled = true) {
 export function useActiveStore(enabled = true) {
   const { user } = useSession();
   const userId = user?.id ?? null;
-  const { stores, loading: storesLoading, fresh } = useOwnStores(enabled);
+  const { stores, loading: storesLoading, readFor, reread } = useOwnStores(enabled);
   const picked = useSyncExternalStore(
     onActiveStoreChange,
     () => (userId ? savedActiveStore(userId) : null),
     () => null,
   );
-  const { store, pending, stale } = resolveActiveStore(stores, picked, fresh);
+  const { store, pending, stale } = resolveActiveStore(stores, picked, readFor);
+
+  // Picked something this list was read too early to know about: read it again.
+  const outdated = pending && readFor !== undefined;
+  useEffect(() => {
+    if (outdated) reread();
+  }, [outdated, reread]);
 
   // The picked store is gone (deleted, or handed to someone else): forget it,
   // or every request would keep naming a store the server refuses.
-  const forget = stale && !storesLoading && fresh;
+  const forget = stale && !storesLoading;
   useEffect(() => {
     if (forget) clearActiveStore();
   }, [forget]);
 
   // Never switched: this tab is on their oldest store, and stays there even if
   // another tab picks a different one.
-  const pin = !picked && fresh && userId && store ? store.id : null;
+  const pin = !picked && readFor !== undefined && userId && store ? store.id : null;
   useEffect(() => {
     if (pin && userId) pinTab(userId, pin);
   }, [pin, userId]);

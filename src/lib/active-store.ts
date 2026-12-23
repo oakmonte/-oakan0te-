@@ -83,14 +83,20 @@ export function onActiveStoreChange(listener: () => void): () => void {
 /** The store to show, out of the ones the account owns (oldest first):
  *  the picked one, else the oldest. `pending` when the picked one isn't in a
  *  list that may be out of date -- showing the oldest meanwhile would put one
- *  store on screen while requests go to the other. */
+ *  store on screen while requests go to the other.
+ *
+ *  `readFor` is what was picked when the list was read from the server
+ *  (undefined: not read yet, only remembered). A list read before the pick
+ *  can't say the store is gone: a store just created isn't in the list the
+ *  rest of the app already holds, and calling it stale dropped the seller back
+ *  into their old store. */
 export function resolveActiveStore<T extends { id: string }>(
   stores: T[],
   picked: string | null,
-  fresh: boolean,
+  readFor: string | null | undefined,
 ): { store: T | null; pending: boolean; stale: boolean } {
   const match = picked ? stores.find((s) => s.id === picked) : undefined;
   if (match) return { store: match, pending: false, stale: false };
-  if (picked && !fresh) return { store: null, pending: true, stale: false };
+  if (picked && readFor !== picked) return { store: null, pending: true, stale: false };
   return { store: stores[0] ?? null, pending: false, stale: !!picked };
 }
