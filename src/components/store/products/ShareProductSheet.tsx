@@ -313,8 +313,9 @@ export function ShareProductSheet({
               </button>
             </div>
             <p className="mt-3 text-center text-[13px] text-sd-ink-muted">
-              For an Instagram or Snapchat story, share the picture, then paste the link in a link
-              sticker.
+              {ready
+                ? "For an Instagram or Snapchat story, share the picture, then paste the link in a link sticker."
+                : "On Instagram or Snapchat, copy it into your story's link sticker."}
             </p>
           </>
         )}
