@@ -9,6 +9,7 @@ import { isStandalone } from "@/lib/standalone";
 import { startSetupPostGoal } from "@/lib/setup-post-goal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStoreSetupLook } from "@/components/store/store-nav";
+import { inSetupOrder, setupProgress, type SetupStepKey } from "@/lib/setup-order";
 import { payoutStepState, plainStepState, type StepState } from "@/lib/setup-step-state";
 
 function StepNumber({ n }: { n: number }) {
@@ -170,10 +171,21 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     return () => document.removeEventListener("keydown", onEsc);
   }, [orderWarningKey]);
 
-  const steps = [
+  const allSteps: {
+    key: SetupStepKey;
+    label: string;
+    /** What the "next" button says; the label when it already reads as one. */
+    cta?: string;
+    description: string;
+    icon: typeof Wallet;
+    done: boolean;
+    state: StepState;
+    go: () => void;
+  }[] = [
     {
       key: "payout",
       label: "Get your money",
+      cta: "Add your bank account",
       // No longer repeats "pending verification" -- StatusLabel below now says
       // that, and saying it twice in one row read as an error rather than a
       // state.
@@ -194,6 +206,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     {
       key: "locations",
       label: "Pickup locations",
+      cta: "Add a pickup location",
       description: locationCount
         ? `${locationCount} location${locationCount === 1 ? "" : "s"} saved — tap to manage.`
         : locationsSkipped
@@ -211,11 +224,11 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     ...(canInstallHere
       ? [
           {
-            key: "webapp",
+            key: "webapp" as const,
             label: "Get the webapp",
             description: installedApp
               ? "Installed — carry on from the app."
-              : "Put Oakmonte on your home screen. The rest of setup lives there.",
+              : "Put Oakmonte on your home screen. It keeps your camera permission for posting.",
             icon: Smartphone,
             done: installedApp,
             state: plainStepState(installedApp),
@@ -226,6 +239,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     {
       key: "products",
       label: "List products",
+      cta: "Add your first product",
       description: productCount
         ? `${productCount} product${productCount === 1 ? "" : "s"} listed.`
         : "Add items or import your existing catalogue.",
@@ -263,6 +277,8 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
       go: () => navigate({ to: "/store/theme", search: { checklist: true } }),
     },
   ];
+  const steps = inSetupOrder(allSteps);
+  const progress = setupProgress(steps);
 
   // Whether the step being warned about sits past the install step, and the
   // install still hasn't happened, and we're reading this in a browser tab
@@ -310,7 +326,38 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
       <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.02em] mb-2">
         Your online store is starting to take shape
       </h1>
-      <p className="text-[16px] text-sd-ink-muted mb-9">We recommend this order for simplicity.</p>
+      <p className="text-[16px] text-sd-ink-muted mb-6">We recommend this order for simplicity.</p>
+      {!checklistLoading && (
+        <div className="mb-8">
+          <div className="flex items-center gap-3">
+            <div
+              role="progressbar"
+              aria-label="Store setup"
+              aria-valuemin={0}
+              aria-valuemax={progress.total}
+              aria-valuenow={progress.done}
+              className="h-2 flex-1 overflow-hidden rounded-full bg-sd-accent-tint"
+            >
+              <div
+                className="h-full rounded-full bg-sd-accent transition-[width] duration-500 ease-out"
+                style={{ width: `${progress.percent}%` }}
+              />
+            </div>
+            <span className="text-[13px] font-medium tabular-nums text-sd-ink-muted">
+              {progress.done} of {progress.total} done
+            </span>
+          </div>
+          {progress.next && (
+            <button
+              type="button"
+              onClick={progress.next.go}
+              className="mt-4 h-14 w-full rounded-full bg-sd-accent text-[16px] font-semibold text-sd-on-accent oak-motion-control active:scale-[0.98] active:bg-sd-accent-pressed"
+            >
+              {progress.next.cta ?? progress.next.label}
+            </button>
+          )}
+        </div>
+      )}
       {checklistLoading && (
         <span className="sr-only" role="status">
           Loading your setup checklist

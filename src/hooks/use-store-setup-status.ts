@@ -89,15 +89,6 @@ export type StoreSetupStatus = {
   // re-nagged by the profile prompt every single session, with no card on
   // screen to explain why.
   complete: boolean;
-  // The first of the five store steps still outstanding, or null once they are
-  // all done. Lives here rather than in the caller so the profile page's
-  // prompt names the same "next thing" the checklist would put them on.
-  // Mirrors store.index.tsx's card order -- keep the two in step.
-  //
-  // Scoped to the four `complete` signals for the same reason `complete` is:
-  // "Get the webapp" does not exist on desktop, and a prompt that names a step
-  // the seller cannot see is worse than one that names the step after it.
-  nextStepLabel: string | null;
   // Escape hatch for a caller that just changed this itself (e.g. the
   // pickup-locations sheet reporting its own list length) and wants to
   // reflect that immediately rather than wait on a refetch.
@@ -405,22 +396,6 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
     };
   }, [storeId, themeLoaded, complete, onboardedAt]);
 
-  const nextStepLabel = loading
-    ? null
-    : !payoutSet && !payoutSkipped
-      ? "Get your money"
-      : !locationsDone
-        ? "Add a pickup location"
-        : !productCount
-          ? "List your first product"
-          : !postsDone
-            ? postCount
-              ? "Post second content"
-              : "Post content"
-            : !themeIdSet
-              ? "Customise your store front"
-              : null;
-
   return {
     loading,
     payoutSet,
@@ -431,7 +406,6 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
     themeIdSet,
     installedApp: hasInstalledApp(user),
     complete,
-    nextStepLabel,
     setLocationCount,
     locationsSkipped,
     skipLocations,
