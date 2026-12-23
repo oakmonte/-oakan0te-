@@ -155,6 +155,9 @@ function CheckoutPage() {
   const allSoldOut = !!summary && !offer && summary.choices.every((c) => c.soldOut);
   const soldOut = allSoldOut || (!offer && !!summary?.chosen?.soldOut);
   const picking = !!summary && !summary.chosen;
+  // A link naming a piece (Buy Now) shows the form while the summary loads;
+  // one that doesn't waits, since the buyer may have a choice to make first.
+  const ready = summary ? !picking && !soldOut : summary === undefined && !!(variant || offer);
 
   return (
     <CheckoutShell
@@ -240,7 +243,7 @@ function CheckoutPage() {
         </div>
       )}
 
-      {!picking && !soldOut && (
+      {ready && (
         <DeliveryCheckout
           lines={
             quantity > 1
