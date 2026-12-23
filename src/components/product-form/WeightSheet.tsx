@@ -49,7 +49,7 @@ export function WeightSheet({
 
   function handleSave() {
     const trimmed = value.trim();
-    onSave(trimmed ? Math.max(0, Number(trimmed)) : null);
+    onSave(trimmed ? Math.max(0, Math.round(Number(trimmed))) : null);
   }
 
   return (
