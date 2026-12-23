@@ -157,6 +157,30 @@ export async function loadDropPage(
   };
 }
 
+/** One of `storeId`'s ACTIVE products, for a link to it (?product=<id>), with
+ *  its description for the link's preview. null for a draft, a deleted or
+ *  hidden product, or another store's -- the store opens without it. */
+export async function fetchLinkedProduct(
+  storeId: string,
+  productId: string,
+  client: MySupabaseClient = supabase,
+): Promise<{ tile: PreviewTile; description: string | null } | null> {
+  const { data, error } = await client
+    .from("products")
+    .select(`${PRODUCT_TILE_SELECT}, description_long, description_short`)
+    .eq("id", productId)
+    .eq("store_id", storeId)
+    .eq("status", "active")
+    .order("created_at", { referencedTable: "product_variants", ascending: true })
+    .maybeSingle();
+  if (error) console.error("storefront: linked product", error);
+  if (!data) return null;
+  return {
+    tile: productTile(data),
+    description: data.description_long?.trim() || data.description_short?.trim() || null,
+  };
+}
+
 /** `client` is the server's anon client when the storefront loader calls
  *  this (lib/storefront-data.ts); the browser's otherwise. */
 export async function fetchCatalog(

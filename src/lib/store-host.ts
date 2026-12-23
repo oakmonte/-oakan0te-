@@ -115,7 +115,12 @@ export function storefrontLabel(username: string): string {
  *  On the store's own site, the page you're on; in the seller's preview or on
  *  oakmonte.store/shop/<handle>, the store's address. Browser only. */
 export function shareableStoreUrl(handle?: string | null): string {
-  const { hostname, pathname, search, href } = window.location;
+  const { hostname, pathname, search } = window.location;
+  // Sharing the store after arriving by a product's link (?product=) shares
+  // the store; the product has its own Share button (product-link.ts).
+  const here = new URL(window.location.href);
+  here.searchParams.delete("product");
+  const href = here.toString();
   if (storeFromHost(hostname)) return href;
   const shop = pathname.match(/^\/shop\/([^/]+)(\/.*)?$/);
   const store = handle ?? (shop ? decodeURIComponent(shop[1]) : null);

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { shareableStoreUrl } from "@/lib/store-host";
+import { useStorefrontSeed } from "@/lib/storefront-seed";
 import {
   Camera,
   ChevronLeft,
@@ -1822,6 +1823,9 @@ function TileCardToggle({
   );
 }
 
+/** Linked products (?product=<id>) already opened on this page load. */
+const openedLinks = new WeakSet<PreviewTile>();
+
 export function CollectionsGrid({
   fallbackItems,
   fallbackProducts,
@@ -1861,6 +1865,8 @@ export function CollectionsGrid({
     tile: PreviewTile;
     look: StorefrontLook;
   } | null>(null);
+  const lookColors = useRef({ textColor, mutedColor, tileBg, accent });
+  lookColors.current = { textColor, mutedColor, tileBg, accent };
   function openProduct(tile: PreviewTile) {
     if (editing?.isEditing) {
       editing.onTileTapBlocked();
@@ -1873,6 +1879,17 @@ export function CollectionsGrid({
       look: readStorefrontLook(rootRef.current, { textColor, mutedColor, tileBg, accent }),
     });
   }
+  // Arrived by a product's link: open it, once. The seed outlives this grid
+  // (leaving for the Feed tab unmounts it), hence the module-level memory.
+  const linked = useStorefrontSeed(storeId)?.linkedProduct?.tile ?? null;
+  useEffect(() => {
+    if (!linked || !live || openedLinks.has(linked)) return;
+    openedLinks.add(linked);
+    setOpenedProduct({
+      tile: linked,
+      look: readStorefrontLook(rootRef.current, lookColors.current),
+    });
+  }, [linked, live]);
   function openCollection(tile: PreviewTile) {
     if (editing?.isEditing) {
       editing.onTileTapBlocked();
@@ -1888,8 +1905,6 @@ export function CollectionsGrid({
   const [openedDrop, setOpenedDrop] = useState<{ drop: LiveDrop; look: StorefrontLook } | null>(
     null,
   );
-  const lookColors = useRef({ textColor, mutedColor, tileBg, accent });
-  lookColors.current = { textColor, mutedColor, tileBg, accent };
   useEffect(() => {
     if (!storeId) return;
     const onOpen = (e: Event) => {

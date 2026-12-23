@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { PublicStorefront } from "@/components/store-themes/full-previews";
 import { HERO_SLIDESHOW_IMAGES } from "@/components/store-themes/hero-placeholders";
 import { cdnSrcSet, IMAGE_SIZES } from "@/lib/cdn-image";
+import { productParam } from "@/lib/product-link";
+import { shareCard, shareMeta } from "@/lib/share-meta";
 import {
   STOREFRONT_CACHE_CONTROL,
   loadStorefrontData,
@@ -28,15 +30,17 @@ import { forgetStorefrontPlace, peekStorefrontPlace } from "@/lib/storefront-ret
 // instead of each fetching their own piece (lib/storefront-data.ts).
 
 const getStorefront = createIsomorphicFn()
-  .server(async (handle: string): Promise<StorefrontData | null> => {
-    const data = await loadStorefrontData(handle);
+  .server(async (handle: string, product?: string): Promise<StorefrontData | null> => {
+    const data = await loadStorefrontData(handle, product);
     // The page is public and the same for everyone (the session lives in the
     // browser, never in this HTML), so the edge may cache it.
     setResponseHeader("Cache-Control", STOREFRONT_CACHE_CONTROL);
     return data;
   })
-  .client(async (handle: string): Promise<StorefrontData | null> => {
-    const res = await fetch(`/api/storefront/${encodeURIComponent(handle)}`);
+  .client(async (handle: string, product?: string): Promise<StorefrontData | null> => {
+    const res = await fetch(
+      `/api/storefront/${encodeURIComponent(handle)}${product ? `?product=${product}` : ""}`,
+    );
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`Couldn't load this store (${res.status})`);
     return (await res.json()) as StorefrontData;
@@ -49,14 +53,16 @@ function heroImage(data: StorefrontData): string {
 
 export const Route = createFileRoute("/shop/$storeUsername")({
   // ?tab=messages opens the store on its Messages tab; &folder=orders on
-  // its Orders folder.
+  // its Orders folder. ?product=<id> opens that product (lib/product-link.ts).
   validateSearch: (
     search: Record<string, unknown>,
-  ): { tab?: "home" | "messages"; folder?: "orders" } => ({
+  ): { tab?: "home" | "messages"; folder?: "orders"; product?: string } => ({
     ...(search.tab === "messages" || search.tab === "home" ? { tab: search.tab } : {}),
     ...(search.folder === "orders" ? { folder: "orders" as const } : {}),
+    ...(productParam(search.product) ? { product: productParam(search.product) } : {}),
   }),
-  loader: ({ params }) => getStorefront(params.storeUsername),
+  loaderDeps: ({ search }) => ({ product: search.product }),
+  loader: ({ params, deps }) => getStorefront(params.storeUsername, deps.product),
   // Matches the edge cache: going back to a store within a minute reuses it.
   staleTime: 60_000,
   head: ({ loaderData }) => {
@@ -64,7 +70,12 @@ export const Route = createFileRoute("/shop/$storeUsername")({
     const hero = heroImage(loaderData);
     const srcSet = cdnSrcSet(hero);
     return {
-      meta: [{ title: `${loaderData.store.brand_name || "Shop"} — Oakmonte` }],
+      meta: [
+        {
+          title: `${loaderData.linkedProduct?.tile.title ?? (loaderData.store.brand_name || "Shop")} — Oakmonte`,
+        },
+        ...shareMeta(shareCard(loaderData)),
+      ],
       links: [
         {
           rel: "preload",
@@ -129,7 +140,8 @@ function ShopPage() {
           <PublicStorefront
             storeId={data.store.id}
             paintChrome
-            initialTab={tab ?? place?.tab}
+            // A product link opens on the shop, where its page lives.
+            initialTab={tab ?? (data.linkedProduct ? "shop" : place?.tab)}
             initialFolder={tab ? folder : place?.folder}
           />
         </TrackedStoreContext.Provider>

@@ -1,6 +1,11 @@
 import { createMyAnonClient, type MySupabaseClient } from "@/lib/integrations/my-supabase/client";
 import { DROPS_ENABLED, type LiveDrop } from "@/lib/drops";
-import { fetchCatalog, type StorefrontCatalog } from "@/components/store-themes/storefront-catalog";
+import {
+  fetchCatalog,
+  fetchLinkedProduct,
+  type PreviewTile,
+  type StorefrontCatalog,
+} from "@/components/store-themes/storefront-catalog";
 import {
   CUSTOMIZATION_SELECT,
   parseCustomizationRow,
@@ -26,6 +31,8 @@ export type StorefrontData = {
     logo_url: string | null;
     store_username: string;
     shipping_policy: string | null;
+    /** The seller's own domain (amaka.com), when one is connected. */
+    custom_domain: string | null;
   };
   /** The theme the seller picked; null when they never did. */
   themeSlug: string | null;
@@ -34,6 +41,8 @@ export type StorefrontData = {
   catalog: StorefrontCatalog;
   drops: LiveDrop[];
   counts: StoreCommunityCounts;
+  /** The product a ?product=<id> link names, opened over the store. */
+  linkedProduct?: { tile: PreviewTile; description: string | null } | null;
 };
 
 /** What renders for a store that never picked a theme (useStoreTheme). */
@@ -42,12 +51,13 @@ export const DEFAULT_THEME_SLUG = "motion";
 export async function fetchStorefrontData(
   client: MySupabaseClient,
   handle: string,
+  productId?: string,
 ): Promise<StorefrontData | null> {
   // The one lookup everything else depends on.
   const { data: store, error } = await client
     .from("stores")
     .select(
-      "id, brand_name, owner_id, logo_url, store_username, shipping_policy, store_themes(slug)",
+      "id, brand_name, owner_id, logo_url, store_username, shipping_policy, custom_domain, store_themes(slug)",
     )
     .eq("store_username", handle)
     .maybeSingle();
@@ -55,7 +65,7 @@ export async function fetchStorefrontData(
   if (!store) return null;
 
   const themeSlug = store.store_themes?.slug ?? null;
-  const [custom, catalog, drops, stats] = await Promise.all([
+  const [custom, catalog, drops, stats, linkedProduct] = await Promise.all([
     client
       .from("store_theme_customizations")
       .select(CUSTOMIZATION_SELECT)
@@ -76,6 +86,7 @@ export async function fetchStorefrontData(
       .select("followers_count, sold_items_count")
       .eq("id", store.owner_id)
       .maybeSingle(),
+    productId ? fetchLinkedProduct(store.id, productId, client) : null,
   ]);
   // A failed customization read would render the theme's defaults over what
   // the seller designed; better to fail the request (not cached) and retry.
@@ -91,6 +102,7 @@ export async function fetchStorefrontData(
       logo_url: store.logo_url,
       store_username: store.store_username,
       shipping_policy: store.shipping_policy,
+      custom_domain: store.custom_domain,
     },
     themeSlug,
     customization: custom.data ? parseCustomizationRow(custom.data) : null,
@@ -100,6 +112,7 @@ export async function fetchStorefrontData(
       followers: stats.data?.followers_count ?? 0,
       wearing: stats.data?.sold_items_count ?? 0,
     },
+    linkedProduct,
   };
 }
 
@@ -114,8 +127,11 @@ let anonClient: MySupabaseClient | undefined;
 
 /** The storefront for `handle` with the anon key, from wherever this runs
  *  (the SSR loader and /api/storefront/$handle, both on the server). */
-export function loadStorefrontData(handle: string): Promise<StorefrontData | null> {
+export function loadStorefrontData(
+  handle: string,
+  productId?: string,
+): Promise<StorefrontData | null> {
   if (!HANDLE_RE.test(handle)) return Promise.resolve(null);
   anonClient ??= createMyAnonClient();
-  return fetchStorefrontData(anonClient, handle);
+  return fetchStorefrontData(anonClient, handle, productId);
 }

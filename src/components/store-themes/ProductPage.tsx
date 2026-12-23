@@ -19,6 +19,7 @@ import { MAX_LINE_QTY, stockCeiling, variantLabelOf } from "@/lib/order-lines";
 import type { PreviewTile } from "./storefront-catalog";
 import type { StorefrontLook } from "./storefront-look";
 import { EnquirySheet } from "./EnquirySheet";
+import { ProductShareButton } from "./ProductShareButton";
 import { useStorefrontChat } from "@/lib/buyer-session";
 import { useLockedBanner } from "@/components/LockedBanner";
 import { dropLocks, type DropLock } from "@/lib/drop-lock";
@@ -49,7 +50,7 @@ type ProductData = {
   description: string | null;
   variants: Variant[];
   storeId: string;
-  store: { brand_name: string; logo_url: string | null } | null;
+  store: { brand_name: string; logo_url: string | null; handle: string } | null;
   /** The owner's personal username, which /messages?to= resolves. */
   ownerUsername: string | null;
 };
@@ -70,7 +71,7 @@ export async function loadProduct(productId: string): Promise<ProductData | null
   }
   const { data: store } = await supabase
     .from("stores")
-    .select("brand_name, logo_url, owner_id")
+    .select("brand_name, logo_url, owner_id, store_username")
     .eq("id", data.store_id)
     .maybeSingle();
   const { data: owner } = store
@@ -85,7 +86,9 @@ export async function loadProduct(productId: string): Promise<ProductData | null
     description: data.description_long?.trim() || data.description_short?.trim() || null,
     variants: (data.product_variants ?? []) as Variant[],
     storeId: data.store_id,
-    store: store ? { brand_name: store.brand_name, logo_url: store.logo_url } : null,
+    store: store
+      ? { brand_name: store.brand_name, logo_url: store.logo_url, handle: store.store_username }
+      : null,
     ownerUsername: owner?.personal_username ?? null,
   };
 }
@@ -361,7 +364,7 @@ export function ProductPage({
               <div
                 // md: the bar's padding follows the content column below it
                 // (1200px wide, 32px in), so Back lines up with the photos.
-                className="sticky top-0 z-10 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:px-[max(2rem,calc(50%-568px))] md:pt-4"
+                className="sticky top-0 z-10 flex items-center justify-between px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:px-[max(2rem,calc(50%-568px))] md:pt-4"
                 style={{ background: look.background || undefined }}
               >
                 <button
@@ -373,6 +376,13 @@ export function ProductPage({
                   <ChevronLeft size={22} />
                   <span className="hidden md:inline">Back</span>
                 </button>
+                {data?.store && (
+                  <ProductShareButton
+                    handle={data.store.handle}
+                    productId={tile.id}
+                    title={data.title}
+                  />
+                )}
               </div>
             )}
 

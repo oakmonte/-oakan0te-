@@ -17,6 +17,20 @@ export default defineConfig({
       "/relay/us/**": { proxy: "https://us.i.posthog.com/**" },
       "/relay/eu/**": { proxy: "https://eu.i.posthog.com/**" },
     },
+    // Resized photos for link previews (lib/share-meta.ts, which must ask for
+    // one of these widths): WhatsApp drops a picture over ~600 KB. Vercel only;
+    // other presets ignore it.
+    vercel: {
+      config: {
+        images: {
+          domains: [],
+          sizes: [384, 828],
+          qualities: [75],
+          remotePatterns: [{ protocol: "https", hostname: "^cdn\\.oakmonte\\.store$" }],
+          minimumCacheTTL: 2678400,
+        },
+      },
+    },
   } as { preset?: string },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).

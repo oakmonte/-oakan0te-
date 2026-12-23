@@ -190,7 +190,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: SITE_TITLE },
       { name: "twitter:description", content: SITE_DESCRIPTION },
-      ...ogImageMeta("sellers", "Sell on Oakmonte: Start something remarkable."),
+      // Without the picture's size: a page with its own og:image but no size of
+      // its own (a store's link card) would inherit these numbers for it.
+      ...ogImageMeta("sellers", "Sell on Oakmonte: Start something remarkable.").filter(
+        (m) => !("property" in m && /:(width|height)$/.test(m.property ?? "")),
+      ),
     ],
     scripts: [jsonLdScript(organizationJsonLd)],
     links: [
