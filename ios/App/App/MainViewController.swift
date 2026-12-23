@@ -17,6 +17,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PaymentNavigationPlugin())
         bridge?.registerPluginInstance(AppSettingsPlugin())
         bridge?.registerPluginInstance(VideoCapturePlugin())
+        bridge?.registerPluginInstance(PhotoCreatePlugin())
 
         // Swiping in from the left edge goes back, as it does in Safari and in the installed
         // web app. use-overlay-history.ts depends on it: every sheet pushes a history entry so

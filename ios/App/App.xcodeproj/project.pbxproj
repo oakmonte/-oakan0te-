@@ -24,6 +24,8 @@
 		7A11E00000000000000000B8 /* AppRootViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A8 /* AppRootViewController.swift */; };
 		7A11E00000000000000000B9 /* AppSettingsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000A9 /* AppSettingsPlugin.swift */; };
 		7A11E00000000000000000BA /* VideoCapturePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000AA /* VideoCapturePlugin.swift */; };
+		7A11E00000000000000000EA /* PhotoCreatePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000DA /* PhotoCreatePlugin.swift */; };
+		7A11E00000000000000000EB /* NativePhotoEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11E00000000000000000DB /* NativePhotoEditor.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -47,6 +49,8 @@
 		7A11E00000000000000000A8 /* AppRootViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRootViewController.swift; sourceTree = "<group>"; };
 		7A11E00000000000000000A9 /* AppSettingsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsPlugin.swift; sourceTree = "<group>"; };
 		7A11E00000000000000000AA /* VideoCapturePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoCapturePlugin.swift; sourceTree = "<group>"; };
+		7A11E00000000000000000DA /* PhotoCreatePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCreatePlugin.swift; sourceTree = "<group>"; };
+		7A11E00000000000000000DB /* NativePhotoEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePhotoEditor.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -83,6 +87,8 @@
 			children = (
 				7A11E00000000000000000A9 /* AppSettingsPlugin.swift */,
 				7A11E00000000000000000AA /* VideoCapturePlugin.swift */,
+				7A11E00000000000000000DA /* PhotoCreatePlugin.swift */,
+				7A11E00000000000000000DB /* NativePhotoEditor.swift */,
 				7A11E00000000000000000A8 /* AppRootViewController.swift */,
 				7A11E00000000000000000A7 /* PaymentNavigationPlugin.swift */,
 				7A11E00000000000000000A5 /* App.entitlements */,
@@ -186,6 +192,8 @@
 			files = (
 				7A11E00000000000000000B9 /* AppSettingsPlugin.swift in Sources */,
 				7A11E00000000000000000BA /* VideoCapturePlugin.swift in Sources */,
+				7A11E00000000000000000EA /* PhotoCreatePlugin.swift in Sources */,
+				7A11E00000000000000000EB /* NativePhotoEditor.swift in Sources */,
 				7A11E00000000000000000B8 /* AppRootViewController.swift in Sources */,
 				7A11E00000000000000000B7 /* PaymentNavigationPlugin.swift in Sources */,
 				7A11E00000000000000000B6 /* GalleryPlugin.swift in Sources */,
