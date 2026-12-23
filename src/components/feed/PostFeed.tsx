@@ -1,5 +1,6 @@
 import { BLANK_IMAGE } from "@/lib/blank-image";
 import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   lazy,
   Suspense,
@@ -21,6 +22,7 @@ import { createPortal } from "react-dom";
 const PostShareSheet = lazy(() =>
   import("@/components/feed/PostShareSheet").then((m) => ({ default: m.PostShareSheet })),
 );
+const CoverPickerSheet = lazy(() => import("@/components/camera/CoverPickerSheet"));
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "framer-motion";
 import {
   Heart,
@@ -292,7 +294,11 @@ async function fetchFeed(scope: FeedScope, viewerId: string | null): Promise<Fee
       (p.post_media ?? []).length > 0
         ? [...p.post_media]
             .sort((a, b) => a.position - b.position)
-            .map((m) => ({ url: m.media_url, type: m.media_type, thumbnail: m.thumbnail_url }))
+            .map((m) => ({
+              url: m.media_url,
+              type: m.media_type,
+              thumbnail: m.position === 0 ? (p.thumbnail_url ?? m.thumbnail_url) : m.thumbnail_url,
+            }))
         : [{ url: p.media_url, type: p.media_type, thumbnail: p.thumbnail_url }],
   }));
 }
@@ -1204,6 +1210,9 @@ function FeedPostCard({
   const [share, setShare] = useState<"never" | "open" | "closed">("never");
   // The caption as last saved from the options sheet (post.caption until then).
   const [caption, setCaption] = useState(post.caption);
+  const [coverOpen, setCoverOpen] = useState(false);
+  const [coverOverride, setCoverOverride] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const { toast: bagToast, showBagToast } = useBagToast();
   const { banner: lockedBanner, showLocked } = useLockedBanner();
   // Local so linking a product updates the chips under the caption straight
@@ -1313,13 +1322,14 @@ function FeedPostCard({
     ro.observe(el);
     return () => ro.disconnect();
   }, [fitContain, railOutside, aspect]);
+  const coverUrl = coverOverride ?? post.thumbnail_url;
   const firstMedia = post.media[0];
   const coverStill =
-    post.thumbnail_url ??
+    coverUrl ??
     firstMedia?.thumbnail ??
     (firstMedia && firstMedia.type !== "video" ? firstMedia.url : null);
   const backdropUrl =
-    post.thumbnail_url ??
+    coverUrl ??
     firstMedia?.thumbnail ??
     (firstMedia && firstMedia.type !== "video" ? firstMedia.url : null) ??
     (isVideo ? null : post.media_url);
@@ -1401,7 +1411,7 @@ function FeedPostCard({
             claimMediaSession(post.id, {
               title: post.audio_attribution ?? post.audio_name ?? "Original sound",
               artist: post.authorDisplayName,
-              artworkUrl: post.thumbnail_url ?? post.media_url,
+              artworkUrl: coverUrl ?? post.media_url,
             });
           })
           .catch(() => setAudioBlocked(true));
@@ -1427,7 +1437,7 @@ function FeedPostCard({
     post.audio_attribution,
     post.audio_name,
     post.authorDisplayName,
-    post.thumbnail_url,
+    coverUrl,
     post.media_url,
   ]);
 
@@ -1582,7 +1592,13 @@ function FeedPostCard({
           ) : null
         ) : isCarousel ? (
           <PostCarousel
-            media={post.media}
+            media={
+              coverOverride
+                ? post.media.map((item, index) =>
+                    index === 0 ? { ...item, thumbnail: coverOverride } : item,
+                  )
+                : post.media
+            }
             fit={mediaFit}
             playing={onScreen && !userPaused}
             tap={tapHandlers}
@@ -1595,7 +1611,7 @@ function FeedPostCard({
             <video
               ref={videoRef}
               src={post.media_url}
-              poster={post.thumbnail_url ?? undefined}
+              poster={coverUrl ?? undefined}
               loop
               muted
               playsInline
@@ -1928,6 +1944,7 @@ function FeedPostCard({
                       if (!res.ok) throw new Error(body.error ?? "Couldn't save the caption");
                       setCaption(next || null);
                     },
+                    editCover: isVideo ? () => setCoverOpen(true) : undefined,
                     linkProducts: () => setLinkOpen(true),
                     deletePost: async () => {
                       const { data, error } = await supabase
@@ -1941,6 +1958,31 @@ function FeedPostCard({
                   }
                 : undefined
             }
+          />
+        </Suspense>
+      )}
+      {isOwnerView && isVideo && coverOpen && (
+        <Suspense fallback={null}>
+          <CoverPickerSheet
+            url={post.media_url}
+            onClose={() => setCoverOpen(false)}
+            onPick={async (blob) => {
+              const { uploadPostPhoto } = await import("@/lib/post-media-upload");
+              const { url } = await uploadPostPhoto(blob, "thumbnail");
+              const res = await authedFetch("/api/posts", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: post.id, thumbnailUrl: url }),
+              });
+              if (!res.ok) {
+                const body = (await res.json().catch(() => ({}))) as { error?: string };
+                throw new Error(body.error ?? "Couldn’t save the cover");
+              }
+              setCoverOverride(url);
+              void queryClient.invalidateQueries({ queryKey: ["profile-posts", post.user_id] });
+              void queryClient.invalidateQueries({ queryKey: ["home-explore-posts"] });
+              setCoverOpen(false);
+            }}
           />
         </Suspense>
       )}
