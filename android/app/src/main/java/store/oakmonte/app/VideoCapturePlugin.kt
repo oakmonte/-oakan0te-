@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
@@ -21,6 +22,7 @@ import com.getcapacitor.annotation.PermissionCallback
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import store.oakmonte.app.VideoCaptureFiles.MAX_CAPTURE_BYTES
 
 @CapacitorPlugin(
     name = "OakmonteVideoCapture",
@@ -29,7 +31,6 @@ import java.util.UUID
 class VideoCapturePlugin : Plugin() {
     @Volatile
     private var activeId: String? = null
-    private val captureDirectory get() = File(context.cacheDir, "video-captures")
 
     @PluginMethod
     fun record(call: PluginCall) {
@@ -57,8 +58,9 @@ class VideoCapturePlugin : Plugin() {
 
     private fun launchCamera(call: PluginCall) {
         val id = activeId ?: return call.reject("This camera request expired.")
-        val output = captureFile(id)
+        val output = VideoCaptureFiles.original(context, id)
         try {
+            val captureDirectory = VideoCaptureFiles.directory(context)
             captureDirectory.mkdirs()
             val expiry = System.currentTimeMillis() - 24 * 60 * 60 * 1000
             captureDirectory.listFiles()?.filter { it.lastModified() < expiry }?.forEach { it.delete() }
@@ -85,7 +87,8 @@ class VideoCapturePlugin : Plugin() {
     private fun cameraResult(call: PluginCall?, result: ActivityResult) {
         bridge.execute {
             val id = activeId ?: return@execute
-            val output = captureFile(id)
+            val output = VideoCaptureFiles.original(context, id)
+            var waitingForTrim = false
             try {
                 if (call == null || result.resultCode != Activity.RESULT_OK) {
                     output.delete()
@@ -112,29 +115,80 @@ class VideoCapturePlugin : Plugin() {
                     }
                 }
                 if (output.length() !in 1L..MAX_CAPTURE_BYTES) throw IOException("Invalid capture size")
-                call.resolve(JSObject().put("video", JSObject()
-                    .put("id", id).put("uri", Uri.fromFile(output).toString())
-                    .put("mimeType", "video/mp4")))
+                if (call.getBoolean("offerTrim", false) == true) {
+                    val trim = Intent(context, VideoTrimActivity::class.java)
+                        .putExtra(VideoTrimActivity.CAPTURE_ID, id)
+                    waitingForTrim = true
+                    bridge.executeOnMainThread {
+                        try {
+                            startActivityForResult(call, trim, "trimResult")
+                        } catch (error: RuntimeException) {
+                            activeId = null
+                            resolveVideo(call, id, output)
+                        }
+                    }
+                } else {
+                    resolveVideo(call, id, output)
+                }
             } catch (error: Exception) {
                 output.delete()
                 call?.reject("Couldn’t read the video. Try recording a shorter clip.")
             } finally {
-                activeId = null
+                if (!waitingForTrim) activeId = null
             }
         }
+    }
+
+    @ActivityCallback
+    private fun trimResult(call: PluginCall?, result: ActivityResult) {
+        bridge.execute {
+            val id = activeId ?: return@execute
+            activeId = null
+            if (call == null) {
+                VideoCaptureFiles.release(context, id)
+                return@execute
+            }
+            val trimmed = VideoCaptureFiles.trimmed(context, id)
+            if (result.resultCode == Activity.RESULT_OK && trimmed.length() in 1L..MAX_CAPTURE_BYTES) {
+                resolveVideo(call, id, trimmed)
+                return@execute
+            }
+            trimmed.delete()
+            val original = VideoCaptureFiles.original(context, id)
+            if (original.length() > 0L) {
+                resolveVideo(call, id, original)
+            } else {
+                call.reject("This recording is no longer available.")
+            }
+        }
+    }
+
+    private fun resolveVideo(call: PluginCall, id: String, file: File) {
+        call.resolve(JSObject().put("video", JSObject()
+            .put("id", id).put("uri", Uri.fromFile(file).toString())
+            .put("mimeType", "video/mp4")))
     }
 
     @PluginMethod
     fun release(call: PluginCall) {
         val id = call.getString("id")
-        if (id != null && ID_PATTERN.matches(id) && id != activeId) captureFile(id).delete()
+        if (id != null && VideoCaptureFiles.isCaptureId(id) && id != activeId) {
+            VideoCaptureFiles.release(context, id)
+        }
         call.resolve()
     }
+}
 
-    private fun captureFile(id: String) = File(captureDirectory, "$id.mp4")
+internal object VideoCaptureFiles {
+    const val MAX_CAPTURE_BYTES = 150L * 1024 * 1024
+    private val idPattern = Regex("[a-f0-9-]{36}")
 
-    private companion object {
-        const val MAX_CAPTURE_BYTES = 150L * 1024 * 1024
-        val ID_PATTERN = Regex("[a-f0-9-]{36}")
+    fun isCaptureId(id: String) = idPattern.matches(id)
+    fun directory(context: Context) = File(context.cacheDir, "video-captures")
+    fun original(context: Context, id: String) = File(directory(context), "$id.mp4")
+    fun trimmed(context: Context, id: String) = File(directory(context), "$id-trim.mp4")
+    fun release(context: Context, id: String) {
+        original(context, id).delete()
+        trimmed(context, id).delete()
     }
 }

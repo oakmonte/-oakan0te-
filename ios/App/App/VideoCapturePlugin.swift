@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 @objc(VideoCapturePlugin)
 public class VideoCapturePlugin: CAPPlugin, CAPBridgedPlugin,
-    UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    UIImagePickerControllerDelegate, UIVideoEditorControllerDelegate, UINavigationControllerDelegate {
     public let identifier = "VideoCapturePlugin"
     public let jsName = "OakmonteVideoCapture"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -14,8 +14,22 @@ public class VideoCapturePlugin: CAPPlugin, CAPBridgedPlugin,
     ]
 
     private var pendingCall: CAPPluginCall?
+    private var trimmingClip: CapturedClip?
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent("video-captures", isDirectory: true)
     private let maxBytes = 150 * 1024 * 1024
+
+    private struct CapturedClip {
+        let id: String
+        let file: URL
+
+        var result: [String: String] {
+            [
+                "id": id,
+                "uri": file.absoluteString,
+                "mimeType": file.pathExtension == "mov" ? "video/quicktime" : "video/mp4",
+            ]
+        }
+    }
 
     @objc func record(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
@@ -71,35 +85,112 @@ public class VideoCapturePlugin: CAPPlugin, CAPBridgedPlugin,
         }
         let id = UUID().uuidString
         let folder = root.appendingPathComponent(id, isDirectory: true)
-        let mp4 = source.pathExtension.lowercased() == "mp4"
-        let output = folder.appendingPathComponent(mp4 ? "capture.mp4" : "capture.mov")
+        let output = outputURL(for: source, in: folder, name: "capture")
         DispatchQueue.global(qos: .userInitiated).async {
             let manager = FileManager.default
-            var copied = false
+            let copy: CapturedClip?
             do {
-                let size = try source.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                if size > 0 && size <= self.maxBytes {
-                    try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-                    try manager.copyItem(at: source, to: output)
-                    copied = true
-                }
+                try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+                try self.copyVideo(source, to: output)
+                copy = CapturedClip(id: id, file: output)
             } catch {
                 try? manager.removeItem(at: folder)
+                copy = nil
             }
-            let succeeded = copied
             DispatchQueue.main.async {
-                self.finish(picker) { call in
-                    if succeeded {
-                        call.resolve(["video": [
-                            "id": id, "uri": output.absoluteString,
-                            "mimeType": mp4 ? "video/mp4" : "video/quicktime",
-                        ]])
-                    } else {
-                        call.reject("Couldn’t read the video. Try recording a shorter clip.")
-                    }
+                if let copy {
+                    self.offerTrim(copy, picker: picker)
+                } else {
+                    self.finish(picker) { $0.reject("Couldn’t read the video. Try recording a shorter clip.") }
                 }
             }
         }
+    }
+
+    private func offerTrim(_ clip: CapturedClip, picker: UIImagePickerController) {
+        guard pendingCall?.getBool("offerTrim") == true,
+              UIVideoEditorController.canEditVideo(atPath: clip.file.path),
+              let host = picker.presentingViewController else {
+            finish(picker) { $0.resolve(["video": clip.result]) }
+            return
+        }
+        let editor = UIVideoEditorController()
+        editor.videoPath = clip.file.path
+        editor.videoMaximumDuration = picker.videoMaximumDuration
+        editor.videoQuality = .typeHigh
+        editor.delegate = self
+        editor.modalPresentationStyle = .fullScreen
+        trimmingClip = clip
+        picker.dismiss(animated: true) {
+            if host.presentedViewController == nil, host.viewIfLoaded?.window != nil {
+                host.present(editor, animated: true)
+            } else {
+                self.completeTrim(clip)
+            }
+        }
+    }
+
+    public func videoEditorController(_ editor: UIVideoEditorController, didSaveEditedVideoToPath path: String) {
+        guard let original = trimmingClip else { return }
+        let source = URL(fileURLWithPath: path)
+        let output = outputURL(for: source, in: original.file.deletingLastPathComponent(), name: "trimmed")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let copied: Bool
+            do {
+                try self.copyVideo(source, to: output)
+                copied = true
+            } catch {
+                try? FileManager.default.removeItem(at: output)
+                copied = false
+            }
+            DispatchQueue.main.async {
+                if copied {
+                    let clip = CapturedClip(id: original.id, file: output)
+                    editor.dismiss(animated: true) { self.completeTrim(clip) }
+                } else {
+                    self.showTrimError(editor)
+                }
+            }
+        }
+    }
+
+    public func videoEditorControllerDidCancel(_ editor: UIVideoEditorController) {
+        guard let original = trimmingClip else { return }
+        editor.dismiss(animated: true) { self.completeTrim(original) }
+    }
+
+    public func videoEditorController(_ editor: UIVideoEditorController, didFailWithError error: Error) {
+        showTrimError(editor)
+    }
+
+    private func showTrimError(_ editor: UIVideoEditorController) {
+        let alert = UIAlertController(
+            title: "Couldn’t export this clip",
+            message: "You can continue editing the original recording.",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Use original", style: .default) { [weak self, weak editor] _ in
+            if let editor { self?.videoEditorControllerDidCancel(editor) }
+        })
+        editor.present(alert, animated: true)
+    }
+
+    private func completeTrim(_ clip: CapturedClip) {
+        trimmingClip = nil
+        let call = pendingCall
+        pendingCall = nil
+        call?.resolve(["video": clip.result])
+    }
+
+    private func outputURL(for source: URL, in folder: URL, name: String) -> URL {
+        let ext = source.pathExtension.lowercased()
+        return folder.appendingPathComponent(name).appendingPathExtension(["mp4", "m4v"].contains(ext) ? ext : "mov")
+    }
+
+    private func copyVideo(_ source: URL, to output: URL) throws {
+        let size = try source.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard (1...maxBytes).contains(size) else { throw CocoaError(.fileReadTooLarge) }
+        try FileManager.default.copyItem(at: source, to: output)
     }
 
     @objc func release(_ call: CAPPluginCall) {

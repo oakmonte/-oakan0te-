@@ -2,14 +2,17 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 
 type NativeVideo = { id: string; uri: string; mimeType: string };
 const camera = registerPlugin<{
-  record(options: { maxSeconds: number }): Promise<{ video?: NativeVideo } | undefined>;
+  record(options: {
+    maxSeconds: number;
+    offerTrim: boolean;
+  }): Promise<{ video?: NativeVideo } | undefined>;
   release(options: { id: string }): Promise<void>;
 }>("OakmonteVideoCapture");
 
 /** A dismissed camera returns null. The editor owns the Blob after the temporary
  * file is removed. Using a file URL keeps video bytes off the plugin bridge. */
 export async function recordNativeVideo(maxSeconds: number, signal: AbortSignal) {
-  const video = (await camera.record({ maxSeconds }))?.video;
+  const video = (await camera.record({ maxSeconds, offerTrim: true }))?.video;
   if (!video) return null;
   try {
     if (signal.aborted) throw new DOMException("Capture cancelled.", "AbortError");
