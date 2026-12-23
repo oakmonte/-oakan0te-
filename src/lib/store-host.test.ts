@@ -58,6 +58,8 @@ describe("isStorePath", () => {
     for (const p of [
       "/",
       "/shop/reazy",
+      "/p/1a2b3c4d",
+      "/buy/1a2b3c4d",
       "/cart",
       "/checkout/cart",
       "/checkout/abc",

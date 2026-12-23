@@ -63,6 +63,7 @@ import { Route as ApiRiderRouteImport } from './routes/api.rider'
 import { Route as ApiSoundFileRouteImport } from './routes/api.sound-file'
 import { Route as ApiSoundsRouteImport } from './routes/api.sounds'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as BuyCodeRouteImport } from './routes/buy.$code'
 import { Route as CheckoutProductIdRouteImport } from './routes/checkout.$productId'
 import { Route as CheckoutCartRouteImport } from './routes/checkout.cart'
 import { Route as ConnectProviderRouteImport } from './routes/connect.$provider'
@@ -78,6 +79,7 @@ import { Route as LearnIndexRouteImport } from './routes/learn.index'
 import { Route as LearnSlugRouteImport } from './routes/learn.$slug'
 import { Route as MessagesChatIdRouteImport } from './routes/messages_.$chatId'
 import { Route as OrderOrderIdRouteImport } from './routes/order.$orderId'
+import { Route as PCodeRouteImport } from './routes/p.$code'
 import { Route as ProfileUsernameRouteImport } from './routes/profile.$username'
 import { Route as RiderIndexRouteImport } from './routes/rider.index'
 import { Route as ShopStoreUsernameRouteImport } from './routes/shop.$storeUsername'
@@ -463,6 +465,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BuyCodeRoute = BuyCodeRouteImport.update({
+  id: '/buy/$code',
+  path: '/buy/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CheckoutProductIdRoute = CheckoutProductIdRouteImport.update({
   id: '/checkout/$productId',
   path: '/checkout/$productId',
@@ -536,6 +543,11 @@ const MessagesChatIdRoute = MessagesChatIdRouteImport.update({
 const OrderOrderIdRoute = OrderOrderIdRouteImport.update({
   id: '/order/$orderId',
   path: '/order/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PCodeRoute = PCodeRouteImport.update({
+  id: '/p/$code',
+  path: '/p/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileUsernameRoute = ProfileUsernameRouteImport.update({
@@ -1171,6 +1183,7 @@ export interface FileRoutesByFullPath {
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/buy/$code': typeof BuyCodeRoute
   '/checkout/$productId': typeof CheckoutProductIdRoute
   '/checkout/cart': typeof CheckoutCartRoute
   '/connect/$provider': typeof ConnectProviderRoute
@@ -1184,6 +1197,7 @@ export interface FileRoutesByFullPath {
   '/learn/$slug': typeof LearnSlugRoute
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
+  '/p/$code': typeof PCodeRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
@@ -1352,6 +1366,7 @@ export interface FileRoutesByTo {
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/buy/$code': typeof BuyCodeRoute
   '/checkout/$productId': typeof CheckoutProductIdRoute
   '/checkout/cart': typeof CheckoutCartRoute
   '/connect/$provider': typeof ConnectProviderRoute
@@ -1364,6 +1379,7 @@ export interface FileRoutesByTo {
   '/learn/$slug': typeof LearnSlugRoute
   '/messages/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
+  '/p/$code': typeof PCodeRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
@@ -1536,6 +1552,7 @@ export interface FileRoutesById {
   '/api/sound-file': typeof ApiSoundFileRoute
   '/api/sounds': typeof ApiSoundsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/buy/$code': typeof BuyCodeRoute
   '/checkout/$productId': typeof CheckoutProductIdRoute
   '/checkout/cart': typeof CheckoutCartRoute
   '/connect/$provider': typeof ConnectProviderRoute
@@ -1549,6 +1566,7 @@ export interface FileRoutesById {
   '/learn/$slug': typeof LearnSlugRoute
   '/messages_/$chatId': typeof MessagesChatIdRoute
   '/order/$orderId': typeof OrderOrderIdRoute
+  '/p/$code': typeof PCodeRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/shop/$storeUsername': typeof ShopStoreUsernameRoute
   '/staff/disputes': typeof StaffDisputesRoute
@@ -1722,6 +1740,7 @@ export interface FileRouteTypes {
     | '/api/sound-file'
     | '/api/sounds'
     | '/auth/callback'
+    | '/buy/$code'
     | '/checkout/$productId'
     | '/checkout/cart'
     | '/connect/$provider'
@@ -1735,6 +1754,7 @@ export interface FileRouteTypes {
     | '/learn/$slug'
     | '/messages/$chatId'
     | '/order/$orderId'
+    | '/p/$code'
     | '/profile/$username'
     | '/shop/$storeUsername'
     | '/staff/disputes'
@@ -1903,6 +1923,7 @@ export interface FileRouteTypes {
     | '/api/sound-file'
     | '/api/sounds'
     | '/auth/callback'
+    | '/buy/$code'
     | '/checkout/$productId'
     | '/checkout/cart'
     | '/connect/$provider'
@@ -1915,6 +1936,7 @@ export interface FileRouteTypes {
     | '/learn/$slug'
     | '/messages/$chatId'
     | '/order/$orderId'
+    | '/p/$code'
     | '/profile/$username'
     | '/shop/$storeUsername'
     | '/staff/disputes'
@@ -2086,6 +2108,7 @@ export interface FileRouteTypes {
     | '/api/sound-file'
     | '/api/sounds'
     | '/auth/callback'
+    | '/buy/$code'
     | '/checkout/$productId'
     | '/checkout/cart'
     | '/connect/$provider'
@@ -2099,6 +2122,7 @@ export interface FileRouteTypes {
     | '/learn/$slug'
     | '/messages_/$chatId'
     | '/order/$orderId'
+    | '/p/$code'
     | '/profile/$username'
     | '/shop/$storeUsername'
     | '/staff/disputes'
@@ -2271,6 +2295,7 @@ export interface RootRouteChildren {
   ApiSoundFileRoute: typeof ApiSoundFileRoute
   ApiSoundsRoute: typeof ApiSoundsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  BuyCodeRoute: typeof BuyCodeRoute
   CheckoutProductIdRoute: typeof CheckoutProductIdRoute
   CheckoutCartRoute: typeof CheckoutCartRoute
   ConnectProviderRoute: typeof ConnectProviderRoute
@@ -2278,6 +2303,7 @@ export interface RootRouteChildren {
   LearnSlugRoute: typeof LearnSlugRoute
   MessagesChatIdRoute: typeof MessagesChatIdRoute
   OrderOrderIdRoute: typeof OrderOrderIdRoute
+  PCodeRoute: typeof PCodeRoute
   ProfileUsernameRoute: typeof ProfileUsernameRoute
   ShopStoreUsernameRoute: typeof ShopStoreUsernameRoute
   StoreProfileStoreUsernameRoute: typeof StoreProfileStoreUsernameRoute
@@ -2721,6 +2747,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/buy/$code': {
+      id: '/buy/$code'
+      path: '/buy/$code'
+      fullPath: '/buy/$code'
+      preLoaderRoute: typeof BuyCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/checkout/$productId': {
       id: '/checkout/$productId'
       path: '/checkout/$productId'
@@ -2824,6 +2857,13 @@ declare module '@tanstack/react-router' {
       path: '/order/$orderId'
       fullPath: '/order/$orderId'
       preLoaderRoute: typeof OrderOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p/$code': {
+      id: '/p/$code'
+      path: '/p/$code'
+      fullPath: '/p/$code'
+      preLoaderRoute: typeof PCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile/$username': {
@@ -3910,6 +3950,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSoundFileRoute: ApiSoundFileRoute,
   ApiSoundsRoute: ApiSoundsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  BuyCodeRoute: BuyCodeRoute,
   CheckoutProductIdRoute: CheckoutProductIdRoute,
   CheckoutCartRoute: CheckoutCartRoute,
   ConnectProviderRoute: ConnectProviderRoute,
@@ -3917,6 +3958,7 @@ const rootRouteChildren: RootRouteChildren = {
   LearnSlugRoute: LearnSlugRoute,
   MessagesChatIdRoute: MessagesChatIdRoute,
   OrderOrderIdRoute: OrderOrderIdRoute,
+  PCodeRoute: PCodeRoute,
   ProfileUsernameRoute: ProfileUsernameRoute,
   ShopStoreUsernameRoute: ShopStoreUsernameRoute,
   StoreProfileStoreUsernameRoute: StoreProfileStoreUsernameRoute,

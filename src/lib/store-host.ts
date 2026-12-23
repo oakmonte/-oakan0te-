@@ -139,6 +139,9 @@ export function shareableStoreUrl(handle?: string | null): string {
  *  /api, server functions and the analytics relay pass untouched. */
 const BUYER_PREFIXES = [
   "/shop/",
+  // Short product links (product-link.ts).
+  "/p/",
+  "/buy/",
   "/checkout/",
   "/order/",
   "/api/",
