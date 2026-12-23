@@ -45,6 +45,7 @@ import {
 } from "@/lib/necessities";
 import { PricingSheet } from "@/components/product-form/PricingSheet";
 import { InventorySection } from "@/components/product-form/InventorySection";
+import { DeliveryWeightRow } from "@/components/product-form/DeliveryWeightRow";
 import { InventorySheet, type InventoryValues } from "@/components/product-form/InventorySheet";
 import { CategoryPicker } from "@/components/product-form/CategoryPicker";
 import {
@@ -1264,6 +1265,17 @@ function EditProduct() {
                 />
               )
             )}
+          </div>
+        )}
+        {!NECESSITIES_ENABLED && kind === "regular" && (
+          <div className="mx-4 mt-4 rounded-3xl border border-gray-300 bg-white overflow-hidden">
+            <DeliveryWeightRow
+              grams={regularWeightGrams}
+              onChange={setRegularWeightGrams}
+              categoryName={productTypeForPath(categoryPath)}
+              title={title}
+              estimate={regularWeightEstimate}
+            />
           </div>
         )}
 

@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { createMyAnonClient } from "@/lib/integrations/my-supabase/client";
 import { packageItems, priceLines, type OrderLine, type PricedLine } from "@/lib/order-lines";
+import { FALLBACK_WEIGHT_GRAMS } from "@/lib/typical-weight";
 import { dropLocks, type DropLock } from "@/lib/drop-lock";
 import { isBookingClaim, isUnconfirmedBooking } from "@/lib/booking-claim";
 import { courierContactFrom, type CourierContact } from "@/lib/courier-contact";
@@ -21,7 +22,9 @@ import {
 
 const publicCatalogue = createMyAnonClient();
 const BASE = "https://api.shipbubble.com/v1";
-const DEFAULT_WEIGHT_KG = 0.5;
+/** Only for an order placed before pieces carried a typical weight
+ *  (typical-weight.ts): priceLines gives every new one a weight. */
+const DEFAULT_WEIGHT_KG = FALLBACK_WEIGHT_GRAMS / 1000;
 // Boxed clothing; a per-seller package size comes with the shipping settings.
 const DEFAULT_BOX_CM = { length: 30, width: 25, height: 10 };
 
@@ -146,7 +149,7 @@ export async function fetchRates(input: RatesInput): Promise<{
   const { data: products, error: catalogueError } = await publicCatalogue
     .from("products")
     .select(
-      "id, title, store_id, status, product_variants(id, price, weight_grams, option1_value, option2_value, option3_value, main_image_url, stock_qty, continue_selling_out_of_stock)",
+      "id, title, product_type, store_id, status, product_variants(id, price, weight_grams, option1_value, option2_value, option3_value, main_image_url, stock_qty, continue_selling_out_of_stock)",
     )
     .in("id", [...new Set(lines.map((l) => l.productId))])
     .eq("status", "active");

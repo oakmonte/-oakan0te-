@@ -6,8 +6,8 @@
 // a draft already carries -- flip a flag to true and it's back on both the
 // new and edit product pages, nothing else to undo.
 //
-// With Necessities off, a single-variant product's weight isn't asked for:
-// delivery is priced at the shipping default (0.5 kg, shipping.server.ts).
-// Variant products still set weight on the last variant page.
+// With Necessities off, a single-variant product's weight is its own optional
+// row (DeliveryWeightRow); variant products set it on the last variant page.
+// Left empty, delivery uses the category's typical weight (typical-weight.ts).
 export const NECESSITIES_ENABLED = false;
 export const TAGS_ENABLED = false;

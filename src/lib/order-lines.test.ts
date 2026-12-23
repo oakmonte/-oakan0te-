@@ -190,7 +190,7 @@ describe("priceLines", () => {
         imageUrl: "https://img/v1.jpg",
         unitPrice: 15500.5,
         quantity: 1,
-        weightGrams: null,
+        weightGrams: 400, // No weight set: a skirt's typical one.
         stock: 5,
       },
     ]);
@@ -316,11 +316,18 @@ describe("packageItems", () => {
     ]);
   });
 
-  test("an unweighed variant uses the default weight", () => {
-    const rows = [productRow({ product_variants: [variant({ weight_grams: null })] })];
+  test("an unweighed variant uses its category's typical weight", () => {
+    const rows = [
+      productRow({
+        product_type: "Sneakers",
+        product_variants: [variant({ weight_grams: null })],
+      }),
+    ];
     const r = priceLines([{ productId: "p1", variantId: null, quantity: 1 }], rows, true);
     if (!r.ok) throw new Error("expected priced lines");
-    expect(packageItems(r.items, 0.5)[0].unit_weight).toBe("0.5");
+    expect(packageItems(r.items, 0.5)[0].unit_weight).toBe("1.3");
+    // An order placed before that has none recorded, and keeps the old default.
+    expect(packageItems([{ ...r.items[0], weightGrams: null }], 0.5)[0].unit_weight).toBe("0.5");
   });
 });
 

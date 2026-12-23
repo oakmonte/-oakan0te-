@@ -3,6 +3,8 @@
 // every rule that decides what a buyer is charged for can be unit-tested
 // directly. The server reads the rows; this file decides what they mean.
 
+import { deliveryWeightGrams } from "./typical-weight";
+
 /** Most units of one variant a single order line can carry. A guard against a
  *  typo or a tampered request, not a stock rule: stock is checked separately. */
 export const MAX_LINE_QTY = 20;
@@ -136,6 +138,8 @@ export type VariantRow = {
 export type ProductRow = {
   id: string;
   title: string | null;
+  /** The category, for a typical weight when the seller gave none. */
+  product_type?: string | null;
   store_id: string;
   product_variants: VariantRow[] | null;
 };
@@ -218,7 +222,9 @@ export function priceLines(
       imageUrl: variant.main_image_url ?? null,
       unitPrice: variant.price,
       quantity: line.quantity,
-      weightGrams: variant.weight_grams ?? null,
+      // Resolved here, once: the quote, the order's own record and a later
+      // re-quote (requoteCourierForOrder) then all carry the same weight.
+      weightGrams: deliveryWeightGrams(variant.weight_grams, product.product_type, product.title),
       stock: stockCeiling(variant),
     });
   }

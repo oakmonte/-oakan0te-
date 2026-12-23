@@ -3,6 +3,7 @@ import { PageSheet } from "@/components/PageSheet";
 import { X } from "lucide-react";
 import type { WeightEstimate } from "@/lib/weight-estimate";
 import { NECESSITIES_ENABLED } from "@/lib/product-form-flags";
+import { formatGrams, WEIGHT_PRESETS } from "@/lib/typical-weight";
 
 /** Per-SKU shipping weight editor -- same split as InventorySheet (a
  *  "regular" product's single implicit variant vs. each row in the variant
@@ -70,7 +71,7 @@ export function WeightSheet({
 
       <div className="flex-1 px-4 py-5">
         <p className="text-xs text-gray-400 mb-3">
-          How much this item weighs on its own, for shipping — not the box or packaging.
+          How much one weighs, packed to send. Couriers price delivery by it.
         </p>
         <div className="flex items-center gap-2 border border-gray-500 rounded-xl px-4 py-4 focus-within:border-gray-800">
           <input
@@ -83,6 +84,28 @@ export function WeightSheet({
             className="flex-1 text-2xl font-semibold text-gray-900 outline-none min-w-0"
           />
           <span className="text-sm text-gray-400">g</span>
+        </div>
+        <p className="mt-5 text-[13px] text-gray-500">No scale? Pick the closest:</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {WEIGHT_PRESETS.map((p) => {
+            const picked = value === String(p.grams);
+            return (
+              <button
+                key={p.label}
+                type="button"
+                aria-pressed={picked}
+                onClick={() => setValue(String(p.grams))}
+                className={`min-h-11 rounded-full border px-4 text-[14px] oak-motion-control ${
+                  picked ? "border-black bg-black text-white" : "border-gray-400 text-gray-900"
+                }`}
+              >
+                {p.label}{" "}
+                <span className={picked ? "text-white/70" : "text-gray-400"}>
+                  {formatGrams(p.grams)}
+                </span>
+              </button>
+            );
+          })}
         </div>
         {/* Estimates from the size chart and material, both parked with the
             rest of Necessities (NECESSITIES_ENABLED, see PARKED.md). */}
@@ -102,7 +125,7 @@ export function WeightSheet({
             )}
           </>
         )}
-        {isEstimate && (
+        {NECESSITIES_ENABLED && isEstimate && (
           <p className="text-xs text-gray-400 mt-2">
             Estimated from this size's measurements and material — a rough starting figure, not a
             weighed one. Edit if it's off.
