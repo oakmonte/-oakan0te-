@@ -45,6 +45,11 @@ export type InstagramPost = {
   caption: string;
   image: string | null;
   products: ReplyProduct[];
+  /** Already brought into the store's feed. */
+  inFeed: boolean;
+  /** False when Instagram won't hand the video over: it keeps back any that
+   *  use music from its own library, even from the person who posted it. */
+  shareable: boolean;
 };
 
 /** Lower case, no accents, words separated by single spaces. */

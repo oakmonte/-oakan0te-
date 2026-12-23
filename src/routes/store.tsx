@@ -87,7 +87,7 @@ const NAV_ITEMS = [
   { label: "Finance", to: "/store/finance", icon: Wallet },
   { label: "Domain", to: "/store/domain", icon: Globe },
   ...(INSTAGRAM_REPLIES_ENABLED
-    ? [{ label: "Instagram replies", to: "/store/instagram", icon: MessageCircleReply } as const]
+    ? [{ label: "Instagram", to: "/store/instagram", icon: MessageCircleReply } as const]
     : []),
   { label: "Invite sellers", to: "/store/invite", icon: Gift },
   { label: "Settings", to: "/settings", icon: Settings },

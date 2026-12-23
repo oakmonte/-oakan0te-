@@ -37,6 +37,12 @@ export const PROFILE_SEARCH_ENABLED = false;
  *  at /store/instagram either way; POSTPONED.md has what Meta needs. */
 export const INSTAGRAM_REPLIES_ENABLED = false;
 
+/** Connecting Bumpa with an API key on the import page. Off: Bumpa's names for
+ *  a product's fields were never checked against a real account, so the import
+ *  worker only does a practice run and adds nothing (its
+ *  DEFAULT_TO_DRY_RUN). Until then sellers upload the file Bumpa exports. */
+export const BUMPA_API_IMPORT_ENABLED: boolean = false;
+
 /** A small note under a chat message from the other side that steers the
  *  sale off Oakmonte ("pay me directly", "check my bio"): "Payments made
  *  outside Oakmonte aren't protected." Same check the server flags with

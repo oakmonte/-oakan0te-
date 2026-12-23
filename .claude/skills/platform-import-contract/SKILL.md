@@ -38,7 +38,8 @@ would be a second place to get that wrong.
 `bumpa-api/map.js` reads every field through a list of candidate spellings, and
 `bumpa-api/job.js` therefore **defaults to a dry run** that reports the
 payload's real key names without writing. Set `metadata.live = true` to import
-for real, and flip `DEFAULT_TO_DRY_RUN` once the mapping is checked.
+for real, and flip `DEFAULT_TO_DRY_RUN` once the mapping is checked. Until then the app doesn't
+offer it (`BUMPA_API_IMPORT_ENABLED` in `features.ts`): sellers upload the CSV Bumpa exports.
 
 Credential-based pulls are enqueued by `api.import.start.ts` in the app; CSV
 uploads by `api.import.csv.ts`. Neither ever sends a token to the browser — the
@@ -99,8 +100,10 @@ reason `products.is_complete` exists. Don't reject such rows and don't invent pl
 Those two are independent. A seller looking at the products list needs to be able to tell "I haven't
 published this yet" from "this can't be published yet", and collapsing them destroys that.
 
-Instagram is the extreme case: `ig_posts` / `ig_post_files` hold captions and media with no commerce
-fields at all. Treat an IG import as seeding a draft the seller finishes, not as producing a listing.
+Instagram never produces products: a post has no price, size or stock. The seller picks posts on
+`/store/instagram` and the app itself copies them into the store's feed as ordinary posts
+(`src/lib/instagram-feed.server.ts`). The worker's `instagram` handler and `ig_posts` /
+`ig_post_files` are unused: nothing queues that job, and it calls a host our tokens don't work on.
 
 ## The import_jobs lifecycle
 

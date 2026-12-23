@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireStoreOwner } from "@/lib/server-auth";
+import { BUMPA_API_IMPORT_ENABLED } from "@/lib/features";
 import type { Json } from "@/lib/integrations/my-supabase/types";
 
 /**
@@ -48,6 +49,14 @@ export const Route = createFileRoute("/api/import/start")({
           return Response.json(
             { error: `platform must be one of: ${[...ALLOWED_PLATFORMS].join(", ")}` },
             { status: 400 },
+          );
+        }
+
+        // It would only be a practice run: "finished", with nothing added.
+        if (platform === "bumpa-api" && !BUMPA_API_IMPORT_ENABLED) {
+          return Response.json(
+            { error: "Upload the file you export from Bumpa instead." },
+            { status: 409 },
           );
         }
 

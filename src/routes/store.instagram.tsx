@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ImageOff, Plus, X } from "lucide-react";
+import { Check, ImageOff, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import type { TaggedProduct } from "@/components/feed/PostFeed";
 import { LinkProductsSheet } from "@/components/feed/LinkProductsSheet";
@@ -21,8 +21,9 @@ import { isNativeApp } from "@/lib/native/platform";
 import { shortProductUrl } from "@/lib/product-link";
 import { storefrontUrl } from "@/lib/store-host";
 
-// Instagram replies: a comment asking about a product gets its link in the
-// commenter's DMs (lib/instagram-replies.ts).
+// Instagram: a comment asking about a product gets its link in the commenter's
+// DMs (lib/instagram-replies.ts), and posts can be brought into the store's
+// feed (lib/instagram-feed.server.ts).
 export const Route = createFileRoute("/store/instagram")({
   validateSearch: (search: Record<string, unknown>): { connected?: true; error?: string } => ({
     ...(search.connected === true ? { connected: true as const } : {}),
@@ -77,7 +78,7 @@ function InstagramRepliesPage() {
     try {
       const { url } = await send<{ url: string }>("/api/instagram/connect", {
         method: "POST",
-        body: { storeId, app: isNativeApp(), purpose: "replies" },
+        body: { storeId, app: isNativeApp() },
       });
       if (!isNativeApp()) {
         window.location.href = url;
@@ -97,10 +98,11 @@ function InstagramRepliesPage() {
     <DesktopPanel>
       <div className="flex flex-col gap-6 px-4 py-6 font-normal md:px-0 md:pt-0">
         <div>
-          <h1 className="text-lg font-semibold text-sd-ink">Instagram replies</h1>
+          <h1 className="text-lg font-semibold text-sd-ink">Instagram</h1>
           <p className="mt-1 text-sm leading-relaxed text-sd-ink-muted">
             When someone comments something like &ldquo;price?&rdquo; on your Instagram post, we
-            message them the product&apos;s link straight away.
+            message them the product&apos;s link straight away. You can also bring your posts into
+            your store&apos;s feed.
           </p>
         </div>
 
@@ -338,12 +340,19 @@ function ReplyForm({
 
 type PostsPage = { username: string | null; posts: InstagramPost[]; next: string | null };
 
+const problemText = (n: number, why: string) =>
+  `${n === 1 ? "1 post" : `${n} posts`} not added: ${why}`;
+
 function Posts() {
   const [page, setPage] = useState<PostsPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [picked, setPicked] = useState<TaggedProduct[]>([]);
+  // Picking posts for the feed: null when not picking.
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  const [adding, setAdding] = useState<{ at: number; of: number } | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
   const alive = useRef(true);
 
   const load = useCallback(async () => {
@@ -375,6 +384,51 @@ function Posts() {
       toast.error(said(err));
     }
     setLoadingMore(false);
+  }
+
+  // One request per post, so a big pick can't outlast a request, and what's
+  // already across stays if the page is closed halfway.
+  async function addToFeed() {
+    if (!chosen?.length) return;
+    setNotes([]);
+    let added = 0;
+    let left = 0;
+    const missed = new Map<string, string[]>();
+    for (const [i, postId] of chosen.entries()) {
+      if (!alive.current) return;
+      setAdding({ at: i + 1, of: chosen.length });
+      try {
+        const done = await send<{ left: number }>("/api/store/instagram/posts", {
+          method: "POST",
+          body: { postId },
+        });
+        added++;
+        left += done.left;
+        setPage(
+          (p) =>
+            p && {
+              ...p,
+              posts: p.posts.map((x) => (x.id === postId ? { ...x, inFeed: true } : x)),
+            },
+        );
+      } catch (err) {
+        missed.set(said(err), [...(missed.get(said(err)) ?? []), postId]);
+      }
+    }
+    if (!alive.current) return;
+    const stillPicked = [...missed.values()].flat();
+    setNotes([
+      ...[...missed].map(([why, ids]) => problemText(ids.length, why)),
+      ...(left > 0
+        ? [
+            `${left === 1 ? "1 video" : `${left} videos`} inside an album didn't come: Instagram doesn't share videos that use its music.`,
+          ]
+        : []),
+    ]);
+    if (added > 0)
+      toast(added === 1 ? "1 post is in your feed" : `${added} posts are in your feed`);
+    setAdding(null);
+    setChosen(stillPicked.length > 0 ? stillPicked : null);
   }
 
   function choose(next: TaggedProduct[]) {
@@ -415,9 +469,79 @@ function Posts() {
         Your posts{page?.username ? ` · @${page.username}` : ""}
       </h2>
       <p className="mt-1 text-[14px] leading-snug text-sd-ink-muted">
-        Tap a post and pick what it&apos;s selling. A post with nothing picked sends your
-        store&apos;s link.
+        {chosen
+          ? "Tap the posts to add. Any products you picked for a post come with it."
+          : "Tap a post and pick what it's selling. A post with nothing picked sends your store's link."}
       </p>
+      {page && page.posts.length > 0 && (
+        <div
+          className={
+            chosen
+              ? "sticky top-14 z-20 -mx-4 flex gap-2 bg-sd-bg px-4 py-3 md:mx-0 md:px-0"
+              : "py-3"
+          }
+        >
+          {chosen ? (
+            <>
+              <button
+                type="button"
+                disabled={!!adding || chosen.length === 0}
+                onClick={() => void addToFeed()}
+                className={`${PRIMARY} min-w-0 flex-1`}
+              >
+                {adding
+                  ? `Adding ${adding.at} of ${adding.of}…`
+                  : chosen.length === 0
+                    ? "Pick posts to add"
+                    : chosen.length === 1
+                      ? "Add 1 post"
+                      : `Add ${chosen.length} posts`}
+              </button>
+              {!adding && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChosen(null);
+                    setNotes([]);
+                  }}
+                  className="h-12 shrink-0 rounded-full bg-sd-soft px-5 text-[14.5px] font-semibold text-sd-ink"
+                >
+                  Cancel
+                </button>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setNotes([]);
+                setChosen([]);
+              }}
+              className="h-12 w-full rounded-full border border-sd-line text-[14.5px] font-semibold text-sd-ink md:w-auto md:px-6"
+            >
+              Add posts to my feed
+            </button>
+          )}
+        </div>
+      )}
+      {chosen && !adding && page?.posts.some((p) => !p.shareable && !p.inFeed) && (
+        <p className="pb-3 text-[13px] leading-snug text-sd-ink-muted">
+          Instagram doesn&apos;t share videos that use its music. For those, upload the video to
+          your feed yourself.
+        </p>
+      )}
+      {adding && (
+        <p className="pb-3 text-[13px] text-sd-ink-muted">
+          Keep this page open. Videos can take a minute each.
+        </p>
+      )}
+      {notes.length > 0 && (
+        <ul role="alert" className="space-y-1 pb-3 text-[14px] leading-snug text-sd-danger-ink">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
       {failed ? (
         <button
           type="button"
@@ -432,45 +556,27 @@ function Posts() {
         <p className="mt-3 text-[14px] text-sd-ink">Nothing posted on this account yet.</p>
       ) : (
         <>
-          <ul className="mt-3 grid grid-cols-3 gap-1.5 md:grid-cols-6">
+          <ul className="grid grid-cols-3 gap-1.5 md:grid-cols-6">
             {page.posts.map((post) => (
               <li key={post.id}>
-                <button
-                  type="button"
-                  onClick={() => {
+                <PostTile
+                  post={post}
+                  picking={chosen !== null}
+                  picked={!!chosen?.includes(post.id)}
+                  busy={!!adding}
+                  onTap={() => {
+                    if (chosen) {
+                      setChosen(
+                        chosen.includes(post.id)
+                          ? chosen.filter((id) => id !== post.id)
+                          : [...chosen, post.id],
+                      );
+                      return;
+                    }
                     setPicked(post.products);
                     setOpenId(post.id);
                   }}
-                  className="block w-full text-left"
-                >
-                  <span className="relative block aspect-[4/5] overflow-hidden rounded-xl bg-sd-soft">
-                    {post.image ? (
-                      <img
-                        src={post.image}
-                        alt={post.caption || "Instagram post"}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <ImageOff
-                        size={22}
-                        aria-label={post.caption || "Instagram post"}
-                        className="absolute inset-0 m-auto text-sd-ink-muted"
-                      />
-                    )}
-                  </span>
-                  <span
-                    className={`mt-1 block truncate pb-1.5 text-[12.5px] ${
-                      post.products.length > 0 ? "font-semibold text-sd-ink" : "text-sd-ink-muted"
-                    }`}
-                  >
-                    {post.products.length === 0
-                      ? "Pick products"
-                      : post.products.length === 1
-                        ? post.products[0].title
-                        : `${post.products.length} products`}
-                  </span>
-                </button>
+                />
               </li>
             ))}
           </ul>
@@ -494,5 +600,79 @@ function Posts() {
         onChange={choose}
       />
     </section>
+  );
+}
+
+function PostTile({
+  post,
+  picking,
+  picked,
+  busy,
+  onTap,
+}: {
+  post: InstagramPost;
+  /** Choosing posts for the feed, rather than a post's products. */
+  picking: boolean;
+  picked: boolean;
+  busy: boolean;
+  onTap: () => void;
+}) {
+  const unavailable = picking && (post.inFeed || !post.shareable);
+  const label = !picking
+    ? post.products.length === 0
+      ? "Pick products"
+      : post.products.length === 1
+        ? post.products[0].title
+        : `${post.products.length} products`
+    : post.inFeed
+      ? "In your feed"
+      : !post.shareable
+        ? "Instagram music"
+        : picked
+          ? "Picked"
+          : "Add";
+  return (
+    <button
+      type="button"
+      aria-pressed={picking ? picked : undefined}
+      disabled={busy || unavailable}
+      onClick={onTap}
+      className="block w-full text-left"
+    >
+      <span
+        className={`relative block aspect-[4/5] overflow-hidden rounded-xl bg-sd-soft ${
+          picked ? "ring-2 ring-sd-accent ring-offset-2 ring-offset-sd-bg" : ""
+        }`}
+      >
+        {post.image ? (
+          <img
+            src={post.image}
+            alt={post.caption || "Instagram post"}
+            loading="lazy"
+            className={`h-full w-full object-cover ${unavailable ? "opacity-40" : ""}`}
+          />
+        ) : (
+          <ImageOff
+            size={22}
+            aria-label={post.caption || "Instagram post"}
+            className="absolute inset-0 m-auto text-sd-ink-muted"
+          />
+        )}
+        {picked && (
+          <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-sd-accent text-sd-on-accent">
+            <Check size={15} strokeWidth={3} />
+          </span>
+        )}
+      </span>
+      <span
+        className={`mt-1 block truncate pb-1.5 text-[12.5px] ${
+          picked || (!picking && post.products.length > 0)
+            ? "font-semibold text-sd-ink"
+            : "text-sd-ink-muted"
+        }`}
+      >
+        {label}
+      </span>
+    </button>
   );
 }

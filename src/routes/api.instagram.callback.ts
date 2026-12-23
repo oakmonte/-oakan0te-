@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { encryptField, fieldContext } from "@/lib/field-encryption.server";
-import { GRAPH_BASE, GRAPH_HOST } from "@/lib/instagram-graph";
+import { GRAPH_BASE } from "@/lib/instagram-graph";
 import { verifyConnectState } from "@/lib/connect-state.server";
 import { requireStoreOwner } from "@/lib/server-auth";
 
@@ -12,17 +12,10 @@ import { requireStoreOwner } from "@/lib/server-auth";
  * with the seller signed in, does the work -- only when the caller is the
  * seller the state names and still owns the store (connect-state.server.ts).
  *
- * The POST exchanges the code for a token, upgrades it to a long-lived one,
- * stores it, and enqueues an import job. It deliberately does NOT pull any
- * media. A seller connecting for auto-replies (state.purpose) gets no import
- * job, and goes back to that page.
- *
- * The previous implementation (oakmonte-backend/ig-mmu/ig-server.js) downloaded
- * every post and uploaded it to Bunny inside this request. That fails two ways:
- * the short-lived token expires in an hour, and a seller with a few hundred
- * posts sits on a hanging redirect for minutes with no progress and no way to
- * retry. Handing the work to import_jobs makes the redirect instant and the
- * work resumable.
+ * The POST exchanges the code for a token, upgrades it to a long-lived one and
+ * stores it. It pulls no media: a request that waits on a few hundred posts
+ * hangs for minutes. The seller picks posts for their feed afterwards, on
+ * /store/instagram (lib/instagram-feed.server.ts).
  */
 /**
  * Which Instagram account did the seller connect? Unified login's token can
@@ -64,13 +57,8 @@ function done(path: string) {
   return Response.json({ redirect: path });
 }
 
-/** Where the seller started, with why it didn't work. */
-const failTo = (replies: boolean) => (reason: string) =>
-  done(
-    replies
-      ? `/store/instagram?error=${encodeURIComponent(reason)}`
-      : `/store/products?instagram=error&reason=${encodeURIComponent(reason)}`,
-  );
+/** Back to the page that offers the connect, with why it didn't work. */
+const fail = (reason: string) => done(`/store/instagram?error=${encodeURIComponent(reason)}`);
 
 export const Route = createFileRoute("/api/instagram/callback")({
   server: {
@@ -96,11 +84,8 @@ export const Route = createFileRoute("/api/instagram/callback")({
         const code = params.get("code");
         const error = params.get("error");
         const errorDescription = params.get("error_description");
-        // Our state: who started this, for which store, and from which page.
+        // Our state: who started this, for which store.
         const state = await verifyConnectState(params.get("state"), "instagram");
-        const forReplies = state?.purpose === "replies";
-        // An attempt we can't read came from the only page that offers this.
-        const fail = failTo(state?.purpose !== "import");
 
         // The seller pressed Cancel on Instagram's consent screen.
         if (error) {
@@ -155,7 +140,7 @@ export const Route = createFileRoute("/api/instagram/callback")({
         // ---- upgrade a short-lived token -----------------------------------
         // Unified login often returns a token that never expires (no
         // expires_in). When it is short-lived (hours), swap it for a ~60-day
-        // one: the worker's media pull runs later and re-runs weeks later.
+        // one: replies and the feed picker use it for as long as they stay connected.
         if (expiresIn !== null && expiresIn < 24 * 60 * 60) {
           const longLivedRes = await fetch(
             `${GRAPH_BASE}/oauth/access_token?${new URLSearchParams({
@@ -173,7 +158,8 @@ export const Route = createFileRoute("/api/instagram/callback")({
             accessToken = longLived.access_token;
             expiresIn = longLived.expires_in ?? null;
           } else {
-            // Not fatal: the short-lived token still covers an import queued now.
+            // Not fatal: it works for now, and the page asks to connect again
+            // when it stops.
             console.warn("Instagram long-lived exchange failed", longLivedRes.status, longLived);
           }
         }
@@ -215,37 +201,9 @@ export const Route = createFileRoute("/api/instagram/callback")({
           return fail("could not save the Instagram connection");
         }
 
-        if (forReplies) {
-          const { repliesReconnected } = await import("@/lib/instagram-replies.server");
-          await repliesReconnected(storeId);
-          return done("/store/instagram?connected=true");
-        }
-
-        // ---- enqueue the media pull ---------------------------------------
-        const jobPayload = {
-          store_id: storeId,
-          platform: "instagram",
-          status: "pending",
-          // Unified login tokens only work on graph.facebook.com; the worker
-          // must call that host (not graph.instagram.com) with this token.
-          metadata: { graph_host: GRAPH_HOST },
-        };
-
-        const { data: job, error: jobError } = await supabase
-          .from("import_jobs")
-          .insert(jobPayload)
-          .select("id")
-          .single();
-
-        if (jobError) {
-          // The connection itself succeeded, so say so rather than implying
-          // the whole thing failed — the seller can trigger an import again
-          // without reconnecting.
-          console.error("Failed to enqueue Instagram import:", jobError.message);
-          return done("/store/products?instagram=connected&import=failed");
-        }
-
-        return done(`/store/products?instagram=connected&job=${job.id}`);
+        const { repliesReconnected } = await import("@/lib/instagram-replies.server");
+        await repliesReconnected(storeId);
+        return done("/store/instagram?connected=true");
       },
     },
   },

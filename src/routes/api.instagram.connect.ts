@@ -8,8 +8,7 @@ import { signConnectState } from "@/lib/connect-state.server";
  *
  * This lives here rather than in the import worker for the same reason the
  * Shopify routes do — it is two fast HTTP calls next to a session, and Render
- * is a background worker with no public URL. The worker only picks up the slow
- * media pull afterwards, via import_jobs.
+ * is a background worker with no public URL.
  *
  * State names this seller and store, signed (connect-state.server.ts); the
  * connection is only made by a signed-in POST from that same seller
@@ -27,7 +26,7 @@ export const Route = createFileRoute("/api/instagram/connect")({
       // navigates to the returned `url`.
 
       POST: async ({ request }: { request: Request }) => {
-        let body: { storeId?: string; app?: boolean; purpose?: string };
+        let body: { storeId?: string; app?: boolean };
         try {
           body = await request.json();
         } catch {
@@ -54,7 +53,6 @@ export const Route = createFileRoute("/api/instagram/connect")({
             storeId,
             userId: owns.value.user.id,
             app: body.app === true,
-            purpose: body.purpose === "replies" ? "replies" : "import",
           });
         } catch (err) {
           console.error("Instagram connect: could not sign state", err);

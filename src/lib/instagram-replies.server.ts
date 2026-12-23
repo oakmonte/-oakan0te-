@@ -9,10 +9,15 @@
 // business may send someone who hasn't written to it.
 
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchLinkedProduct } from "@/components/store-themes/storefront-catalog";
-import { decryptField, fieldContext } from "./field-encryption.server";
-import { GRAPH_BASE } from "./instagram-graph";
+import {
+  connectionFor,
+  db,
+  graph,
+  markReconnect,
+  type Connection,
+} from "./instagram-connection.server";
+import { inFeed } from "./instagram-feed.server";
 import {
   asksAboutProduct,
   DEFAULT_KEYWORDS,
@@ -30,11 +35,6 @@ import { supabaseAdmin } from "./integrations/my-supabase/client.server";
 import { shortProductUrl } from "./product-link";
 import { storefrontUrl } from "./store-host";
 
-// The three tables of 20261223200000_instagram_auto_replies.sql aren't in the
-// generated types until it's applied and they're regenerated; then this can be
-// supabaseAdmin itself.
-const db = supabaseAdmin as unknown as SupabaseClient;
-
 /** Meta signs the raw body with HMAC-SHA256 keyed by the app secret, in
  *  X-Hub-Signature-256 as "sha256=<hex>". Compared in constant time. */
 export function verifyMetaSignature(raw: string, header: string | null, secret: string): boolean {
@@ -43,57 +43,6 @@ export function verifyMetaSignature(raw: string, header: string | null, secret: 
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(header, "utf8");
   return a.length === b.length && timingSafeEqual(a, b);
-}
-
-// ---- Meta -------------------------------------------------------------------
-
-type GraphError = { code?: number; error_subcode?: number; is_transient?: boolean };
-type GraphResult =
-  | { ok: true; body: Record<string, unknown> }
-  | { ok: false; status: number; error: GraphError | null };
-
-/** One Graph call. The token goes in a header, so it's never in a logged URL.
- *  A call that never got an answer counts as a 503. */
-async function graph(
-  token: string,
-  path: string,
-  init: { method?: string; json?: unknown } = {},
-): Promise<GraphResult> {
-  try {
-    const res = await fetch(`${GRAPH_BASE}${path}`, {
-      method: init.method ?? "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(init.json ? { "Content-Type": "application/json" } : {}),
-      },
-      body: init.json ? JSON.stringify(init.json) : undefined,
-      signal: AbortSignal.timeout(10_000),
-    });
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (res.ok) return { ok: true, body };
-    return { ok: false, status: res.status, error: (body.error as GraphError) ?? null };
-  } catch {
-    return { ok: false, status: 503, error: null };
-  }
-}
-
-type Connection = { accountId: string; token: string };
-
-async function connectionFor(storeId: string): Promise<Connection | null> {
-  const { data, error } = await supabaseAdmin
-    .from("store_credentials")
-    .select("instagram_user_id, instagram_access_token")
-    .eq("store_id", storeId)
-    .maybeSingle();
-  if (error) throw new Error(`instagram connection: ${error.message}`);
-  if (!data?.instagram_user_id || !data.instagram_access_token) return null;
-  return {
-    accountId: data.instagram_user_id,
-    token: await decryptField(
-      data.instagram_access_token,
-      fieldContext.instagramAccessToken(storeId),
-    ),
-  };
 }
 
 /** Starts or stops Meta sending us this account's comments. */
@@ -276,10 +225,8 @@ export async function instagramPosts(
   };
   const rows = (media.body.data as Media[] | undefined) ?? [];
   const paging = media.body.paging as { next?: string; cursors?: { after?: string } } | undefined;
-  const linked = await productsByPost(
-    storeId,
-    rows.map((m) => m.id),
-  );
+  const ids = rows.map((m) => m.id);
+  const [linked, already] = await Promise.all([productsByPost(storeId, ids), inFeed(storeId, ids)]);
   return {
     username: account?.ok ? ((account.body.username as string | undefined) ?? null) : null,
     posts: rows.map((m) => ({
@@ -287,6 +234,9 @@ export async function instagramPosts(
       caption: (m.caption ?? "").slice(0, 120),
       image: (m.media_type === "VIDEO" ? m.thumbnail_url : m.media_url) ?? null,
       products: linked.get(m.id) ?? [],
+      inFeed: already.has(m.id),
+      // An album is only known once it's opened, so it can still be tried.
+      shareable: m.media_type === "CAROUSEL_ALBUM" || !!m.media_url,
     })),
     next: paging?.next ? (paging.cursors?.after ?? null) : null,
   };
@@ -330,14 +280,6 @@ export async function setPostProducts(
 }
 
 // ---- Answering --------------------------------------------------------------
-
-async function markReconnect(storeId: string): Promise<void> {
-  const { error } = await db
-    .from("instagram_auto_replies")
-    .update({ problem: "reconnect" })
-    .eq("store_id", storeId);
-  if (error) console.error("instagram problem not saved:", error.message);
-}
 
 /** A send that never finished is taken over after this long. Safe to repeat:
  *  Instagram refuses a second private reply to the same comment. */

@@ -6,6 +6,7 @@ import { authedFetch } from "@/lib/authed-fetch";
 import { useActiveStoreId } from "@/hooks/use-own-store";
 import { Spinner } from "@/components/spinner";
 import { csvFileProblem } from "@/lib/csv-file-check";
+import { BUMPA_API_IMPORT_ENABLED } from "@/lib/features";
 import { DesktopPanel } from "@/components/store/DesktopPanel";
 import { isNativeApp } from "@/lib/native/platform";
 import { openSignInBrowser } from "@/lib/native/oauth";
@@ -96,22 +97,32 @@ function SourceIcon({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The CSV route under a connect form: a quiet button and where to get the file. */
+/** The CSV route under a connect form: a quiet button and where to get the
+ *  file. `alone` when there's no form above it. */
 function CsvOption({
   label,
   hint,
+  alone = false,
   disabled,
   onClick,
 }: {
   label: string;
   hint?: string;
+  alone?: boolean;
   disabled: boolean;
   onClick: () => void;
 }) {
   return (
-    <div className="mt-5 border-t border-sd-line pt-5">
-      <p className="mb-2.5 text-[14px] text-sd-ink-muted">Or upload a CSV file instead</p>
-      <button type="button" onClick={onClick} disabled={disabled} className={SECONDARY}>
+    <div className={alone ? "" : "mt-5 border-t border-sd-line pt-5"}>
+      {!alone && (
+        <p className="mb-2.5 text-[14px] text-sd-ink-muted">Or upload a CSV file instead</p>
+      )}
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className={alone ? `${PRIMARY} flex items-center justify-center gap-2` : SECONDARY}
+      >
         <Upload size={17} />
         {label}
       </button>
@@ -477,47 +488,50 @@ function ProductsUpload() {
             <SourceCard
               icon={<Store size={20} />}
               title="Bumpa"
-              connected={connected.bumpa}
+              connected={BUMPA_API_IMPORT_ENABLED && connected.bumpa}
               open={openSection === "bumpa"}
               onToggle={() => setOpenSection((v) => (v === "bumpa" ? null : "bumpa"))}
             >
-              {connected.bumpa ? (
-                <button
-                  type="button"
-                  onClick={() => startImport("bumpa-api")}
-                  disabled={busy}
-                  className={PRIMARY}
-                >
-                  Import my Bumpa products
-                </button>
-              ) : (
-                <>
-                  <label className="block text-[14px] text-sd-ink-muted" htmlFor="bumpa-key">
-                    Your Bumpa API key
-                  </label>
-                  <input
-                    id="bumpa-key"
-                    value={bumpaKey}
-                    onChange={(e) => setBumpaKey(e.target.value)}
-                    placeholder="Paste your API key"
-                    type="password"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    className={`mt-2 ${INPUT}`}
-                  />
-                  <p className="mt-2 text-[13px] text-sd-ink-faint">In Bumpa: Settings → API.</p>
+              {BUMPA_API_IMPORT_ENABLED &&
+                (connected.bumpa ? (
                   <button
                     type="button"
-                    onClick={connectBumpa}
-                    disabled={busy || !bumpaKey.trim()}
-                    className={`mt-3 ${PRIMARY}`}
+                    onClick={() => startImport("bumpa-api")}
+                    disabled={busy}
+                    className={PRIMARY}
                   >
-                    Connect Bumpa
+                    Import my Bumpa products
                   </button>
-                </>
-              )}
+                ) : (
+                  <>
+                    <label className="block text-[14px] text-sd-ink-muted" htmlFor="bumpa-key">
+                      Your Bumpa API key
+                    </label>
+                    <input
+                      id="bumpa-key"
+                      value={bumpaKey}
+                      onChange={(e) => setBumpaKey(e.target.value)}
+                      placeholder="Paste your API key"
+                      type="password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      className={`mt-2 ${INPUT}`}
+                    />
+                    <p className="mt-2 text-[13px] text-sd-ink-faint">In Bumpa: Settings → API.</p>
+                    <button
+                      type="button"
+                      onClick={connectBumpa}
+                      disabled={busy || !bumpaKey.trim()}
+                      className={`mt-3 ${PRIMARY}`}
+                    >
+                      Connect Bumpa
+                    </button>
+                  </>
+                ))}
               <CsvOption
                 label="Upload Bumpa CSV"
+                hint="In Bumpa: Products → Export."
+                alone={!BUMPA_API_IMPORT_ENABLED}
                 disabled={busy}
                 onClick={async () => {
                   const file = await bumpaPicker.pick();

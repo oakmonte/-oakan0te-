@@ -111,11 +111,14 @@ They're protected by RLS and server-only routes instead.
 
 ---
 
-### 1.6 Instagram replies · built 2026-12-23, waiting on Meta
+### 1.6 Instagram replies and posts in the feed · built 2026-12-23, waiting on Meta
 
 A comment asking the price on a seller's Instagram post gets the product's link in their DMs
 (`src/lib/instagram-replies.ts`, `.server.ts`; seller page `/store/instagram`; answered by
-`/api/instagram/webhook`). Hidden from the menu by `INSTAGRAM_REPLIES_ENABLED` in
+`/api/instagram/webhook`). The same page brings a seller's Instagram posts into their store's feed
+(`src/lib/instagram-feed.server.ts`): our own server copies them, not the import worker, and no
+table is needed because a feed post's id comes from the Instagram post's. Instagram never hands
+over a video that uses music from its library, even to its owner. Hidden from the menu by `INSTAGRAM_REPLIES_ENABLED` in
 `src/lib/features.ts`. To open it to sellers:
 
 1. Apply `20261223200000_instagram_auto_replies.sql`, regenerate the types, and drop the untyped
@@ -127,6 +130,9 @@ A comment asking the price on a seller's Instagram post gets the product's link 
    only sends comments from people with a role on the app.
 4. App Review (Advanced Access) for those three permissions, plus business verification.
 5. Flip the switch.
+
+Reading posts needs `instagram_basic` and, on this kind of login, `pages_read_engagement`: tick
+both on the configuration and ask for both in the review.
 
 ---
 
