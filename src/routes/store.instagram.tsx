@@ -248,7 +248,7 @@ function ReplyForm({
           disabled={saving || keywords.length === 0}
           onClick={() => void save(!settings.enabled)}
           className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors duration-200 before:absolute before:-inset-2 before:content-[''] disabled:opacity-50 ${
-            settings.enabled ? "bg-sd-accent" : "bg-sd-line-strong"
+            settings.enabled ? "bg-sd-accent" : "bg-sd-line"
           }`}
         >
           <span
