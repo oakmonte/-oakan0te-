@@ -13,7 +13,7 @@ import { APP_STATE_PREFIX, appConnectBounceUrl } from "@/lib/native/oauth";
 
 const PROVIDERS = {
   shopify: { name: "Shopify", api: "/api/shopify/callback", back: "/store/products/upload" },
-  instagram: { name: "Instagram", api: "/api/instagram/callback", back: "/store/products" },
+  instagram: { name: "Instagram", api: "/api/instagram/callback", back: "/store/instagram" },
 } as const;
 
 type Provider = keyof typeof PROVIDERS;

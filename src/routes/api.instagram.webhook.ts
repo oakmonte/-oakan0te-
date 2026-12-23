@@ -1,13 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { commentsIn } from "@/lib/instagram-replies";
+import { answerComments, verifyMetaSignature } from "@/lib/instagram-replies.server";
 
 /**
- * Instagram webhook endpoint. Meta's Instagram Business Login setup will not
- * let an app move past "Configure webhooks" without a callback URL that passes
- * its verification handshake, so this exists to answer that handshake.
+ * Instagram webhook endpoint. GET answers Meta's verification handshake; POST
+ * carries comments on the posts of sellers who turned auto-replies on
+ * (lib/instagram-replies.server.ts).
  *
- * Nothing subscribes to events yet: POST acknowledges and drops them. If a
- * feature ever acts on these events, verify `X-Hub-Signature-256` (HMAC-SHA256
- * of the raw body with IG_APP_SECRET) before trusting the payload.
+ * The body is only trusted after its signature checks out against our app
+ * secret. Anything but a 200 makes Meta deliver it again for up to 36 hours,
+ * so that is kept for a problem that may pass.
  */
 export const Route = createFileRoute("/api/instagram/webhook")({
   server: {
@@ -27,7 +29,23 @@ export const Route = createFileRoute("/api/instagram/webhook")({
         }
         return new Response("Forbidden", { status: 403 });
       },
-      POST: async () => new Response("OK", { status: 200 }),
+      POST: async ({ request }: { request: Request }) => {
+        const raw = await request.text();
+        const signature = request.headers.get("x-hub-signature-256");
+        if (!verifyMetaSignature(raw, signature, process.env.IG_APP_SECRET ?? "")) {
+          return new Response("Invalid signature", { status: 401 });
+        }
+        let payload: unknown;
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          return new Response("Bad payload", { status: 400 });
+        }
+        const done = await answerComments(commentsIn(payload));
+        return done
+          ? new Response("OK", { status: 200 })
+          : new Response("Try again", { status: 503 });
+      },
     },
   },
 });

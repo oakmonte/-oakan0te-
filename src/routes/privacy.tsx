@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { B, LegalPage, List, Mail, type LegalSection } from "@/components/legal/LegalPage";
-import { COMPANY_NAME, LEGAL_UPDATED } from "@/components/legal/legal-facts";
+import { COMPANY_NAME, PRIVACY_UPDATED } from "@/components/legal/legal-facts";
 
 const DESCRIPTION =
   "How Oakmonte collects, uses, shares and protects personal data, and the rights you have over it.";
@@ -77,6 +77,13 @@ const SECTIONS: LegalSection[] = [
           <li>
             <B>Connected accounts:</B> if you import products from Instagram or Shopify, we store an
             access token for that account (encrypted) and the product details we import.
+          </li>
+          <li>
+            <B>Instagram comments:</B> if you turn on Instagram replies for your store, Instagram
+            sends us the comments people leave on your posts, so we can message the link to those
+            asking about a product. We don&apos;t keep the comment or the person&apos;s name. We
+            keep a record that a reply was sent and a scrambled code, so nobody is messaged twice
+            about the same post.
           </li>
         </List>
         <p>
@@ -190,7 +197,8 @@ const SECTIONS: LegalSection[] = [
             <B>Google</B> — sign-in, if you choose "Continue with Google".
           </li>
           <li>
-            <B>Instagram (Meta) and Shopify</B> — only if you connect them to import products.
+            <B>Instagram (Meta) and Shopify</B> — only if you connect them, to import products or to
+            answer comments on your Instagram posts.
           </li>
         </List>
         <p>
@@ -343,7 +351,7 @@ function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated={LEGAL_UPDATED}
+      updated={PRIVACY_UPDATED}
       summary={
         <>
           <p>

@@ -99,6 +99,7 @@ import { Route as StoreDomainRouteImport } from './routes/store.domain'
 import { Route as StoreFinanceRouteImport } from './routes/store.finance'
 import { Route as StoreGetTheWebappRouteImport } from './routes/store.get-the-webapp'
 import { Route as StoreGrowthRouteImport } from './routes/store.growth'
+import { Route as StoreInstagramRouteImport } from './routes/store.instagram'
 import { Route as StoreInviteRouteImport } from './routes/store.invite'
 import { Route as StoreOrdersRouteImport } from './routes/store.orders'
 import { Route as StoreProductsRouteImport } from './routes/store.products'
@@ -149,6 +150,7 @@ import { Route as ApiStoreConnectionsRouteImport } from './routes/api.store.conn
 import { Route as ApiStoreDomainRouteImport } from './routes/api.store.domain'
 import { Route as ApiStoreEarningsRouteImport } from './routes/api.store.earnings'
 import { Route as ApiStoreGrowthRouteImport } from './routes/api.store.growth'
+import { Route as ApiStoreInstagramRouteImport } from './routes/api.store.instagram'
 import { Route as ApiStoreOffersRouteImport } from './routes/api.store.offers'
 import { Route as ApiStoreOrdersRouteImport } from './routes/api.store.orders'
 import { Route as ApiStorePayoutRouteImport } from './routes/api.store.payout'
@@ -185,6 +187,7 @@ import { Route as ApiStaffDisputesOrderIdRouteImport } from './routes/api.staff.
 import { Route as ApiStaffSupportUserIdRouteImport } from './routes/api.staff.support.$userId'
 import { Route as ApiStaffUnsentOrderIdRouteImport } from './routes/api.staff.unsent.$orderId'
 import { Route as ApiStaffUsersUserIdRouteImport } from './routes/api.staff.users.$userId'
+import { Route as ApiStoreInstagramPostsRouteImport } from './routes/api.store.instagram.posts'
 import { Route as ApiStoreLocationsVerifyRouteImport } from './routes/api.store.locations.verify'
 import { Route as ApiStoreOffersOfferIdRouteImport } from './routes/api.store.offers.$offerId'
 import { Route as ApiStoreOrdersOrderIdRouteImport } from './routes/api.store.orders.$orderId'
@@ -646,6 +649,11 @@ const StoreGrowthRoute = StoreGrowthRouteImport.update({
   path: '/growth',
   getParentRoute: () => StoreRoute,
 } as any)
+const StoreInstagramRoute = StoreInstagramRouteImport.update({
+  id: '/instagram',
+  path: '/instagram',
+  getParentRoute: () => StoreRoute,
+} as any)
 const StoreInviteRoute = StoreInviteRouteImport.update({
   id: '/invite',
   path: '/invite',
@@ -899,6 +907,11 @@ const ApiStoreGrowthRoute = ApiStoreGrowthRouteImport.update({
   path: '/api/store/growth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStoreInstagramRoute = ApiStoreInstagramRouteImport.update({
+  id: '/api/store/instagram',
+  path: '/api/store/instagram',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStoreOffersRoute = ApiStoreOffersRouteImport.update({
   id: '/api/store/offers',
   path: '/api/store/offers',
@@ -1082,6 +1095,11 @@ const ApiStaffUsersUserIdRoute = ApiStaffUsersUserIdRouteImport.update({
   path: '/$userId',
   getParentRoute: () => ApiStaffUsersRoute,
 } as any)
+const ApiStoreInstagramPostsRoute = ApiStoreInstagramPostsRouteImport.update({
+  id: '/posts',
+  path: '/posts',
+  getParentRoute: () => ApiStoreInstagramRoute,
+} as any)
 const ApiStoreLocationsVerifyRoute = ApiStoreLocationsVerifyRouteImport.update({
   id: '/api/store/locations/verify',
   path: '/api/store/locations/verify',
@@ -1214,6 +1232,7 @@ export interface FileRoutesByFullPath {
   '/store/finance': typeof StoreFinanceRoute
   '/store/get-the-webapp': typeof StoreGetTheWebappRoute
   '/store/growth': typeof StoreGrowthRoute
+  '/store/instagram': typeof StoreInstagramRoute
   '/store/invite': typeof StoreInviteRoute
   '/store/orders': typeof StoreOrdersRoute
   '/store/products': typeof StoreProductsRoute
@@ -1269,6 +1288,7 @@ export interface FileRoutesByFullPath {
   '/api/store/domain': typeof ApiStoreDomainRoute
   '/api/store/earnings': typeof ApiStoreEarningsRoute
   '/api/store/growth': typeof ApiStoreGrowthRoute
+  '/api/store/instagram': typeof ApiStoreInstagramRouteWithChildren
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
   '/api/store/payout': typeof ApiStorePayoutRoute
@@ -1305,6 +1325,7 @@ export interface FileRoutesByFullPath {
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/unsent/$orderId': typeof ApiStaffUnsentOrderIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
+  '/api/store/instagram/posts': typeof ApiStoreInstagramPostsRoute
   '/api/store/locations/verify': typeof ApiStoreLocationsVerifyRoute
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
   '/api/store/orders/$orderId': typeof ApiStoreOrdersOrderIdRouteWithChildren
@@ -1396,6 +1417,7 @@ export interface FileRoutesByTo {
   '/store/finance': typeof StoreFinanceRoute
   '/store/get-the-webapp': typeof StoreGetTheWebappRoute
   '/store/growth': typeof StoreGrowthRoute
+  '/store/instagram': typeof StoreInstagramRoute
   '/store/invite': typeof StoreInviteRoute
   '/store/orders': typeof StoreOrdersRoute
   '/store/products': typeof StoreProductsRoute
@@ -1451,6 +1473,7 @@ export interface FileRoutesByTo {
   '/api/store/domain': typeof ApiStoreDomainRoute
   '/api/store/earnings': typeof ApiStoreEarningsRoute
   '/api/store/growth': typeof ApiStoreGrowthRoute
+  '/api/store/instagram': typeof ApiStoreInstagramRouteWithChildren
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
   '/api/store/payout': typeof ApiStorePayoutRoute
@@ -1487,6 +1510,7 @@ export interface FileRoutesByTo {
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/unsent/$orderId': typeof ApiStaffUnsentOrderIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
+  '/api/store/instagram/posts': typeof ApiStoreInstagramPostsRoute
   '/api/store/locations/verify': typeof ApiStoreLocationsVerifyRoute
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
   '/api/store/orders/$orderId': typeof ApiStoreOrdersOrderIdRouteWithChildren
@@ -1583,6 +1607,7 @@ export interface FileRoutesById {
   '/store/finance': typeof StoreFinanceRoute
   '/store/get-the-webapp': typeof StoreGetTheWebappRoute
   '/store/growth': typeof StoreGrowthRoute
+  '/store/instagram': typeof StoreInstagramRoute
   '/store/invite': typeof StoreInviteRoute
   '/store/orders': typeof StoreOrdersRoute
   '/store/products': typeof StoreProductsRoute
@@ -1638,6 +1663,7 @@ export interface FileRoutesById {
   '/api/store/domain': typeof ApiStoreDomainRoute
   '/api/store/earnings': typeof ApiStoreEarningsRoute
   '/api/store/growth': typeof ApiStoreGrowthRoute
+  '/api/store/instagram': typeof ApiStoreInstagramRouteWithChildren
   '/api/store/offers': typeof ApiStoreOffersRouteWithChildren
   '/api/store/orders': typeof ApiStoreOrdersRouteWithChildren
   '/api/store/payout': typeof ApiStorePayoutRoute
@@ -1674,6 +1700,7 @@ export interface FileRoutesById {
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/unsent/$orderId': typeof ApiStaffUnsentOrderIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
+  '/api/store/instagram/posts': typeof ApiStoreInstagramPostsRoute
   '/api/store/locations/verify': typeof ApiStoreLocationsVerifyRoute
   '/api/store/offers/$offerId': typeof ApiStoreOffersOfferIdRoute
   '/api/store/orders/$orderId': typeof ApiStoreOrdersOrderIdRouteWithChildren
@@ -1771,6 +1798,7 @@ export interface FileRouteTypes {
     | '/store/finance'
     | '/store/get-the-webapp'
     | '/store/growth'
+    | '/store/instagram'
     | '/store/invite'
     | '/store/orders'
     | '/store/products'
@@ -1826,6 +1854,7 @@ export interface FileRouteTypes {
     | '/api/store/domain'
     | '/api/store/earnings'
     | '/api/store/growth'
+    | '/api/store/instagram'
     | '/api/store/offers'
     | '/api/store/orders'
     | '/api/store/payout'
@@ -1862,6 +1891,7 @@ export interface FileRouteTypes {
     | '/api/staff/support/$userId'
     | '/api/staff/unsent/$orderId'
     | '/api/staff/users/$userId'
+    | '/api/store/instagram/posts'
     | '/api/store/locations/verify'
     | '/api/store/offers/$offerId'
     | '/api/store/orders/$orderId'
@@ -1953,6 +1983,7 @@ export interface FileRouteTypes {
     | '/store/finance'
     | '/store/get-the-webapp'
     | '/store/growth'
+    | '/store/instagram'
     | '/store/invite'
     | '/store/orders'
     | '/store/products'
@@ -2008,6 +2039,7 @@ export interface FileRouteTypes {
     | '/api/store/domain'
     | '/api/store/earnings'
     | '/api/store/growth'
+    | '/api/store/instagram'
     | '/api/store/offers'
     | '/api/store/orders'
     | '/api/store/payout'
@@ -2044,6 +2076,7 @@ export interface FileRouteTypes {
     | '/api/staff/support/$userId'
     | '/api/staff/unsent/$orderId'
     | '/api/staff/users/$userId'
+    | '/api/store/instagram/posts'
     | '/api/store/locations/verify'
     | '/api/store/offers/$offerId'
     | '/api/store/orders/$orderId'
@@ -2139,6 +2172,7 @@ export interface FileRouteTypes {
     | '/store/finance'
     | '/store/get-the-webapp'
     | '/store/growth'
+    | '/store/instagram'
     | '/store/invite'
     | '/store/orders'
     | '/store/products'
@@ -2194,6 +2228,7 @@ export interface FileRouteTypes {
     | '/api/store/domain'
     | '/api/store/earnings'
     | '/api/store/growth'
+    | '/api/store/instagram'
     | '/api/store/offers'
     | '/api/store/orders'
     | '/api/store/payout'
@@ -2230,6 +2265,7 @@ export interface FileRouteTypes {
     | '/api/staff/support/$userId'
     | '/api/staff/unsent/$orderId'
     | '/api/staff/users/$userId'
+    | '/api/store/instagram/posts'
     | '/api/store/locations/verify'
     | '/api/store/offers/$offerId'
     | '/api/store/orders/$orderId'
@@ -2352,6 +2388,7 @@ export interface RootRouteChildren {
   ApiStoreDomainRoute: typeof ApiStoreDomainRoute
   ApiStoreEarningsRoute: typeof ApiStoreEarningsRoute
   ApiStoreGrowthRoute: typeof ApiStoreGrowthRoute
+  ApiStoreInstagramRoute: typeof ApiStoreInstagramRouteWithChildren
   ApiStoreOffersRoute: typeof ApiStoreOffersRouteWithChildren
   ApiStoreOrdersRoute: typeof ApiStoreOrdersRouteWithChildren
   ApiStorePayoutRoute: typeof ApiStorePayoutRoute
@@ -2999,6 +3036,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoreGrowthRouteImport
       parentRoute: typeof StoreRoute
     }
+    '/store/instagram': {
+      id: '/store/instagram'
+      path: '/instagram'
+      fullPath: '/store/instagram'
+      preLoaderRoute: typeof StoreInstagramRouteImport
+      parentRoute: typeof StoreRoute
+    }
     '/store/invite': {
       id: '/store/invite'
       path: '/invite'
@@ -3349,6 +3393,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStoreGrowthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/store/instagram': {
+      id: '/api/store/instagram'
+      path: '/api/store/instagram'
+      fullPath: '/api/store/instagram'
+      preLoaderRoute: typeof ApiStoreInstagramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/store/offers': {
       id: '/api/store/offers'
       path: '/api/store/offers'
@@ -3601,6 +3652,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStaffUsersUserIdRouteImport
       parentRoute: typeof ApiStaffUsersRoute
     }
+    '/api/store/instagram/posts': {
+      id: '/api/store/instagram/posts'
+      path: '/posts'
+      fullPath: '/api/store/instagram/posts'
+      preLoaderRoute: typeof ApiStoreInstagramPostsRouteImport
+      parentRoute: typeof ApiStoreInstagramRoute
+    }
     '/api/store/locations/verify': {
       id: '/api/store/locations/verify'
       path: '/api/store/locations/verify'
@@ -3736,6 +3794,7 @@ interface StoreRouteChildren {
   StoreFinanceRoute: typeof StoreFinanceRoute
   StoreGetTheWebappRoute: typeof StoreGetTheWebappRoute
   StoreGrowthRoute: typeof StoreGrowthRoute
+  StoreInstagramRoute: typeof StoreInstagramRoute
   StoreInviteRoute: typeof StoreInviteRoute
   StoreOrdersRoute: typeof StoreOrdersRoute
   StoreProductsRoute: typeof StoreProductsRoute
@@ -3764,6 +3823,7 @@ const StoreRouteChildren: StoreRouteChildren = {
   StoreFinanceRoute: StoreFinanceRoute,
   StoreGetTheWebappRoute: StoreGetTheWebappRoute,
   StoreGrowthRoute: StoreGrowthRoute,
+  StoreInstagramRoute: StoreInstagramRoute,
   StoreInviteRoute: StoreInviteRoute,
   StoreOrdersRoute: StoreOrdersRoute,
   StoreProductsRoute: StoreProductsRoute,
@@ -3850,6 +3910,17 @@ const ApiStaffUsersRouteChildren: ApiStaffUsersRouteChildren = {
 const ApiStaffUsersRouteWithChildren = ApiStaffUsersRoute._addFileChildren(
   ApiStaffUsersRouteChildren,
 )
+
+interface ApiStoreInstagramRouteChildren {
+  ApiStoreInstagramPostsRoute: typeof ApiStoreInstagramPostsRoute
+}
+
+const ApiStoreInstagramRouteChildren: ApiStoreInstagramRouteChildren = {
+  ApiStoreInstagramPostsRoute: ApiStoreInstagramPostsRoute,
+}
+
+const ApiStoreInstagramRouteWithChildren =
+  ApiStoreInstagramRoute._addFileChildren(ApiStoreInstagramRouteChildren)
 
 interface ApiStoreOffersRouteChildren {
   ApiStoreOffersOfferIdRoute: typeof ApiStoreOffersOfferIdRoute
@@ -4007,6 +4078,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStoreDomainRoute: ApiStoreDomainRoute,
   ApiStoreEarningsRoute: ApiStoreEarningsRoute,
   ApiStoreGrowthRoute: ApiStoreGrowthRoute,
+  ApiStoreInstagramRoute: ApiStoreInstagramRouteWithChildren,
   ApiStoreOffersRoute: ApiStoreOffersRouteWithChildren,
   ApiStoreOrdersRoute: ApiStoreOrdersRouteWithChildren,
   ApiStorePayoutRoute: ApiStorePayoutRoute,

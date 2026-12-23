@@ -30,6 +30,13 @@ export const MESSAGES_PEOPLE_RAIL_ENABLED = false;
  *  opens. Parked 2026-12-09 (Diadem). */
 export const PROFILE_SEARCH_ENABLED = false;
 
+/** "Instagram replies" in the store menu: a comment asking the price on a
+ *  seller's Instagram post gets the product's link in their DMs
+ *  (lib/instagram-replies.ts). Off until Meta approves the app for sellers'
+ *  accounts -- before that only our own test accounts can connect. The page is
+ *  at /store/instagram either way; POSTPONED.md has what Meta needs. */
+export const INSTAGRAM_REPLIES_ENABLED = false;
+
 /** A small note under a chat message from the other side that steers the
  *  sale off Oakmonte ("pay me directly", "check my bio"): "Payments made
  *  outside Oakmonte aren't protected." Same check the server flags with

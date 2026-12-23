@@ -32,6 +32,9 @@ export type ConnectState = {
   userId: string;
   /** Started in the Android/iOS app: its return goes back to the app. */
   app: boolean;
+  /** What the seller connected for: "replies" is Instagram auto-replies,
+   *  which returns to that page and imports nothing. */
+  purpose?: "import" | "replies";
 };
 
 const KEY_INFO = "oakmonte-connect-state-v1";
@@ -107,6 +110,7 @@ export async function signConnectState(state: ConnectState): Promise<string> {
     nonce,
     exp,
     state.app ? 1 : 0,
+    state.purpose ?? "import",
   ]);
   const token = `${b64url(payload)}.${await mac(payload)}`;
   return state.app ? `${APP_STATE_PREFIX}${token}` : token;
@@ -127,18 +131,25 @@ export async function verifyConnectState(
   if (!payload) return null;
   try {
     if (!sameText(await mac(payload), token.slice(dot + 1))) return null;
-    const [p, storeId, userId, , exp, app] = JSON.parse(payload) as [
+    const [p, storeId, userId, , exp, app, purpose] = JSON.parse(payload) as [
       string,
       string,
       string,
       string,
       number,
       number,
+      string | undefined,
     ];
     if (p !== provider || !(exp > Date.now() / 1000)) return null;
     if (prefixed !== (app === 1)) return null;
     if (typeof storeId !== "string" || typeof userId !== "string") return null;
-    return { provider, storeId, userId, app: app === 1 };
+    return {
+      provider,
+      storeId,
+      userId,
+      app: app === 1,
+      purpose: purpose === "replies" ? "replies" : "import",
+    };
   } catch {
     return null;
   }

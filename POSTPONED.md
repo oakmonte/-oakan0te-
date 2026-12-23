@@ -111,6 +111,25 @@ They're protected by RLS and server-only routes instead.
 
 ---
 
+### 1.6 Instagram replies · built 2026-12-23, waiting on Meta
+
+A comment asking the price on a seller's Instagram post gets the product's link in their DMs
+(`src/lib/instagram-replies.ts`, `.server.ts`; seller page `/store/instagram`; answered by
+`/api/instagram/webhook`). Hidden from the menu by `INSTAGRAM_REPLIES_ENABLED` in
+`src/lib/features.ts`. To open it to sellers:
+
+1. Apply `20261223200000_instagram_auto_replies.sql`, regenerate the types, and drop the untyped
+   `db` in `instagram-replies.server.ts`.
+2. In the Meta app: the unified-login configuration needs `instagram_basic`,
+   `instagram_manage_comments` and `instagram_manage_messages`; the webhook needs the `comments`
+   field ticked (callback `https://oakmonte.store/api/instagram/webhook`, already verified).
+3. Test on live with the tester account: Meta only calls the live address, and until approval it
+   only sends comments from people with a role on the app.
+4. App Review (Advanced Access) for those three permissions, plus business verification.
+5. Flip the switch.
+
+---
+
 ## 2. Needs a decision
 
 ### 2.1 OAuth `state` bound to the seller · fixed 2026-12-08

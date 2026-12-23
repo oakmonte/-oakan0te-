@@ -16,7 +16,9 @@ import {
   Settings,
   ArrowLeftCircle,
   Store as StoreIcon,
+  MessageCircleReply,
 } from "lucide-react";
+import { INSTAGRAM_REPLIES_ENABLED } from "@/lib/features";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { useActiveStore } from "@/hooks/use-own-store";
@@ -84,6 +86,9 @@ const NAV_ITEMS = [
   { label: "Discounts", to: "/store/discounts", icon: Tag },
   { label: "Finance", to: "/store/finance", icon: Wallet },
   { label: "Domain", to: "/store/domain", icon: Globe },
+  ...(INSTAGRAM_REPLIES_ENABLED
+    ? [{ label: "Instagram replies", to: "/store/instagram", icon: MessageCircleReply } as const]
+    : []),
   { label: "Invite sellers", to: "/store/invite", icon: Gift },
   { label: "Settings", to: "/settings", icon: Settings },
   // Store themes and Pickup locations are deliberately NOT here. They belong to

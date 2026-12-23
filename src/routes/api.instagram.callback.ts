@@ -14,7 +14,8 @@ import { requireStoreOwner } from "@/lib/server-auth";
  *
  * The POST exchanges the code for a token, upgrades it to a long-lived one,
  * stores it, and enqueues an import job. It deliberately does NOT pull any
- * media.
+ * media. A seller connecting for auto-replies (state.purpose) gets no import
+ * job, and goes back to that page.
  *
  * The previous implementation (oakmonte-backend/ig-mmu/ig-server.js) downloaded
  * every post and uploaded it to Bunny inside this request. That fails two ways:
@@ -63,9 +64,13 @@ function done(path: string) {
   return Response.json({ redirect: path });
 }
 
-function fail(reason: string) {
-  return done(`/store/products?instagram=error&reason=${encodeURIComponent(reason)}`);
-}
+/** Where the seller started, with why it didn't work. */
+const failTo = (replies: boolean) => (reason: string) =>
+  done(
+    replies
+      ? `/store/instagram?error=${encodeURIComponent(reason)}`
+      : `/store/products?instagram=error&reason=${encodeURIComponent(reason)}`,
+  );
 
 export const Route = createFileRoute("/api/instagram/callback")({
   server: {
@@ -91,6 +96,11 @@ export const Route = createFileRoute("/api/instagram/callback")({
         const code = params.get("code");
         const error = params.get("error");
         const errorDescription = params.get("error_description");
+        // Our state: who started this, for which store, and from which page.
+        const state = await verifyConnectState(params.get("state"), "instagram");
+        const forReplies = state?.purpose === "replies";
+        // An attempt we can't read came from the only page that offers this.
+        const fail = failTo(state?.purpose !== "import");
 
         // The seller pressed Cancel on Instagram's consent screen.
         if (error) {
@@ -109,9 +119,7 @@ export const Route = createFileRoute("/api/instagram/callback")({
           return fail("Instagram is not configured");
         }
 
-        // Our state: who started this, for which store. Then the caller must
-        // be that seller, still owning that store.
-        const state = await verifyConnectState(params.get("state"), "instagram");
+        // The caller must be the seller the state names, still owning that store.
         if (!state) return fail("This connection expired. Start it again.");
         const owns = await requireStoreOwner(request, state.storeId);
         if (!owns.ok) return owns.response;
@@ -205,6 +213,12 @@ export const Route = createFileRoute("/api/instagram/callback")({
         if (credentialsError) {
           console.error("Failed to store Instagram credentials:", credentialsError.message);
           return fail("could not save the Instagram connection");
+        }
+
+        if (forReplies) {
+          const { repliesReconnected } = await import("@/lib/instagram-replies.server");
+          await repliesReconnected(storeId);
+          return done("/store/instagram?connected=true");
         }
 
         // ---- enqueue the media pull ---------------------------------------
