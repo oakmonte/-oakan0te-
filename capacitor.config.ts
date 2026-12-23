@@ -52,11 +52,9 @@ const config: CapacitorConfig = {
   // debug builds (chrome://inspect works), off for release.
   plugins: {
     SystemBars: {
-      // The page already pads for env(safe-area-inset-*) (iOS standalone), so
-      // it gets the real insets and draws under the bars.
-      insetsHandling: "css",
+      // Android's app window applies its own insets before laying out the WebView.
+      insetsHandling: "disable",
       style: "DEFAULT",
-      initialViewportFitValueHint: "cover",
     },
     SplashScreen: {
       // The page hides it as soon as the first screen has rendered
