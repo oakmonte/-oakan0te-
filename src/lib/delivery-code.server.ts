@@ -452,7 +452,7 @@ async function confirmDelivery(row: CodeRow, order: RiderOrder): Promise<"ok" | 
   if (order.status === "delivered") {
     await releaseHeldPayout(order.id, note);
   } else {
-    await markDelivered(order.id, note);
+    await markDelivered(order.id, note, { deliveryConfirmed: true });
   }
   return "ok";
 }

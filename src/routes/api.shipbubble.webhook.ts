@@ -67,7 +67,10 @@ export const Route = createFileRoute("/api/shipbubble/webhook")({
               }
               // Nobody entered the buyer's code: held for the report window,
               // then paid by the cron (releaseHeldPayouts).
-              await markDelivered(o.id, "Delivered by the courier", { pay: false });
+              await markDelivered(o.id, "Delivered by the courier", {
+                pay: false,
+                deliveryConfirmed: true,
+              });
             }
           }
         }

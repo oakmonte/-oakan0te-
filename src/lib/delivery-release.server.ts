@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { payOutOrder } from "@/lib/payouts.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
 import { notifyCourierCancelled, withTimeout } from "@/lib/push.server";
+import { trackCheckoutOutcome } from "@/lib/checkout-analytics.server";
 
 // How an order becomes "delivered", and with it the seller's payout. Four
 // ways, the norm for a marketplace that holds the money until delivery:
@@ -40,14 +41,14 @@ export { AUTO_RELEASE_DAYS };
 export async function markDelivered(
   orderId: string,
   note: string,
-  { pay = true }: { pay?: boolean } = {},
+  { pay = true, deliveryConfirmed = false }: { pay?: boolean; deliveryConfirmed?: boolean } = {},
 ): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("orders")
     .update({ status: "delivered", updated_at: new Date().toISOString() })
     .eq("id", orderId)
     .eq("status", "shipped")
-    .select("id");
+    .select("id, store_id");
   if (error) {
     console.error("markDelivered failed", orderId, error);
     return false;
@@ -55,6 +56,8 @@ export async function markDelivered(
   if (!data?.length) return false;
   await recordOrderEvent(orderId, "delivered", note);
   if (pay) await payOutOrder(orderId);
+  // A timeout can release a payout without proof that the parcel arrived.
+  if (deliveryConfirmed) await trackCheckoutOutcome("order_delivered", data[0]);
   return true;
 }
 

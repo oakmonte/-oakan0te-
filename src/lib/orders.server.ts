@@ -7,6 +7,7 @@ import { changeStock } from "@/lib/stock.server";
 import { checkPayment } from "@/lib/payment-check";
 import { recordOrderEvent } from "@/lib/order-events.server";
 import { refundOrderPayment } from "@/lib/refunds.server";
+import { trackCheckoutOutcome } from "@/lib/checkout-analytics.server";
 
 // Settles an order from a confirmed Paystack payment. Called from the signed
 // webhook and from the return-page verify; both can fire for one payment, so
@@ -95,7 +96,7 @@ async function finishPaidOrder(orderId: string): Promise<"settled" | "already" |
     .update({ status: "paid", updated_at: new Date().toISOString() })
     .eq("id", orderId)
     .eq("status", "awaiting_payment")
-    .select("id");
+    .select("id, store_id");
   if (error) throw new Error(`order paid update failed: ${error.message}`);
   if (!moved?.length) {
     const { data: o } = await supabaseAdmin
@@ -133,7 +134,10 @@ async function finishPaidOrder(orderId: string): Promise<"settled" | "already" |
   }
   // Exactly once per order: only the caller that moved the order gets here.
   // Capped so a slow push service never holds up Paystack's webhook.
-  await withTimeout(notifyNewOrder(orderId));
+  await Promise.all([
+    withTimeout(notifyNewOrder(orderId)),
+    trackCheckoutOutcome("payment_confirmed", moved[0]),
+  ]);
   if (oversold) {
     console.error("order paid past stock", orderId);
     await withTimeout(notifyOversold(orderId));

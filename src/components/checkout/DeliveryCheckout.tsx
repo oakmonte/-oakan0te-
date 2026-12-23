@@ -30,7 +30,7 @@ import {
 } from "@/lib/current-location";
 import { NearbyPlacesPicker } from "@/components/NearbyPlacesPicker";
 import { ListPicker } from "./ListPicker";
-import { track } from "@/lib/analytics";
+import { checkoutAnalyticsId, track } from "@/lib/analytics";
 
 /** What is being bought, in the shape /api/shipping/rates and /api/orders read
  *  (see parseOrderLines): one product from Buy Now, or one store's bag lines.
@@ -438,11 +438,15 @@ export function DeliveryCheckout({
       // As the storefront's buyer (anonymous for a guest or the seller trying
       // their own store), so an offer accepted for that buyer is honoured.
       const productId = "productId" in lines ? lines.productId : (lines.items[0]?.productId ?? "");
+      const analyticsId = checkoutAnalyticsId();
       const res = await authedFetch(
         "/api/orders",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(analyticsId ? { "X-PostHog-Distinct-ID": analyticsId } : {}),
+          },
           body: JSON.stringify({
             ...lines,
             offerId,
@@ -461,6 +465,7 @@ export function DeliveryCheckout({
         await checkoutAuthClient(productId),
       );
       const body = (await res.json().catch(() => null)) as {
+        orderId?: string;
         orderUrl?: string;
         authorizationUrl?: string | null;
         error?: string;
@@ -480,11 +485,17 @@ export function DeliveryCheckout({
       }
       leaving = true;
       // Ids and the amount only: nothing the buyer typed.
-      track("order_placed", {
-        store_id: storeId,
-        product_ids: "productId" in lines ? [lines.productId] : lines.items.map((i) => i.productId),
-        items_total_naira: itemsTotal,
-      });
+      track(
+        "order_placed",
+        {
+          store_id: storeId,
+          order_id: body.orderId,
+          product_ids:
+            "productId" in lines ? [lines.productId] : lines.items.map((i) => i.productId),
+          items_total_naira: itemsTotal,
+        },
+        { transport: "sendBeacon", send_instantly: true },
+      );
       onOrderCreated?.();
       // Paystack's hosted page takes the payment and returns to the order page;
       // with no keys configured yet the order page itself is the next stop.

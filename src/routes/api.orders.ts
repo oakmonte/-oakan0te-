@@ -16,6 +16,7 @@ import { itemsTotalKobo, parseOrderLines, stockProblem, unitKobo } from "@/lib/o
 import { SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 import { courierInstructions, riderPage } from "@/lib/delivery-code";
 import { ensureDeliveryCode } from "@/lib/delivery-code.server";
+import { rememberCheckoutAnalytics } from "@/lib/checkout-analytics.server";
 
 // Creates an order and starts its Paystack payment. Open to guests: a guest is
 // identified afterwards only by the guest_token in the link we hand back.
@@ -447,6 +448,7 @@ export const Route = createFileRoute("/api/orders")({
             await discardOrder(order.id);
             return json({ error: paystackErrorMessage(message), code: "payment_init_failed" }, 502);
           }
+          await rememberCheckoutAnalytics(order.id, request.headers.get("X-PostHog-Distinct-ID"));
           return json({
             orderId: order.id,
             token: order.guest_token,
