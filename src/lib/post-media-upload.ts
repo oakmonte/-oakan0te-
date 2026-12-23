@@ -97,7 +97,7 @@ async function remuxWithoutMetadata(blob: Blob): Promise<Blob> {
   }
 }
 
-async function shrinkVideo(blob: Blob): Promise<Blob> {
+export async function preparePostVideo(blob: Blob): Promise<Blob> {
   try {
     // Loaded here, not at the top: this module is reachable from the global
     // upload toast, and mediabunny must stay out of the shared bundle.
@@ -246,7 +246,7 @@ export async function uploadPostVideo(
   blob: Blob,
   onProgress?: (fraction: number) => void,
 ): Promise<{ videoId: string; bytes: number }> {
-  blob = await shrinkVideo(blob);
+  blob = await preparePostVideo(blob);
   const res = await authedFetch("/api/post-video", { method: "POST" });
   if (!res.ok) throw await errorFrom(res, "Could not start the video upload");
   const { libraryId, videoId, title, expires, signature } = (await res.json()) as {

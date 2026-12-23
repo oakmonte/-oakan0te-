@@ -123,6 +123,19 @@ export const Route = createFileRoute("/api/posts")({
           return Response.json({ error: "Expected multipart/form-data" }, { status: 400 });
         }
 
+        const uploadPostId = form.get("iosUploadPostId");
+        if (
+          uploadPostId !== null &&
+          (typeof uploadPostId !== "string" || !VIDEO_ID.test(uploadPostId))
+        ) {
+          return Response.json({ error: "Invalid upload post ID" }, { status: 400 });
+        }
+        if (uploadPostId && form.get("iosUploadOwner") !== user.id) {
+          return Response.json(
+            { error: "This upload belongs to another account" },
+            { status: 403 },
+          );
+        }
         const itemsRaw = form.get("items") as string | null;
         const thumbnailUrlRaw = (form.get("thumbnailUrl") as string | null) || null;
         const audioName =
@@ -294,7 +307,7 @@ export const Route = createFileRoute("/api/posts")({
           }
         }
 
-        const postId = crypto.randomUUID();
+        const postId = uploadPostId ?? crypto.randomUUID();
 
         // A Stream video plays from its ORIGINAL -- the file the phone
         // uploaded, which is already a 720p H.264 MP4 (post-media-upload.ts
@@ -350,55 +363,66 @@ export const Route = createFileRoute("/api/posts")({
         // Item 0 is mirrored onto the posts row — see the header comment.
         const cover = uploaded[0];
 
+        const postRow = {
+          id: postId,
+          user_id: user.id,
+          media_url: cover.url,
+          media_type: cover.mediaType,
+          thumbnail_url: thumbnailUrl,
+          audio_url: audioUrl,
+          audio_name: audioUrl || audioBakedIn ? audioName : null,
+          // A credit is written when the post actually carries the track:
+          // either as a stored file, or mixed into the media itself. Writing
+          // one for a sound that failed to upload would claim we are playing
+          // something we are not; withholding one from a baked-in track
+          // would hide a credit the licence requires.
+          audio_attribution: audioUrl || audioBakedIn ? audioAttribution : null,
+          audio_licence: audioUrl || audioBakedIn ? audioLicence : null,
+          audio_source_url: audioUrl || audioBakedIn ? audioSourceUrl : null,
+          // What this post costs in storage, which is what the drafts page
+          // reports — so the track counts too.
+          media_bytes: totalBytes + audioBytes,
+          created_with: createdWithRaw,
+          caption,
+          location,
+          visibility,
+          status,
+        };
+        const mediaRows = uploaded.map((item, index) => ({
+          post_id: postId,
+          position: index,
+          media_url: item.url,
+          media_type: item.mediaType,
+          // Only the cover has a poster today: it is the one the publish
+          // screen's cover picker produces, and photos are their own poster.
+          thumbnail_url: index === 0 ? thumbnailUrl : null,
+        }));
+
+        if (uploadPostId !== null) {
+          // Generated Supabase types will include this RPC after the migration.
+          const { data, error: publishError } = await supabase.rpc(
+            "publish_ios_video_post" as never,
+            { p_post: postRow, p_media: mediaRows, p_products: productIds } as never,
+          );
+          if (publishError) {
+            console.error("Failed to finalize iOS video post:", publishError.message);
+            return Response.json({ error: "Could not finalize the post" }, { status: 500 });
+          }
+          return Response.json(data, { status: 201 });
+        }
+
         const { data: post, error } = await supabase
           .from("posts")
-          .insert({
-            id: postId,
-            user_id: user.id,
-            media_url: cover.url,
-            media_type: cover.mediaType,
-            thumbnail_url: thumbnailUrl,
-            audio_url: audioUrl,
-            audio_name: audioUrl || audioBakedIn ? audioName : null,
-            // A credit is written when the post actually carries the track:
-            // either as a stored file, or mixed into the media itself. Writing
-            // one for a sound that failed to upload would claim we are playing
-            // something we are not; withholding one from a baked-in track
-            // would hide a credit the licence requires.
-            audio_attribution: audioUrl || audioBakedIn ? audioAttribution : null,
-            audio_licence: audioUrl || audioBakedIn ? audioLicence : null,
-            audio_source_url: audioUrl || audioBakedIn ? audioSourceUrl : null,
-            // What this post costs in storage, which is what the drafts page
-            // reports — so the track counts too.
-            media_bytes: totalBytes + audioBytes,
-            created_with: createdWithRaw,
-            caption,
-            location,
-            visibility,
-            status,
-          })
+          .insert(postRow)
           .select("id, status")
           .single();
-
         if (error) {
           console.error("Failed to create post:", error.message);
           return Response.json({ error: "Something went wrong" }, { status: 500 });
         }
 
-        // The carousel itself. A failure here would leave a post showing only
-        // its cover, so it takes the post down with it rather than publishing
-        // something quietly missing four of its five photos.
-        const { error: mediaError } = await supabase.from("post_media").insert(
-          uploaded.map((item, index) => ({
-            post_id: postId,
-            position: index,
-            media_url: item.url,
-            media_type: item.mediaType,
-            // Only the cover has a poster today: it is the one the publish
-            // screen's cover picker produces, and photos are their own poster.
-            thumbnail_url: index === 0 ? thumbnailUrl : null,
-          })),
-        );
+        // A failure here would leave a post showing only its cover.
+        const { error: mediaError } = await supabase.from("post_media").insert(mediaRows);
 
         if (mediaError) {
           console.error("Failed to write post media:", mediaError.message);

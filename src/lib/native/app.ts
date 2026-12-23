@@ -10,6 +10,7 @@ import { appReturnPath, closeSignInBrowser } from "./oauth";
 import { hasNativePlugin } from "./platform";
 import { installSharePolyfill } from "./share";
 import { clearHandoffFiles } from "./files";
+import { hasNativePlugin, nativePlatform } from "./platform";
 
 /** sessionStorage, not a module variable: the launch URL survives page
  *  reloads (Capacitor reports it for the life of the process), and the sign-in
@@ -29,7 +30,7 @@ export async function startNativeApp(router: AnyRouter): Promise<() => void> {
 
   // Before anything awaits: share rows check for navigator.share as they render.
   await attempt("share", () => installSharePolyfill());
-  void clearHandoffFiles();
+  const handoffCleanup = clearHandoffFiles();
 
   const { App } = await import("@capacitor/app");
 
@@ -76,6 +77,23 @@ export async function startNativeApp(router: AnyRouter): Promise<() => void> {
     const { startNativePush } = await import("./push");
     cleanups.push(await startNativePush((path) => void router.navigate({ href: path })));
   });
+
+  if (nativePlatform() === "ios" && hasNativePlugin("OakmonteBackgroundVideoUpload")) {
+    await attempt("video upload recovery", async () => {
+      await handoffCleanup;
+      const { resumeIosPostUploads } = await import("@/lib/post-upload");
+      const resume = () => void attempt("video upload recovery", resumeIosPostUploads);
+      const handle = await App.addListener("appStateChange", ({ isActive }) => {
+        if (isActive) resume();
+      });
+      window.addEventListener("online", resume);
+      cleanups.push(() => {
+        void handle.remove();
+        window.removeEventListener("online", resume);
+      });
+      resume();
+    });
+  }
 
   // The first screen has rendered by now (this runs from the root's effect).
   await attempt("splash", async () => {

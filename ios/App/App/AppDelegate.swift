@@ -8,6 +8,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    func application(_ application: UIApplication,
+                     handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        guard identifier == BackgroundVideoTransfers.identifier else {
+            completionHandler()
+            return
+        }
+        BackgroundVideoTransfers.shared.reconnect(completion: completionHandler)
+    }
+
     // The window, the URL opens and universal links all live in SceneDelegate (UIScene
     // lifecycle, which Xcode 27 requires). Only app-wide callbacks stay here.
     func application(_ application: UIApplication,
