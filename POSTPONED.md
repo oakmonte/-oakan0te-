@@ -141,8 +141,7 @@ Shopify's keys last an hour (`expiring=1`) and are renewed right before each imp
 Shopify blocks new installs of public apps that still ask for permanent keys, which is what the
 code before this did.
 
-1. Apply `20261224120000_shopify_refresh_token.sql` **before** this code is pushed anywhere, or
-   connecting fails to save. Then regenerate the types and drop the untyped `db`.
+1. Done: `20261224120000_shopify_refresh_token.sql` applied 2026-12-24, types regenerated.
 2. In Shopify's dashboard: is the app public or custom, and does it ask for `read_products` and
    `read_inventory`? A public app needs Shopify's review before any seller can install it.
 3. Connect a free Shopify test store, import, wait over an hour, import again.

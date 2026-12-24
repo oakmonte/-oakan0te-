@@ -2440,6 +2440,7 @@ export type Database = {
           instagram_user_id: string | null;
           shopify_access_token: string | null;
           shopify_connected_at: string | null;
+          shopify_refresh_token: string | null;
           shopify_scopes: string | null;
           shopify_shop_domain: string | null;
           store_id: string;
@@ -2454,6 +2455,7 @@ export type Database = {
           instagram_user_id?: string | null;
           shopify_access_token?: string | null;
           shopify_connected_at?: string | null;
+          shopify_refresh_token?: string | null;
           shopify_scopes?: string | null;
           shopify_shop_domain?: string | null;
           store_id: string;
@@ -2467,6 +2469,7 @@ export type Database = {
           instagram_user_id?: string | null;
           shopify_access_token?: string | null;
           shopify_connected_at?: string | null;
+          shopify_refresh_token?: string | null;
           shopify_scopes?: string | null;
           shopify_shop_domain?: string | null;
           store_id?: string;

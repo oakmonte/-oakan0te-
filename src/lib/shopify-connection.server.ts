@@ -3,14 +3,9 @@
 // token (90 days) that buys the next pair. The import worker only ever reads
 // shopify_access_token, so api.import.start renews it right before each import.
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptField, encryptField, fieldContext } from "./field-encryption.server";
-import { supabaseAdmin } from "./integrations/my-supabase/client.server";
-
-// shopify_refresh_token (20261224120000_shopify_refresh_token.sql) isn't in the
-// generated types until it's applied and they're regenerated; then this can be
-// supabaseAdmin itself.
-const db = supabaseAdmin as unknown as SupabaseClient;
+import { supabaseAdmin as db } from "./integrations/my-supabase/client.server";
+import type { TablesUpdate } from "./integrations/my-supabase/types";
 
 export type ShopifyKeys = { accessToken: string; refreshToken: string | null; scope: string };
 type KeysResult = ({ ok: true } & ShopifyKeys) | { ok: false; status: number; error: string };
@@ -122,7 +117,7 @@ export async function renewShopifyKey(
   if (!keys.ok && keys.status >= 500) keys = await ask();
 
   // Only over the pair just read: a reconnect that finished meanwhile wins.
-  const replace = (values: Record<string, unknown>) =>
+  const replace = (values: TablesUpdate<"store_credentials">) =>
     db
       .from("store_credentials")
       .update(values)
