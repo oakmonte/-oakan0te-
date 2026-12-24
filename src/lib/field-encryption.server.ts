@@ -161,6 +161,7 @@ export async function decryptNullable(
 export const fieldContext = {
   payoutAccountNumber: (storeId: string) => `store_payout_accounts.account_number:${storeId}`,
   shopifyAccessToken: (storeId: string) => `store_credentials.shopify_access_token:${storeId}`,
+  shopifyRefreshToken: (storeId: string) => `store_credentials.shopify_refresh_token:${storeId}`,
   bumpaApiKey: (storeId: string) => `store_credentials.bumpa_api_key:${storeId}`,
   instagramAccessToken: (storeId: string) => `store_credentials.instagram_access_token:${storeId}`,
   // A message is bound to its conversation and sender as well as its id: the

@@ -318,6 +318,8 @@ function ProductsUpload() {
         body: JSON.stringify({ storeId, platform }),
       });
       const data = await res.json();
+      // Shopify ended the connection: back to the form that makes a new one.
+      if (data.reconnect) setConnected((c) => ({ ...c, [platform]: false }));
       if (!res.ok) throw new Error(data.error ?? "Could not start the import");
       setJob({ id: data.jobId, status: data.status ?? "pending", error: null, done: false });
     } catch (err) {

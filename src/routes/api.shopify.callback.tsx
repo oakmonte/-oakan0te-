@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { supabaseAdmin as supabase } from "@/lib/integrations/my-supabase/client.server";
-import { encryptField, fieldContext } from "@/lib/field-encryption.server";
 import { verifyConnectState } from "@/lib/connect-state.server";
 import { requireStoreOwner } from "@/lib/server-auth";
+import { askShopifyForKeys, saveShopifyConnection } from "@/lib/shopify-connection.server";
 
 // Step 2 of the Shopify connect flow, in two halves (connect-state.server.ts):
 //
@@ -101,49 +100,13 @@ export const Route = createFileRoute("/api/shopify/callback")({
         }
         const storeId = state.storeId;
 
-        // exchange code for access token
-        const tokenRes = await fetch(`https://${shop}/admin/oauth/access_token`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            client_id: process.env.SHOPIFY_API_KEY,
-            client_secret: secret,
-            code,
-          }),
-        });
+        const keys = await askShopifyForKeys(shop, { code });
+        if (!keys.ok) return Response.json({ error: "token exchange failed" }, { status: 400 });
 
-        if (!tokenRes.ok) {
-          const text = await tokenRes.text();
-          console.error("Shopify token exchange failed:", tokenRes.status, text);
-          return Response.json({ error: "token exchange failed" }, { status: 400 });
-        }
-
-        const { access_token, scope } = await tokenRes.json();
-
-        // Stored encrypted; the import worker decrypts it with the same
-        // fieldContext. No key configured means no connection, not a
-        // plaintext token.
-        let sealedToken: string;
         try {
-          sealedToken = await encryptField(access_token, fieldContext.shopifyAccessToken(storeId));
+          await saveShopifyConnection(storeId, shop, keys);
         } catch (err) {
-          console.error("Shopify callback: could not encrypt token", err);
-          return Response.json({ error: "could not save the connection" }, { status: 500 });
-        }
-
-        const { error } = await supabase.from("store_credentials").upsert(
-          {
-            store_id: storeId,
-            shopify_shop_domain: shop,
-            shopify_access_token: sealedToken,
-            shopify_connected_at: new Date().toISOString(),
-            shopify_scopes: scope,
-          },
-          { onConflict: "store_id" },
-        );
-
-        if (error) {
-          console.error("Shopify callback: could not save credentials", error);
+          console.error("Shopify callback: could not save the connection", err);
           return Response.json({ error: "could not save the connection" }, { status: 500 });
         }
 

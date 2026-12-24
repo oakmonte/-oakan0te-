@@ -134,6 +134,19 @@ over a video that uses music from its library, even to its owner. Hidden from th
 Reading posts needs `instagram_basic` and, on this kind of login, `pages_read_engagement`: tick
 both on the configuration and ask for both in the review.
 
+### 1.7 Shopify connect · renewing keys built 2026-12-24, never tried on a real store
+
+Shopify's keys last an hour (`expiring=1`) and are renewed right before each import
+(`src/lib/shopify-connection.server.ts`), so the import worker needs no change. From 2027-01-01
+Shopify blocks new installs of public apps that still ask for permanent keys, which is what the
+code before this did.
+
+1. Apply `20261224120000_shopify_refresh_token.sql` **before** this code is pushed anywhere, or
+   connecting fails to save. Then regenerate the types and drop the untyped `db`.
+2. In Shopify's dashboard: is the app public or custom, and does it ask for `read_products` and
+   `read_inventory`? A public app needs Shopify's review before any seller can install it.
+3. Connect a free Shopify test store, import, wait over an hour, import again.
+
 ---
 
 ## 2. Needs a decision

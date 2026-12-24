@@ -117,6 +117,25 @@ export const Route = createFileRoute("/api/import/start")({
           );
         }
 
+        // Shopify's key lasts an hour. Renewed now, the worker always starts
+        // with a fresh one and never needs Shopify's app secret.
+        if (platform === "shopify") {
+          const { renewShopifyKey } = await import("@/lib/shopify-connection.server");
+          const renewed = await renewShopifyKey(storeId);
+          if (renewed === "reconnect") {
+            return Response.json(
+              { error: "Shopify ended this connection. Connect it again.", reconnect: true },
+              { status: 409 },
+            );
+          }
+          if (renewed === "unavailable") {
+            return Response.json(
+              { error: "Couldn't reach Shopify. Try again in a minute." },
+              { status: 502 },
+            );
+          }
+        }
+
         const metadata: Record<string, unknown> = {};
         if (dryRun) metadata.dryRun = true;
 
