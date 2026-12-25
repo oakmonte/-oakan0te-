@@ -2,6 +2,7 @@ import { markOfferUsed } from "@/lib/offers.server";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { applyTopUpPayment } from "@/lib/delivery-topup.server";
 import { isTopUpReference } from "@/lib/self-delivery";
+import { emailSeller, tellBuyer } from "@/lib/notices.server";
 import { notifyNewOrder, notifyOversold, withTimeout } from "@/lib/push.server";
 import { changeStock } from "@/lib/stock.server";
 import { checkPayment } from "@/lib/payment-check";
@@ -82,6 +83,7 @@ export async function settlePaystackPayment(input: {
     // page (a store deleted, say). Nothing will ship: the money goes back.
     console.error("payment for a closed order; refunding", payment.order_id);
     await refundOrderPayment(payment.order_id);
+    await withTimeout(tellBuyer(payment.order_id, "closed"), 3000);
   }
   return "settled";
 }
@@ -133,9 +135,11 @@ async function finishPaidOrder(orderId: string): Promise<"settled" | "already" |
     }
   }
   // Exactly once per order: only the caller that moved the order gets here.
-  // Capped so a slow push service never holds up Paystack's webhook.
+  // Capped so a slow push or email service never holds up Paystack's webhook.
   await Promise.all([
     withTimeout(notifyNewOrder(orderId)),
+    withTimeout(emailSeller(orderId, { kind: "new_order" }), 3000),
+    withTimeout(tellBuyer(orderId, "paid"), 3000),
     trackCheckoutOutcome("payment_confirmed", moved[0]),
   ]);
   if (oversold) {

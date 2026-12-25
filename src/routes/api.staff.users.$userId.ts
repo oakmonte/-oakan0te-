@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/staff/users/$userId")({
           supabaseAdmin
             .from("stores")
             .select(
-              "id, brand_name, store_username, business_email, business_phone, store_type, theme_id, onboarded_at, created_at, pickup_address_line, pickup_city, pickup_state, pickup_country, shopify_shop_domain, bumpa_store_id",
+              "id, brand_name, store_username, business_email, business_phone, store_type, theme_id, onboarded_at, created_at, pickup_address_line, pickup_city, pickup_state, pickup_country, bumpa_store_id",
             )
             .eq("owner_id", userId)
             .order("created_at", { ascending: true }),
@@ -66,8 +66,9 @@ export const Route = createFileRoute("/api/staff/users/$userId")({
         let received: unknown[] = [];
         const productCount = new Map<string, number>();
         const payoutFor = new Map<string, unknown>();
+        const shopifyFor = new Map<string, string | null>();
         if (storeIds.length) {
-          const [sold, payouts, products] = await Promise.all([
+          const [sold, payouts, products, connections] = await Promise.all([
             supabaseAdmin
               .from("orders")
               .select(ORDER_COLUMNS)
@@ -79,11 +80,17 @@ export const Route = createFileRoute("/api/staff/users/$userId")({
               .select("store_id, bank_name, account_name, account_number, status")
               .in("store_id", storeIds),
             supabaseAdmin.from("products").select("store_id").in("store_id", storeIds),
+            // The shop's address only, never its keys.
+            supabaseAdmin
+              .from("store_credentials")
+              .select("store_id, shopify_shop_domain")
+              .in("store_id", storeIds),
           ]);
           received = sold.data ?? [];
           for (const p of products.data ?? []) {
             productCount.set(p.store_id, (productCount.get(p.store_id) ?? 0) + 1);
           }
+          for (const c of connections.data ?? []) shopifyFor.set(c.store_id, c.shopify_shop_domain);
           for (const p of (payouts.data ?? []) as PayoutRow[]) {
             payoutFor.set(p.store_id, {
               bank: p.bank_name,
@@ -111,6 +118,7 @@ export const Route = createFileRoute("/api/staff/users/$userId")({
             ...s,
             products: productCount.get(s.id) ?? 0,
             payout: payoutFor.get(s.id) ?? null,
+            shopify_shop_domain: shopifyFor.get(s.id) ?? null,
           })),
           orders_placed: bought.data ?? [],
           orders_received: received,

@@ -19,6 +19,11 @@ import {
 import { payOutOrder, retryOwedPayout, sendHeldPayouts } from "./payouts.server";
 import { handleBankDispute, handleRefundEvent } from "./paystack-events.server";
 import { Route as payoutRoute } from "@/routes/api.store.payout";
+import { tellBuyer } from "./notices.server";
+import { declineOrder } from "./order-decline.server";
+import { settlePaystackPayment } from "./orders.server";
+import { remindUnfinishedStores } from "./setup-reminders.server";
+import { nudgeUnsentSellers } from "./unsent-orders.server";
 import { loadOwedRefunds, refundOrderPayment, settleOwedRefund } from "./refunds.server";
 
 // Who gets paid, and when: the real escrow code against a pretend database
@@ -32,6 +37,9 @@ let refunds: string[];
 /** What the pretend Paystack knows about each payment. */
 let paystackPayments: Record<string, { status: string; amount: number; domain: string }>;
 let refundAnswer: () => Response;
+/** Every email the pretend Resend was given. */
+let emails: { to: string[]; subject: string; html: string; text: string; id: string | null }[];
+let emailAnswer: () => Response;
 /** Makes the next matching database write fail, once each. */
 let failWrites: { table: string; method: string }[];
 /** Runs just before a database request is answered. */
@@ -58,6 +66,8 @@ function matches(row: Row, column: string, filter: string): boolean {
       return have != null && String(have) === want;
     case "neq":
       return have != null && String(have) !== want;
+    case "gte":
+      return have != null && String(have) >= want;
     case "gt":
       return Number(have) > Number(want);
     case "is":
@@ -105,6 +115,9 @@ function rest(url: URL, init?: RequestInit): Response {
       : Response.json({ code: "PGRST116", message: "not one row" }, { status: 406 });
   };
 
+  if (method === "HEAD") {
+    return new Response(null, { headers: { "Content-Range": `*/${rows.length}` } });
+  }
   if (method === "GET") {
     const by = url.searchParams.get("order")?.split(",")[0]?.split(".");
     if (by) {
@@ -188,12 +201,22 @@ function paystack(url: URL, init?: RequestInit): Response {
 const pretend = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
   if (url.hostname === "api.paystack.co") return paystack(url, init);
+  if (url.hostname === "api.resend.com") {
+    const id = new Headers(init?.headers).get("Idempotency-Key");
+    emails.push({ ...JSON.parse(String(init?.body)), id });
+    return emailAnswer();
+  }
   if (url.pathname.startsWith("/rest/v1/")) return rest(url, init);
   if (url.pathname === "/auth/v1/user") return Response.json({ id: SELLER, aud: "authenticated" });
   throw new Error(`nothing here may reach ${url.hostname}`);
 }) as typeof fetch;
 
-const KEYS = ["PAYSTACK_SECRET_KEY", "MY_SUPABASE_SERVICE_ROLE_KEY", "FCM_SERVICE_ACCOUNT"];
+const KEYS = [
+  "PAYSTACK_SECRET_KEY",
+  "MY_SUPABASE_SERVICE_ROLE_KEY",
+  "FCM_SERVICE_ACCOUNT",
+  "RESEND_API_KEY",
+];
 const before = { ...process.env };
 const realFetch = globalThis.fetch;
 const realError = console.error;
@@ -228,13 +251,19 @@ const PIN = "654321";
 beforeEach(() => {
   transfers = [];
   refunds = [];
+  emails = [];
+  emailAnswer = () => Response.json({ id: "email" });
+  delete process.env.RESEND_API_KEY;
   failWrites = [];
   onRequest = null;
   refundAnswer = () => Response.json({ status: true, data: { status: "pending" } });
   paystackPayments = { [REF]: { status: "success", amount: 110_000, domain: "live" } };
   db = {
     stores: [{ id: STORE, owner_id: SELLER, brand_name: "Kemi Wears", store_username: "kemi" }],
-    profiles: [{ id: BUYER, display_name: "Ada", personal_email: "ada@example.com" }],
+    profiles: [
+      { id: BUYER, display_name: "Ada", personal_email: "ada@example.com" },
+      { id: SELLER, display_name: "Kemi", personal_email: "kemi@example.com" },
+    ],
     orders: [],
     order_items: [],
     order_events: [],
@@ -286,6 +315,7 @@ function order(values: Row = {}): Row {
     store_id: STORE,
     buyer_id: BUYER,
     guest_email: null,
+    guest_token: "their-link",
     ship_to: { name: "Ada", phone: "+2348000000000" },
     status: "shipped",
     items_total_kobo: 100_000,
@@ -699,5 +729,121 @@ describe("8. a rider is told it's done only when it's saved", () => {
     await Promise.all([deliver(), deliver()]);
     expect(status()).toBe("delivered");
     expect(transfers).toHaveLength(1);
+  });
+});
+
+describe("emails", () => {
+  beforeEach(() => {
+    process.env.RESEND_API_KEY = "pretend";
+  });
+  const guest = { buyer_id: null, guest_email: "guest@example.com" };
+  const to = () => emails.map((e) => e.to[0]).sort();
+  const pay = () =>
+    settlePaystackPayment({ reference: REF, amountKobo: 110_000, currency: "NGN", domain: "live" });
+
+  test("a guest's payment emails them a receipt and the seller the order, once", async () => {
+    order({ ...guest, status: "awaiting_payment" });
+    db.order_payments[0].status = "pending";
+    db.order_items.push({
+      id: "i",
+      order_id: ORDER,
+      title: "Linen shirt",
+      variant_id: null,
+      variant_label: "M",
+      unit_price_kobo: 50_000,
+      quantity: 2,
+    });
+    expect(await pay()).toBe("settled");
+    expect(await pay()).toBe("already");
+    expect(to()).toEqual(["guest@example.com", "kemi@example.com"]);
+    const receipt = emails.find((e) => e.to[0] === "guest@example.com")!;
+    expect(receipt.text).toContain(`https://oakmonte.store/order/${ORDER}?t=their-link`);
+    expect(receipt.text).toContain("2 × Linen shirt (M): ₦1,000");
+    expect(receipt.text).toContain("Total: ₦1,100");
+    // The buyer's private link is the buyer's alone.
+    const sale = emails.find((e) => e.to[0] === "kemi@example.com")!;
+    expect(sale.html + sale.text).not.toContain("their-link");
+    expect(sale.html + sale.text).not.toContain("guest@example.com");
+    // Neither is told the delivery code or the pickup PIN.
+    for (const e of emails) expect(e.text).not.toMatch(new RegExp(`${CODE}|${PIN}`));
+  });
+
+  test("a guest hears it was sent; one who left no email is passed over", async () => {
+    order(guest);
+    await tellBuyer(ORDER, "sent");
+    expect(emails.map((e) => e.subject)).toEqual(["Your order from Kemi Wears is on its way"]);
+    expect(db.support_messages).toHaveLength(0);
+    db.orders[0].guest_email = null;
+    await tellBuyer(ORDER, "sent");
+    expect(emails).toHaveLength(1);
+  });
+
+  test("a buyer with an account gets the email and the message", async () => {
+    order();
+    await tellBuyer(ORDER, "booked");
+    expect(to()).toEqual(["ada@example.com"]);
+    expect(db.support_messages).toHaveLength(1);
+  });
+
+  test("declining tells the buyer their money is coming back, once", async () => {
+    order({ ...guest, status: "paid", shipbubble_order_id: null });
+    const decline = () => declineOrder({ orderId: ORDER, storeId: STORE, reason: "Out" });
+    expect(await decline()).toMatchObject({ ok: true });
+    expect(await decline()).toMatchObject({ ok: false });
+    expect(emails.map((e) => e.subject)).toEqual(["Your order from Kemi Wears was cancelled"]);
+  });
+
+  test("so does a refund from staff", async () => {
+    order({ ...guest, ...bySeller });
+    expect(await refundDispute(ORDER)).toMatchObject({ ok: true });
+    expect(emails.map((e) => e.subject)).toEqual([
+      "You're being refunded for your order from Kemi Wears",
+    ]);
+  });
+
+  test("an email service that's down, or not set up, stops nothing", async () => {
+    order({ ...guest, status: "awaiting_payment" });
+    db.order_payments[0].status = "pending";
+    emailAnswer = () => new Response("down", { status: 500 });
+    expect(await pay()).toBe("settled");
+    expect(status()).toBe("paid");
+    emails = [];
+    delete process.env.RESEND_API_KEY;
+    await tellBuyer(ORDER, "sent");
+    expect(emails).toHaveLength(0);
+  });
+
+  test("a seller sitting on a paid order is emailed on day 2", async () => {
+    order({ status: "paid", shipbubble_order_id: null });
+    db.order_payments[0].confirmed_at = ago(2 * DAY + HOUR);
+    expect(await nudgeUnsentSellers()).toBe(1);
+    expect(to()).toEqual(["kemi@example.com"]);
+    expect(emails[0].text).toContain("paid 2 days ago");
+  });
+
+  test("an unfinished store is reminded; finished, hidden and older ones aren't", async () => {
+    const store = {
+      owner_id: SELLER,
+      brand_name: "Kemi Wears",
+      theme_id: null,
+      onboarded_at: null,
+      moderation_report_id: null,
+    };
+    const other = { ...store, owner_id: BUYER };
+    db.products = [];
+    db.stores = [
+      { ...store, id: "new", created_at: ago(DAY + HOUR) },
+      // The same owner's other one: one message is enough.
+      { ...store, id: "second", created_at: ago(DAY + 2 * HOUR) },
+      { ...other, id: "done", created_at: ago(DAY + HOUR), onboarded_at: ago(0) },
+      { ...other, id: "hidden", created_at: ago(DAY + HOUR), moderation_report_id: "r" },
+      { ...other, id: "old", created_at: ago(30 * DAY) },
+      { ...other, id: "today", created_at: ago(HOUR) },
+    ];
+    expect(await remindUnfinishedStores()).toBe(1);
+    expect(emails).toHaveLength(1);
+    expect(emails[0].id).toMatch(/^setup-1-(new|second)$/);
+    expect(emails[0].subject).toBe("Add the first product to Kemi Wears");
+    expect(db.support_messages).toHaveLength(1);
   });
 });

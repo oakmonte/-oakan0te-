@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
 import { declineOrder, type DeclineResult } from "@/lib/order-decline.server";
+import { emailSeller } from "@/lib/notices.server";
 import { notifyUnsentReminder, notifyRefundRequested, withTimeout } from "@/lib/push.server";
 import { isTopUpReference } from "@/lib/self-delivery";
 import { orderRef } from "@/lib/order-status";
@@ -90,7 +91,10 @@ export async function nudgeUnsentSellers(now = new Date()): Promise<number> {
   for (const r of rows) {
     const days = nudgeDue(r.since, now);
     if (days === null) continue;
-    await withTimeout(notifyUnsentReminder(r.id, days), 4000);
+    await Promise.all([
+      withTimeout(notifyUnsentReminder(r.id, days), 4000),
+      withTimeout(emailSeller(r.id, { kind: "unsent", days }), 4000),
+    ]);
     sent++;
   }
   return sent;

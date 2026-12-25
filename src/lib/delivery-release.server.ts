@@ -4,7 +4,7 @@ import { payOutOrder, reportOpen } from "@/lib/payouts.server";
 import { proveOrderPaid } from "@/lib/payment-proof.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
 import { notifyCourierCancelled, withTimeout } from "@/lib/push.server";
-import { tellBuyer } from "@/lib/notices.server";
+import { emailSeller, tellBuyer } from "@/lib/notices.server";
 import { trackCheckoutOutcome } from "@/lib/checkout-analytics.server";
 
 // How an order becomes "delivered", and with it the seller's payout:
@@ -265,7 +265,10 @@ export async function markCourierCancelled(shipbubbleOrderId: string): Promise<v
       .eq("order_id", id);
     if (resetErr) console.error("markCourierCancelled: pickup reset failed", id, resetErr);
     await recordOrderEvent(id, "courier_cancelled", `Shipbubble ${shipbubbleOrderId} cancelled`);
-    await withTimeout(notifyCourierCancelled(id));
+    await Promise.all([
+      withTimeout(notifyCourierCancelled(id)),
+      withTimeout(emailSeller(id, { kind: "courier_cancelled" }), 3000),
+    ]);
   }
 }
 

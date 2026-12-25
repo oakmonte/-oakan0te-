@@ -194,6 +194,10 @@ const SECTIONS: LegalSection[] = [
             <B>Shipbubble</B> — delivery quotes and shipping (receives delivery details for orders).
           </li>
           <li>
+            <B>Resend</B> — sending emails about your orders and your store (receives your email
+            address and what the email says).
+          </li>
+          <li>
             <B>Google</B> — sign-in, if you choose "Continue with Google".
           </li>
           <li>

@@ -9,7 +9,9 @@ import {
   releaseHeldPayout,
   type PayoutHold,
 } from "@/lib/delivery-release.server";
+import { tellBuyer } from "@/lib/notices.server";
 import { declineOrder } from "@/lib/order-decline.server";
+import { withTimeout } from "@/lib/push.server";
 import { refundOrderPayment, type RefundOutcome } from "@/lib/refunds.server";
 import { sellerPayoutKobo } from "@/lib/self-delivery";
 import { disputeActions, openDispute, type DisputeActions } from "@/lib/disputes";
@@ -350,6 +352,7 @@ export async function refundDispute(
 
   await recordOrderEvent(orderId, "cancelled", reported ? REFUND_NOTE : UNCONFIRMED_REFUND_NOTE);
   const refund = await refundOrderPayment(orderId);
+  await withTimeout(tellBuyer(orderId, "refunded"), 3000);
   return { ok: true, refund, totalKobo: order.total_kobo };
 }
 

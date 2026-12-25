@@ -182,7 +182,7 @@ export function CheckoutFields({
         <Spot name="email">
           <input
             className={`${field} ${bad("email")}`}
-            placeholder="Email (optional, for your payment receipt)"
+            placeholder="Email (optional, for order updates)"
             type="email"
             autoComplete="email"
             inputMode="email"

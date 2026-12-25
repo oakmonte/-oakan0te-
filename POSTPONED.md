@@ -61,9 +61,9 @@ Before any payout Paystack is asked whether the buyer's money is really there
 (`lib/payment-proof.server.ts`), since the test site shares the database. A changed bank account
 waits 48 hours (`lib/payout-hold.ts`). Delivered orders with no payout row are retried daily and
 listed as "Delivered, not paid"; buyers still owed money are under "Refunds to send"
-(`loadOwedRefunds`). All of it is tested in `lib/escrow.server.test.ts`. **Not built:** order
-emails, so a buyer who checked out as a guest is told nothing when it's sent (buyers with an
-account get a push and a message from Oakmonte, `lib/notices.server.ts`). Failed transfers stay "owed" with a note; `/staff/disputes` lists them
+(`loadOwedRefunds`). All of it is tested in `lib/escrow.server.test.ts`. Buyers and
+sellers hear about each step by push, support message and email (`lib/notices.server.ts`); the
+emails wait on a key (1.8), and until then a guest is told nothing. Failed transfers stay "owed" with a note; `/staff/disputes` lists them
 under "Payouts owed" with a Retry (admin only) that asks Paystack about every earlier attempt
 first and sends a new one only under a reference Paystack hasn't seen (`payout-<id>-r<n>`,
 `lib/disputes.ts`). A buyer's problem report (`api.orders.$orderId.problem`) records a `disputed`
@@ -73,8 +73,8 @@ inbox; the payout waits until the buyer taps "It's sorted, pay the seller" or st
 order and refunds the buyer through `refundOrderPayment` (no restock: the buyer has the goods).
 Both are compare-and-set on the order's status with no payout row, and `payOutOrder`
 re-checks that after writing its ledger row, so nothing pays twice or pays a refunded order
-(`lib/disputes.server.ts`, `lib/payouts.server.ts`). Not built: no push or message tells the
-buyer or seller that staff settled it, and the seller's order page says "No reason was recorded"
+(`lib/disputes.server.ts`, `lib/payouts.server.ts`). The buyer hears when staff refund
+them. Not built: nothing tells the seller that staff settled it, and the seller's order page says "No reason was recorded"
 for a staff refund (it shows `decline_reason`, which a refund leaves empty). One seller ledger row
 per order is enforced by a unique index (`20261209090000_one_seller_payout_per_order.sql`).
 
@@ -150,6 +150,23 @@ code before this did.
 2. In Shopify's dashboard: is the app public or custom, and does it ask for `read_products` and
    `read_inventory`? A public app needs Shopify's review before any seller can install it.
 3. Connect a free Shopify test store, import, wait over an hour, import again.
+
+### 1.8 Emails · built 2026-12-25, waiting on a Resend key
+
+`src/lib/email.server.ts` sends through Resend; the words are in `notices.server.ts`. Buyers get a
+receipt with their order link, and hear when it's sent, delivered, cancelled or refunded. Sellers
+hear about a new order, one they haven't sent (days 2 and 4), a cancelled courier, a changed bank
+account, and a store they left half set up (days 1 and 4, `setup-reminders.ts`). Checkout's email
+box says "for order updates", so **turn this on before it goes live**:
+
+1. Make a Resend account and add the domain `oakmonte.store`. It asks for a few DNS records in
+   Cloudflare. They sit on their own names, so Zoho keeps receiving mail as before.
+2. Make a key that can only send, and set it as `RESEND_API_KEY` on Vercel, for Production and for
+   Preview (the test site). `EMAIL_FROM` is optional; it is `Oakmonte <orders@oakmonte.store>`.
+3. Redeploy, then place a test order with your own address.
+
+The free plan sends 100 a day, 3,000 a month (checked 2026-12-25). The daily reminders only ever run
+on live, because Vercel runs crons on production alone.
 
 ---
 
@@ -247,6 +264,16 @@ the same button resets a forgotten one. Only staff-domain logins can get such a 
 Audit trail: `public.staff_actions` (replies, stores created, every open-as-client link).
 Types regenerated and `staff.server.ts` on typed `.from(...)` (2026-12-08). PostHog is live on production (keys set 2026-12-08; not on the preview twin, so test orders stay out of the numbers). Not done:
 the inbox only groups the newest 2000 support messages (see `api.staff.inbox.ts`).
+
+### 3.6 Five empty columns to drop · written 2026-12-25, not applied
+
+`20261225120000_drop_unused_columns.sql` drops `products.category_id` (its table is long gone) and
+the four Shopify columns on `stores` (moved to `store_credentials`). In this order, or imports and
+the staff page break:
+
+1. The import worker without them: branch `drop-unused-columns` in the worker's own repo.
+2. The app without them live (the staff account page read `stores.shopify_shop_domain`).
+3. Apply the migration (it refuses if any of them has data), then regenerate the types.
 
 ### 3.4 A video draft loses its saved sound track
 

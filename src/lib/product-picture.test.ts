@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { coverCrop, photoHeight, pictureFileName, wrapText } from "./product-picture";
+import {
+  coverCrop,
+  photoHeight,
+  pictureFileName,
+  STORY,
+  storyPhotoHeight,
+  wrapText,
+} from "./product-picture";
 
 const measure = (s: string) => [...s].length; // One unit per character.
 
@@ -36,4 +43,13 @@ describe("a product picture", () => {
     expect(pictureFileName("Àṣọ òkè / Set #2")).toMatch(/^[a-z0-9-]+\.jpg$/);
     expect(pictureFileName("👗")).toBe("product.jpg");
   });
+});
+
+test("a story's words end above the reply box, and a short name gets a bigger photo", () => {
+  const long = storyPhotoHeight({ store: true, title: 2, price: true });
+  const short = storyPhotoHeight({ store: true, title: 1, price: false });
+  expect(long + 40 + 56 + 2 * 64 + 88 + 48 + STORY.pill).toBe(STORY.safeBottom);
+  expect(short).toBeGreaterThan(long);
+  expect(storyPhotoHeight({ store: false, title: 1, price: false })).toBe(STORY.maxPhoto);
+  expect(pictureFileName("Linen shirt", "story")).toBe("linen-shirt-story.jpg");
 });

@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
+import { tellBuyer } from "@/lib/notices.server";
+import { withTimeout } from "@/lib/push.server";
 import { refundOrderPayment, type RefundOutcome } from "@/lib/refunds.server";
 import { changeStock } from "@/lib/stock.server";
 
@@ -65,6 +67,7 @@ export async function declineOrder(input: {
   // still shows as owed on both order pages (refundStateFor).
   await restockOrderItems(orderId);
   const refund = await refundOrderPayment(orderId);
+  await withTimeout(tellBuyer(orderId, "closed"), 3000);
   return { ok: true, refund };
 }
 

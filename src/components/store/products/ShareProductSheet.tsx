@@ -7,7 +7,7 @@ import { useOverlayHistory } from "@/hooks/use-overlay-history";
 import { isNativeApp } from "@/lib/native/platform";
 import { isIOS } from "@/lib/platform";
 import { shortProductUrl } from "@/lib/product-link";
-import { drawProductPicture, pictureFileName } from "@/lib/product-picture";
+import { drawProductPicture, pictureFileName, type PictureShape } from "@/lib/product-picture";
 import { storefrontUrl } from "@/lib/store-host";
 
 export type ShareableProduct = {
@@ -32,6 +32,12 @@ const LINKS = [
   },
 ] as const;
 
+/** What the picture is for, which decides its shape. */
+const SHAPES: { shape: PictureShape; label: string }[] = [
+  { shape: "card", label: "Chat" },
+  { shape: "story", label: "Story" },
+];
+
 type Picture = { file: File; preview: string };
 
 /** A seller sharing one product anywhere outside Oakmonte, as a picture with
@@ -53,6 +59,7 @@ export function ShareProductSheet({
   const [copied, setCopied] = useState(false);
   const [picture, setPicture] = useState<Picture | "drawing" | "failed">("drawing");
   const [note, setNote] = useState<string | null>(null);
+  const [shape, setShape] = useState<PictureShape>("card");
 
   useEffect(() => {
     let cancelled = false;
@@ -88,18 +95,15 @@ export function ShareProductSheet({
     let preview: string | null = null;
     setPicture("drawing");
     setNote(null);
-    drawProductPicture({
-      title,
-      price,
-      storeName,
-      link: url.replace(/^https?:\/\//, ""),
-      photoUrl: image,
-    })
+    drawProductPicture(
+      { title, price, storeName, link: url.replace(/^https?:\/\//, ""), photoUrl: image },
+      shape,
+    )
       .then((blob) => {
         if (cancelled) return;
         preview = URL.createObjectURL(blob);
         setPicture({
-          file: new File([blob], pictureFileName(title), { type: "image/jpeg" }),
+          file: new File([blob], pictureFileName(title, shape), { type: "image/jpeg" }),
           preview,
         });
       })
@@ -111,7 +115,7 @@ export function ShareProductSheet({
       cancelled = true;
       if (preview) URL.revokeObjectURL(preview);
     };
-  }, [url, storeName, title, price, image]);
+  }, [url, storeName, title, price, image, shape]);
 
   const ready = typeof picture === "object" ? picture : null;
   const canSharePicture = canShare && !!ready && !!navigator.canShare?.({ files: [ready.file] });
@@ -195,6 +199,30 @@ export function ShareProductSheet({
           <div className="flex min-w-0 flex-1 flex-col self-stretch">
             <p className="line-clamp-2 pr-12 text-[16px] font-semibold">{title}</p>
             {price && <p className="text-[14px] text-sd-ink-muted">{price}</p>}
+            {image && (
+              <div
+                role="radiogroup"
+                aria-label="What the picture is for"
+                className="mt-3 flex rounded-full bg-sd-soft p-1"
+              >
+                {SHAPES.map((s) => (
+                  <button
+                    key={s.shape}
+                    type="button"
+                    role="radio"
+                    aria-checked={shape === s.shape}
+                    onClick={() => setShape(s.shape)}
+                    className={`oak-tap h-9 flex-1 rounded-full text-[13px] font-semibold ${
+                      shape === s.shape
+                        ? "bg-sd-surface text-sd-ink shadow-sm"
+                        : "text-sd-ink-muted"
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {image && (
               <div className="mt-auto flex flex-col gap-2 pt-3">
                 {canSharePicture && (
@@ -314,7 +342,7 @@ export function ShareProductSheet({
             </div>
             <p className="mt-3 text-center text-[13px] text-sd-ink-muted">
               {ready
-                ? "For an Instagram or Snapchat story, share the picture, then paste the link in a link sticker."
+                ? "On Instagram or Snapchat, choose Story above, share the picture, then paste the link in a link sticker."
                 : "On Instagram or Snapchat, copy it into your story's link sticker."}
             </p>
           </>
