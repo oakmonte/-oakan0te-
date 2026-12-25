@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { checkoutAuthClient } from "@/lib/buyer-session";
 import { authedFetch } from "@/lib/authed-fetch";
@@ -47,7 +47,13 @@ export const Route = createFileRoute("/checkout/$productId")({
   component: CheckoutPage,
 });
 
-type Choice = { id: string; label: string; price: number | null; soldOut: boolean };
+type Choice = {
+  id: string;
+  label: string;
+  price: number | null;
+  image: string | null;
+  soldOut: boolean;
+};
 
 type Summary = {
   storeId: string;
@@ -68,7 +74,7 @@ async function loadSummary(
   variantId?: string,
   offer?: string,
 ): Promise<Summary | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("products")
     .select(
       "store_id, title, stores(store_username), product_variants(id, price, option1_name, option2_name, option3_name, option1_value, option2_value, option3_value, main_image_url, stock_qty, continue_selling_out_of_stock)",
@@ -77,6 +83,8 @@ async function loadSummary(
     .eq("status", "active")
     .order("created_at", { referencedTable: "product_variants", ascending: true })
     .maybeSingle();
+  // Not reaching the shop isn't the same as the piece being gone.
+  if (error) throw error;
   if (!data) return null;
   const variants = data.product_variants ?? [];
   const named = variants.find((x) => x.id === variantId);
@@ -89,6 +97,7 @@ async function loadSummary(
     id: x.id,
     label: variantLabelOf(x, variants.length) ?? "One size",
     price: x.price,
+    image: x.main_image_url,
     soldOut: stockCeiling(x) === 0,
   }));
   return {
@@ -119,8 +128,14 @@ function CheckoutPage() {
   // own number either way, this is so the page (and the courier quote) match.
   const [quantity, setQuantity] = useState(1);
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    void loadSummary(productId, variant, offer).then(async (s) => {
+    // Only the newest read counts: an old size's answer landing late would
+    // put that size back, and the buyer would pay for it.
+    let stale = false;
+    setFailed(false);
+    const read = loadSummary(productId, variant, offer).then(async (s) => {
       // The agreed price, for show. The server re-checks the offer and charges
       // its price whatever this page says.
       if (s && offer) {
@@ -136,9 +151,15 @@ function CheckoutPage() {
           // Shows the list price; the order still uses the offer's.
         }
       }
-      setSummary(s);
+      if (!stale) setSummary(s);
     });
-  }, [productId, variant, offer]);
+    read.catch(() => {
+      if (!stale) setFailed(true);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [productId, variant, offer, attempt]);
 
   function back() {
     if (window.history.length > 1) window.history.back();
@@ -154,10 +175,26 @@ function CheckoutPage() {
 
   const allSoldOut = !!summary && !offer && summary.choices.every((c) => c.soldOut);
   const soldOut = allSoldOut || (!offer && !!summary?.chosen?.soldOut);
-  const picking = !!summary && !summary.chosen;
-  // A link naming a piece (Buy Now) shows the form while the summary loads;
-  // one that doesn't waits, since the buyer may have a choice to make first.
-  const ready = summary ? !picking && !soldOut : summary === undefined && !!(variant || offer);
+  // The size (or colour) is picked on this same page. Folded away once there
+  // is one, and an offer is already for one exact piece.
+  const [changing, setChanging] = useState(false);
+  const canChange = !!summary && !offer && summary.choices.length > 1;
+  const picking = !!summary && !allSoldOut && !offer && (!summary.chosen || soldOut || changing);
+  const mixedPrices = new Set(summary?.choices.map((c) => c.price)).size > 1;
+  // What is bought is the choice shown, never one the link named that is gone
+  // since. While the summary loads, the link's word is all there is.
+  const chosenId = summary ? summary.chosen?.id : variant;
+  // Until the summary is in, there may be a choice to make: price nothing.
+  const needsChoice = summary ? !summary.chosen || soldOut : !variant && !offer;
+  const choicesRef = useRef<HTMLDivElement>(null);
+  // Pay was tapped with nothing picked: go there, and say so.
+  // Counted, so a second tap scrolls again.
+  const [nudged, setNudged] = useState(0);
+  // Once the message is on the page: its arrival moves things, and iOS drops
+  // a smooth scroll that is already running when they do.
+  useEffect(() => {
+    if (nudged) choicesRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [nudged]);
 
   return (
     <CheckoutShell
@@ -181,7 +218,18 @@ function CheckoutPage() {
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-medium">{summary.title}</p>
             {summary.variantLabel && (
-              <p className="text-[13px] text-white/55">{summary.variantLabel}</p>
+              <p className="text-[13px] text-white/55">
+                {summary.variantLabel}
+                {canChange && !picking && (
+                  <button
+                    type="button"
+                    onClick={() => setChanging(true)}
+                    className="-my-2 ml-1 px-1.5 py-2 font-medium text-white/85 underline underline-offset-2"
+                  >
+                    Change
+                  </button>
+                )}
+              </p>
             )}
             {quantity > 1 && summary.price != null && (
               <p className="text-[13px] text-white/55">
@@ -195,65 +243,105 @@ function CheckoutPage() {
         </div>
       )}
 
-      {summary && soldOut && (
+      {summary === undefined && failed && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.06] p-4">
+          <p className="text-[14px] text-white/70">Couldn&apos;t load what you&apos;re buying.</p>
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            className="shrink-0 py-1 text-[14px] font-semibold underline underline-offset-4"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {summary === undefined && !failed && (
+        <div aria-hidden className="h-[88px] animate-pulse rounded-2xl bg-white/[0.06]" />
+      )}
+
+      {summary && allSoldOut && (
         <div className="mt-5 text-center">
           <p className="text-[17px] font-semibold">Sold out</p>
-          <p className="mt-1 text-[14px] text-white/60">
-            {allSoldOut ? "Someone got there first." : "This one just went. Others are left."}
-          </p>
+          <p className="mt-1 text-[14px] text-white/60">Someone got there first.</p>
           {summary.storeHandle && (
             <Link
               to="/shop/$storeUsername"
               params={{ storeUsername: summary.storeHandle }}
-              search={allSoldOut ? {} : { product: productId }}
               className="mt-5 inline-flex h-12 items-center rounded-full bg-white px-7 text-[15px] font-semibold text-black"
             >
-              {allSoldOut ? "See the rest of the store" : "See what's left"}
+              See the rest of the store
             </Link>
           )}
         </div>
       )}
 
-      {summary && picking && !allSoldOut && (
-        <div className="mt-6">
-          <p className="mb-3 text-[15px] font-semibold">Choose {summary.choiceName}</p>
-          <div className="flex flex-col gap-2">
+      {summary && picking && (
+        <div ref={choicesRef} className="mt-6">
+          <p className="text-[15px] font-semibold">Choose {summary.choiceName}</p>
+          {(soldOut || nudged > 0) && (
+            <p
+              role={nudged ? "alert" : undefined}
+              className={`mt-1 text-[14px] ${nudged ? "text-red-400" : "text-white/60"}`}
+            >
+              {soldOut ? "That one just sold out. These are left." : "Pick one to carry on."}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
             {summary.choices.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 disabled={c.soldOut}
-                onClick={() =>
+                aria-pressed={c.id === summary.chosen?.id}
+                onClick={() => {
+                  setChanging(false);
+                  setNudged(0);
+                  // Shown at once; the address bar's change re-reads it.
+                  setSummary({
+                    ...summary,
+                    chosen: c,
+                    variantLabel: c.label,
+                    price: c.price,
+                    image: c.image ?? summary.image,
+                  });
                   void navigate({
                     to: "/checkout/$productId",
                     params: { productId },
                     search: { variant: c.id },
                     replace: true,
-                  })
-                }
-                className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-white/35 px-4 text-left text-[15px] active:bg-white/10 disabled:opacity-40"
+                    // Same page: stay where they are.
+                    resetScroll: false,
+                  });
+                }}
+                className={`flex min-h-12 items-center gap-2 rounded-2xl border-[1.5px] px-4 text-left text-[15px] active:bg-white/10 disabled:opacity-40 ${
+                  c.id === summary.chosen?.id && !c.soldOut
+                    ? "border-[#2151f5] bg-[#2151f5]/15"
+                    : "border-white/35"
+                }`}
               >
                 <span className={c.soldOut ? "line-through" : "font-medium"}>{c.label}</span>
-                <span className="shrink-0 text-white/60">
-                  {c.soldOut ? "Sold out" : c.price != null ? `₦${c.price.toLocaleString()}` : ""}
-                </span>
+                {/* Prices only when they differ: the summary already has one. */}
+                {!c.soldOut && c.price != null && mixedPrices && (
+                  <span className="text-white/60">₦{c.price.toLocaleString()}</span>
+                )}
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {ready && (
+      {summary !== null && !allSoldOut && (
         <DeliveryCheckout
           lines={
             quantity > 1
-              ? { productId, variantId: variant, quantity }
-              : { productId, variantId: variant }
+              ? { productId, variantId: chosenId, quantity }
+              : { productId, variantId: chosenId }
           }
           storeId={summary?.storeId ?? null}
           offerId={offer}
           subtotal={summary?.price != null ? summary.price * quantity : null}
           subtotalLabel={quantity > 1 ? `${quantity} items` : "Item"}
+          onNeedsChoice={needsChoice ? () => setNudged((n) => n + 1) : undefined}
         />
       )}
     </CheckoutShell>

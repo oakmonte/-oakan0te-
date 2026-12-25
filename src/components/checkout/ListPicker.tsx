@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
+import { useOverlayHistory } from "@/hooks/use-overlay-history";
 
 export type PickItem = { code: string; name: string };
 
@@ -19,6 +20,8 @@ export function ListPicker({
   onSelect: (item: PickItem) => void;
   onClose: () => void;
 }) {
+  // Back closes the list, not the checkout underneath it.
+  useOverlayHistory(true, onClose);
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
   const shown = query

@@ -16,6 +16,7 @@ import { itemsTotalKobo, parseOrderLines, stockProblem, unitKobo } from "@/lib/o
 import { SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 import { courierInstructions, riderPage } from "@/lib/delivery-code";
 import { ensureDeliveryCode } from "@/lib/delivery-code.server";
+import { totalWentUp } from "@/lib/checkout-form";
 import { rememberCheckoutAnalytics } from "@/lib/checkout-analytics.server";
 
 // Creates an order and starts its Paystack payment. Open to guests: a guest is
@@ -287,6 +288,17 @@ export const Route = createFileRoute("/api/orders")({
           const itemsKobo = itemsTotalKobo(items);
           const deliveryKobo = Math.round(courier.price * 100);
           const totalKobo = itemsKobo + deliveryKobo;
+          // Never charge more than the Pay button said without saying so first.
+          if (totalWentUp(body.shownTotalKobo, totalKobo)) {
+            return json(
+              {
+                error: `The total is now ₦${(totalKobo / 100).toLocaleString("en-NG")}. Prices moved while you were here. Tap Pay again if that's fine.`,
+                code: "total_changed",
+                totalKobo,
+              },
+              409,
+            );
+          }
 
           const { data: order, error: orderErr } = await supabaseAdmin
             .from("orders")

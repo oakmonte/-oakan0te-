@@ -2,12 +2,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MessageCircle } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
+import { KeepOrderLink } from "@/components/orders/KeepOrderLink";
 import { OrderTimeline, StatusChip } from "@/components/orders/order-ui";
 import { useSession } from "@/hooks/use-session";
 import { currentStoreHost } from "@/lib/store-host";
 import { peekStorefrontPlace, type StorefrontPlace } from "@/lib/storefront-return";
 import { authedFetch } from "@/lib/authed-fetch";
-import { buyerAuthClient } from "@/lib/buyer-session";
+import { buyerAuthClient, useBuyerAccount } from "@/lib/buyer-session";
 import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import { orderRef, type RefundState, type TimelineStep } from "@/lib/order-status";
 import { formatCode } from "@/lib/delivery-code";
@@ -117,6 +118,9 @@ function OrderPage() {
   // this a shopper signed in on the store was treated as a stranger here.
   const sender = user && !user.is_anonymous ? undefined : buyerAuthClient();
   const [storeHost, setStoreHost] = useState<string | null>(null);
+  // Signed in nowhere, on the app or the store: the link is all they have.
+  const buyerEmail = useBuyerAccount();
+  const guest = !sessionLoading && (!user || !!user.is_anonymous) && !buyerEmail;
   // Opened from a store's Messages -> Orders: Back goes back there.
   const [cameFrom, setCameFrom] = useState<StorefrontPlace | null>(null);
   useEffect(() => {
@@ -592,6 +596,14 @@ function OrderPage() {
                   </>
                 )}
               </Card>
+
+              {guest && t && (order.status === "paid" || order.status === "shipped") && (
+                <KeepOrderLink
+                  path={`/order/${order.id}?t=${encodeURIComponent(t)}`}
+                  orderName={orderRef(order.id)}
+                  storeName={order.storeName}
+                />
+              )}
 
               {order.deliveryCode && (
                 <Card title="Your delivery code">

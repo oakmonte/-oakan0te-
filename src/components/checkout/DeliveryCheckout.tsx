@@ -1,36 +1,19 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { SELF_SERVICE_CODE } from "@/lib/product-delivery";
 import { checkoutAuthClient } from "@/lib/buyer-session";
 import {
-  dialCountries,
-  dialCountry,
-  isValidPhone,
-  phoneCountryOf,
-  phoneE164,
-  phoneInput,
-} from "@/lib/phone";
-import { AddressAutocomplete, type PickedAddress } from "@/components/AddressAutocomplete";
-import { ChevronDown, ChevronRight, LocateFixed } from "lucide-react";
-import {
-  allStatesReady,
-  countryCodeForName,
-  getCountries,
-  getStates,
-  loadAllStates,
-  subscribeToStates,
-} from "@/lib/region-data";
-import { supabase } from "@/lib/integrations/my-supabase/client";
+  addressRequest,
+  loadDraft,
+  missingFields,
+  saveDraft,
+  type CheckoutField,
+  type CheckoutForm,
+} from "@/lib/checkout-form";
+import { loadAllStates } from "@/lib/region-data";
 import { authedFetch } from "@/lib/authed-fetch";
-import {
-  addressAt,
-  getPosition,
-  locationErrorMessage,
-  placeLine1,
-  type NearbyPlace,
-} from "@/lib/current-location";
-import { NearbyPlacesPicker } from "@/components/NearbyPlacesPicker";
-import { ListPicker } from "./ListPicker";
 import { checkoutAnalyticsId, track } from "@/lib/analytics";
+import { CheckoutFields } from "./CheckoutFields";
+import { useDeliveryQuote, type CheckedAddress, type Courier } from "./use-delivery-quote";
 
 /** What is being bought, in the shape /api/shipping/rates and /api/orders read
  *  (see parseOrderLines): one product from Buy Now, or one store's bag lines.
@@ -39,31 +22,22 @@ export type CheckoutLines =
   | { productId: string; variantId?: string; quantity?: number }
   | { items: { productId: string; variantId: string; quantity: number; offerId?: string }[] };
 
-type Courier = {
-  courierId: string;
-  serviceCode: string;
-  name: string;
-  price: number;
-  eta: string | null;
+const EMPTY: CheckoutForm = {
+  name: "",
+  email: "",
+  phone: "",
+  phoneCountry: "NG",
+  addressLine: "",
+  addressLine2: "",
+  country: "Nigeria",
+  countryCode: "NG",
+  stateName: "",
+  city: "",
+  postalCode: "",
+  coords: null,
 };
 
-type Validated = {
-  /** 0 when couriers couldn't find it: only the seller can deliver there. */
-  addressCode: number;
-  formattedAddress: string;
-  lat: number | null;
-  lng: number | null;
-  /** Signed state/country of the address, for the seller's own delivery fee. */
-  placeToken?: string | null;
-};
-
-// "12" or "Lekki" alone isn't an address a rider can use: it needs at least two
-// spaced words, one with letters. A house number is common but not universal,
-// so a missing one only nudges (see the hint under the field).
-function addressLineOk(v: string) {
-  const words = v.trim().split(/\s+/).filter(Boolean);
-  return words.length >= 2 && /[a-zA-Z]/.test(v);
-}
+const naira = (n: number) => `₦${n.toLocaleString()}`;
 
 /** The name the buyer's sign-in gave us (Google, Apple, sign-up), read the
  *  way getDisplayNameFromUser in lib/auth.ts reads it. Copied, not imported:
@@ -75,10 +49,15 @@ function accountNameOf(meta: Record<string, unknown> | undefined): string | null
   return null;
 }
 
-/** The delivery half of checkout, shared by Buy Now (/checkout/$productId) and
- *  the bag (/checkout/cart): who and where (guest-friendly, validated through
- *  Shipbubble), live courier prices for that address, the totals, and placing
- *  the order. The page above it owns the summary of what's being bought. */
+/** Everything after "what am I buying", on one page: who and where
+ *  (guest-friendly), delivery prices that load themselves once the address is
+ *  complete, the total, and Pay. Shared by Buy Now (/checkout/$productId) and
+ *  the bag (/checkout/cart). The page above it owns the summary of what's
+ *  being bought.
+ *
+ *  One page, not steps, because many buyers arrive from a link inside
+ *  Instagram, WhatsApp or TikTok: a slow webview, no saved details, and a Back
+ *  button that leaves. */
 export function DeliveryCheckout({
   lines,
   storeId,
@@ -86,6 +65,7 @@ export function DeliveryCheckout({
   subtotal,
   subtotalLabel,
   blockedReason,
+  onNeedsChoice,
   onOrderCreated,
 }: {
   lines: CheckoutLines;
@@ -101,50 +81,37 @@ export function DeliveryCheckout({
   subtotalLabel: string;
   /** Why the order can't be placed right now, shown under the button. */
   blockedReason?: string | null;
+  /** Given while the buyer hasn't picked a size yet: nothing is priced, and
+   *  Pay calls this to take them to the choice. */
+  onNeedsChoice?: () => void;
   /** The order exists; called just before leaving for payment. */
   onOrderCreated?: () => void;
 }) {
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [addressLine, setAddressLine] = useState("");
-  const [addressLine2, setAddressLine2] = useState("");
-  // After locating: places around the pin to pick from, the spot the
-  // lookup named (it moves to line 2 on a pick), and the line 2 filled
-  // automatically (so a pick never overwrites what the buyer typed).
-  const [nearby, setNearby] = useState<NearbyPlace[]>([]);
-  const [spot, setSpot] = useState("");
-  const [autoLine2, setAutoLine2] = useState("");
-  const [country, setCountry] = useState("Nigeria");
-  const [countryCode, setCountryCode] = useState(() => countryCodeForName("Nigeria"));
-  const [stateName, setStateName] = useState("");
-  const [, setStateCode] = useState("");
-  const [city, setCity] = useState("");
-  const [postalCode, setPostalCode] = useState("");
-  const [pickerOpen, setPickerOpen] = useState<"country" | "state" | "dial" | null>(null);
-  // The phone's own country, apart from the address's: a buyer abroad can
-  // send to Lagos, and a Lagos buyer can have a UK number.
-  const [phoneCountry, setPhoneCountry] = useState("NG");
+  const [form, setForm] = useState<CheckoutForm>(EMPTY);
+  const change = useCallback(
+    (patch: Partial<CheckoutForm>) => setForm((f) => ({ ...f, ...patch })),
+    [],
+  );
   const [showErrors, setShowErrors] = useState(false);
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [error, setError] = useState("");
-  const [checking, setChecking] = useState(false);
-  const [validated, setValidated] = useState<Validated | null>(null);
-  const [couriers, setCouriers] = useState<Courier[] | null>(null);
-  // The seller's own delivery inside every option's price, when they deliver
-  // some pieces themselves (product-delivery.ts); 0 when they don't.
-  const [sellerPart, setSellerPart] = useState<{ kobo: number; count: number } | null>(null);
-  const [ratesError, setRatesError] = useState("");
-  const [requestToken, setRequestToken] = useState<string | null>(null);
-  const [serverItemsKobo, setServerItemsKobo] = useState<number | null>(null);
-  const [chosen, setChosen] = useState<string | null>(null);
-  // Once a courier is picked the others fold away; "Other delivery options"
-  // opens the list again.
+  // The first field to fix, taken to once its message is on the page: the
+  // message moves things, and iOS drops a smooth scroll running as they do.
+  const [goTo, setGoTo] = useState<{ field: CheckoutField } | null>(null);
+  useEffect(() => {
+    if (!goTo) return;
+    const spot = document.querySelector<HTMLElement>(`[data-checkout-field="${goTo.field}"]`);
+    // Country and state are buttons: those are only scrolled to.
+    spot?.querySelector("input")?.focus({ preventScroll: true });
+    spot?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [goTo]);
+  /** The delivery option the buyer tapped; until they do, the cheapest. */
+  const [tapped, setTapped] = useState<string | null>(null);
+  // Only the picked courier shows; "Other delivery options" opens the list.
   const [courierListOpen, setCourierListOpen] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState("");
+  /** A dearer total the server told us about, and we told the buyer. */
+  const [newTotalKobo, setNewTotalKobo] = useState<number | null>(null);
   // Asked once, up front: buying can be switched on before the payment key is
   // in, and a buyer should hear "not yet" before typing an address, not after.
   const [notOpen, setNotOpen] = useState<string | null>(null);
@@ -172,38 +139,34 @@ export function DeliveryCheckout({
   }, []);
   const blocked = blockedReason ?? notOpen;
 
-  // Effects compare by value, not identity: callers build `lines` inline.
+  // Compared by value, not identity: callers build `lines` inline.
   const linesKey = JSON.stringify(lines);
+  const productIds = "productId" in lines ? [lines.productId] : lines.items.map((i) => i.productId);
+  const productsKey = productIds.join(",");
 
-  // Once the store is known, so the seller's count can find it.
+  // Once the store is known, so the seller's count can find it. By product,
+  // so picking a size on the page isn't a second checkout.
   useEffect(() => {
     if (!storeId) return;
-    const l = JSON.parse(linesKey) as CheckoutLines;
-    track("checkout_started", {
-      store_id: storeId,
-      product_ids: "productId" in l ? [l.productId] : l.items.map((i) => i.productId),
-    });
-  }, [linesKey, storeId]);
+    track("checkout_started", { store_id: storeId, product_ids: productsKey.split(",") });
+  }, [productsKey, storeId]);
 
   useEffect(() => {
     void loadAllStates();
   }, []);
-  const statesReady = useSyncExternalStore(subscribeToStates, allStatesReady, () => false);
-  // Name and code together, so the search finds "44" as well as "United".
-  const dialItems = useMemo(
-    () => dialCountries().map((c) => ({ code: c.code, name: `${c.flag} ${c.name} +${c.dial}` })),
-    [],
-  );
-  const countryItems = useMemo(
-    () => [...getCountries()].sort((a, b) => a.name.localeCompare(b.name)),
-    [],
-  );
-  const stateItems = useMemo(
-    () => [...getStates(countryCode)].sort((a, b) => a.name.localeCompare(b.name)),
-    // statesReady is a dep so the list refreshes when the full dataset lands.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [countryCode, statesReady],
-  );
+
+  // What they typed before leaving for Paystack (checkout-form.ts). Read after
+  // mount, so the server's HTML and the first client render agree; saved only
+  // once it has been read, or the empty form would overwrite it.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const draft = loadDraft();
+    if (draft) setForm((f) => ({ ...f, ...draft }));
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (restored) saveDraft(form);
+  }, [form, restored]);
 
   // The email field is skipped only for a buyer checking out as their own
   // account (it's on file); an anonymous buyer -- a guest, or the seller
@@ -211,8 +174,7 @@ export function DeliveryCheckout({
   // filled in from their account too (Diadem, 2026-12-08), unless they've
   // already started typing; they can still change it for the courier.
   useEffect(() => {
-    const productId = "productId" in lines ? lines.productId : (lines.items[0]?.productId ?? "");
-    void checkoutAuthClient(productId)
+    void checkoutAuthClient(productIds[0] ?? "")
       .then((client) => client.auth.getSession())
       .then(({ data }) => {
         const user = data.session?.user;
@@ -222,7 +184,7 @@ export function DeliveryCheckout({
         }
         setUserEmail(user.email ?? null);
         const accountName = accountNameOf(user.user_metadata);
-        if (accountName) setName((typed) => typed || accountName);
+        if (accountName) setForm((f) => (f.name ? f : { ...f, name: accountName }));
       })
       .catch(() => setUserEmail(null));
     // Once per checkout: the store doesn't change while the page is open.
@@ -230,7 +192,7 @@ export function DeliveryCheckout({
   }, []);
 
   // Back from Paystack's page can restore this one from the back/forward
-  // cache, frozen mid-"Placing order". Let the buyer try again.
+  // cache, frozen mid-"Opening payment". Let the buyer try again.
   useEffect(() => {
     const onShow = (e: PageTransitionEvent) => {
       if (e.persisted) setPlacing(false);
@@ -239,213 +201,63 @@ export function DeliveryCheckout({
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
-  // A picked suggestion fills the whole address; the buyer can still edit it.
-  function applyPicked(a: PickedAddress) {
-    if (a.country) {
-      const code = countryCodeForName(a.country);
-      setCountry(a.country);
-      setCountryCode(code);
-      const match = a.state ? getStates(code).find((s) => s.name === a.state) : undefined;
-      setStateName(a.state);
-      setStateCode(match?.code ?? "");
-    }
-    setAddressLine(a.line1);
-    if (a.city) setCity(a.city);
-    if (a.postalCode) setPostalCode(a.postalCode);
-    if (a.lat != null && a.lng != null) setCoords({ lat: a.lat, lng: a.lng });
-  }
+  const missing = useMemo(() => missingFields(form, !!userEmail), [form, userEmail]);
+  const wrong = useMemo(() => new Set(showErrors ? missing : []), [showErrors, missing]);
+  const quote = useDeliveryQuote({
+    form,
+    complete: restored && missing.length === 0,
+    linesKey,
+    paused: !!onNeedsChoice,
+  });
+  const { address, rates } = quote;
+  const couriers = rates?.couriers ?? null;
+  const pick = couriers?.find((c) => c.serviceCode === tapped) ?? couriers?.[0] ?? null;
 
-  // A place picked from the nearby list: its address on line 1, the precise
-  // spot on line 2, and the GPS pin kept rather than the place's own point.
-  function pickNearby(a: PickedAddress, p: NearbyPlace) {
-    const line1 = placeLine1(p.name, a.line1);
-    applyPicked({ ...a, line1, lat: null, lng: null });
-    if (!addressLine2.trim() || addressLine2 === autoLine2) {
-      const line2 = spot && !line1.includes(spot) ? spot : "";
-      setAddressLine2(line2);
-      setAutoLine2(line2);
-    }
-  }
-
-  async function locateMe() {
-    if (!("geolocation" in navigator)) {
-      setError("Location isn't available on this device. Type your address instead.");
-      return;
-    }
-    setError("");
-    setLocating(true);
-    try {
-      const pos = await getPosition();
-      const { latitude: lat, longitude: lng } = pos.coords;
-      setCoords({ lat, lng });
-      const body = await addressAt(lat, lng).catch(() => null);
-      if (!body || (!body.line1 && !body.city && !body.state)) {
-        setError("Got your location but no street name. Fill in your address below.");
-      } else {
-        if (body.country) {
-          const code = countryCodeForName(body.country);
-          setCountry(body.country);
-          setCountryCode(code);
-          const match = body.state ? getStates(code).find((s) => s.name === body.state) : undefined;
-          setStateName(body.state ?? "");
-          setStateCode(match?.code ?? "");
-        }
-        if (body.line1) setAddressLine(body.line1);
-        if (body.line2) {
-          setAddressLine2(body.line2);
-          setAutoLine2(body.line2);
-        }
-        setNearby(body.nearby ?? []);
-        setSpot(body.line1 ?? "");
-        if (body.city) setCity(body.city);
-        if (body.postalCode) setPostalCode(body.postalCode);
-        if (!body.line1) setError("Check the details below and add your street and house number.");
-      }
-    } catch (e) {
-      setError(locationErrorMessage(e));
-    } finally {
-      setLocating(false);
-    }
-  }
-
-  async function confirmAddress() {
-    setError("");
-    setShowErrors(true);
-    if (
-      name.trim().split(/\s+/).filter(Boolean).length < 2 ||
-      !phoneOk ||
-      !addressLineOk(addressLine) ||
-      !country.trim() ||
-      !stateName.trim() ||
-      // No postal code: most Nigerian buyers don't know theirs, and
-      // Shipbubble finds the address from street, city and state anyway.
-      !city.trim() ||
-      (!userEmail && email.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
-    ) {
-      setError("Fix the highlighted fields.");
-      return;
-    }
-    setChecking(true);
-    try {
-      const res = await authedFetch("/api/shipping/address", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          phone: phoneToSend,
-          countryCode,
-          email: email.trim(),
-          address: fullAddress,
-          state: stateName,
-          country,
-          looseAddress: [addressLine, city, stateName, country]
-            .map((x) => x.trim())
-            .filter(Boolean)
-            .join(", "),
-          lat: coords?.lat,
-          lng: coords?.lng,
-        }),
-      });
-      const body = (await res.json().catch(() => null)) as (Validated & { error?: string }) | null;
-      if (!res.ok || body?.addressCode == null) {
-        setError(body?.error ?? "We couldn't check that address. Try again.");
-        return;
-      }
-      setValidated(body);
-    } finally {
-      setChecking(false);
-    }
-  }
-
-  // Prices come back for the validated address; re-run if it, or what's being
-  // bought, changes.
+  const itemsTotal =
+    subtotal == null
+      ? null
+      : // The rates' total is at listed prices; an agreed price (Buy Now's
+        // offer, or a bag line's private price) is only known here.
+        rates?.itemsKobo != null &&
+          !offerId &&
+          !("items" in lines && lines.items.some((i) => i.offerId))
+        ? rates.itemsKobo / 100
+        : subtotal;
+  const ownTotalKobo =
+    pick && itemsTotal != null ? Math.round((itemsTotal + pick.price) * 100) : null;
+  const totalKobo = ownTotalKobo == null ? null : Math.max(ownTotalKobo, newTotalKobo ?? 0);
+  // That dearer total was for one address, one bag and one courier.
+  const totalFor = `${quote.wanted}|${linesKey}|${tapped}`;
   useEffect(() => {
-    if (!validated) {
-      setCouriers(null);
-      setChosen(null);
+    setNewTotalKobo(null);
+    setPlaceError("");
+  }, [totalFor]);
+
+  const working = quote.checking || quote.pricing;
+
+  function tapPay() {
+    if (blocked || placing) return;
+    if (onNeedsChoice) {
+      onNeedsChoice();
       return;
     }
-    let cancelled = false;
-    setCouriers(null);
-    setSellerPart(null);
-    setRatesError("");
-    setServerItemsKobo(null);
-    void (async () => {
-      try {
-        const res = await fetch("/api/shipping/rates", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ...(JSON.parse(linesKey) as CheckoutLines),
-            addressCode: validated.addressCode,
-            // For the seller's own delivery fee: within their state or not.
-            placeToken: validated.placeToken,
-          }),
-        });
-        const body = (await res.json().catch(() => null)) as {
-          couriers?: Courier[];
-          requestToken?: string;
-          itemsTotalKobo?: number;
-          sellerDeliveryKobo?: number;
-          selfDeliveredCount?: number;
-          error?: string;
-        } | null;
-        if (cancelled) return;
-        if (!res.ok || !body?.couriers) {
-          // An address couriers can't find, for an order they'd carry: back to
-          // the form, where it can be fixed.
-          if (res.status === 422 && validated.addressCode === 0) {
-            setValidated(null);
-            setError(body?.error ?? "We couldn't find that address.");
-            return;
-          }
-          setRatesError(body?.error ?? "Couldn't get delivery prices.");
-          return;
-        }
-        setCouriers(body.couriers);
-        setRequestToken(body.requestToken ?? null);
-        setSellerPart(
-          body.sellerDeliveryKobo
-            ? { kobo: body.sellerDeliveryKobo, count: body.selfDeliveredCount ?? 0 }
-            : null,
-        );
-        setServerItemsKobo(typeof body.itemsTotalKobo === "number" ? body.itemsTotalKobo : null);
-        const cheapest = [...body.couriers].sort((a, b) => a.price - b.price)[0];
-        setChosen(cheapest ? cheapest.serviceCode : null);
-      } catch {
-        if (!cancelled) setRatesError("Couldn't get delivery prices.");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [validated, linesKey]);
+    if (missing.length > 0) {
+      setShowErrors(true);
+      setGoTo({ field: missing[0] });
+      return;
+    }
+    if (address && pick) void placeOrder(address, pick);
+    else quote.refresh();
+  }
 
-  const phoneOk = isValidPhone(phone, phoneCountry);
-  // A number typed with its own +code shows that country in the picker.
-  const shownDial = dialCountry(phoneCountryOf(phone, phoneCountry) ?? phoneCountry);
-  // Sent in full international form, so the server can check it whatever
-  // country the address is in.
-  const phoneToSend = phoneE164(phone, phoneCountry) ?? phone.trim();
-  // Said as soon as there are enough digits to judge, not only on Continue:
-  // a 20-digit number shouldn't sit there looking accepted.
-  const phoneWrong = !phoneOk && (showErrors || phone.replace(/\D/g, "").length >= 11);
-  const fullAddress = [addressLine, addressLine2, city, stateName, postalCode, country]
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .join(", ");
-  const bad = (cond: boolean) => (showErrors && cond ? "!border-red-400/70" : "");
-  async function placeOrder() {
-    if (!validated || !pick || blocked) return;
+  async function placeOrder(to: CheckedAddress, courier: Courier) {
     setPlaceError("");
     setPlacing(true);
     // Stays "placing" once the order exists: the page is on its way out, and a
     // second tap in that gap would create a second order.
     let leaving = false;
     try {
-      // As the storefront's buyer (anonymous for a guest or the seller trying
-      // their own store), so an offer accepted for that buyer is honoured.
-      const productId = "productId" in lines ? lines.productId : (lines.items[0]?.productId ?? "");
+      const typed = addressRequest(form);
       const analyticsId = checkoutAnalyticsId();
       const res = await authedFetch(
         "/api/orders",
@@ -458,19 +270,24 @@ export function DeliveryCheckout({
           body: JSON.stringify({
             ...lines,
             offerId,
-            serviceCode: pick.serviceCode,
-            addressCode: validated.addressCode,
-            name: name.trim(),
-            phone: phoneToSend,
-            countryCode,
-            email: email.trim(),
-            address: validated.formattedAddress || fullAddress,
-            placeToken: validated.placeToken,
-            lat: validated.lat,
-            lng: validated.lng,
+            serviceCode: courier.serviceCode,
+            addressCode: to.addressCode,
+            name: typed.name,
+            phone: typed.phone,
+            countryCode: typed.countryCode,
+            email: typed.email,
+            address: to.formattedAddress || typed.address,
+            placeToken: to.placeToken,
+            lat: to.lat,
+            lng: to.lng,
+            // What the button said. The server prices the order itself and
+            // only uses this to stop if it came out dearer.
+            shownTotalKobo: totalKobo,
           }),
         },
-        await checkoutAuthClient(productId),
+        // As the storefront's buyer (anonymous for a guest or the seller trying
+        // their own store), so an offer accepted for that buyer is honoured.
+        await checkoutAuthClient(productIds[0] ?? ""),
       );
       const body = (await res.json().catch(() => null)) as {
         orderId?: string;
@@ -478,13 +295,20 @@ export function DeliveryCheckout({
         authorizationUrl?: string | null;
         error?: string;
         code?: string;
+        totalKobo?: number;
       } | null;
       // An unpaid order at this private price already exists: pay that one.
       if (res.status === 409 && body?.code === "offer_order_open" && body.orderUrl) {
         setPlaceError(body.error ?? "Taking you to your order.");
         leaving = true;
-        const to = body.orderUrl;
-        setTimeout(() => window.location.assign(to), 1200);
+        const next = body.orderUrl;
+        setTimeout(() => window.location.assign(next), 1200);
+        return;
+      }
+      if (res.status === 409 && body?.code === "total_changed" && body.totalKobo) {
+        setNewTotalKobo(body.totalKobo);
+        setPlaceError(body.error ?? "The total has changed. Check it before you pay.");
+        quote.refresh();
         return;
       }
       if (!res.ok || !body?.orderUrl) {
@@ -498,8 +322,7 @@ export function DeliveryCheckout({
         {
           store_id: storeId,
           order_id: body.orderId,
-          product_ids:
-            "productId" in lines ? [lines.productId] : lines.items.map((i) => i.productId),
+          product_ids: productIds,
           items_total_naira: itemsTotal,
         },
         { transport: "sendBeacon", send_instantly: true },
@@ -519,21 +342,6 @@ export function DeliveryCheckout({
     }
   }
 
-  const pick = couriers?.find((c) => c.serviceCode === chosen) ?? null;
-  const itemsTotal =
-    subtotal == null
-      ? null
-      : // The rates' total is at listed prices; an agreed price (Buy Now's
-        // offer, or a bag line's private price) is only known here.
-        serverItemsKobo != null &&
-          !offerId &&
-          !("items" in lines && lines.items.some((i) => i.offerId))
-        ? serverItemsKobo / 100
-        : subtotal;
-
-  const field =
-    "w-full rounded-2xl border border-white/35 bg-white/[0.06] px-4 py-3.5 text-[16px] text-white outline-none placeholder:text-white/35 focus:border-[#2151f5]";
-
   return (
     <>
       {notOpen && (
@@ -544,292 +352,154 @@ export function DeliveryCheckout({
           {notOpen}
         </p>
       )}
-      {!validated && (
-        <div className="mt-6 flex flex-col gap-3">
-          <h2 className="text-[20px] font-semibold">Where should we deliver?</h2>
-          <input
-            className={`${field} ${bad(name.trim().split(/\s+/).filter(Boolean).length < 2)}`}
-            placeholder="Full name (first and last), for the courier"
-            autoComplete="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          {!userEmail && (
-            <input
-              className={`${field} ${bad(email.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))}`}
-              placeholder="Email (optional, for order updates)"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          )}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setPickerOpen("dial")}
-              aria-label={`Phone country: ${shownDial.name} +${shownDial.dial}. Change`}
-              className={`flex shrink-0 items-center gap-1.5 rounded-2xl border border-white/35 bg-white/[0.06] px-3.5 text-[16px] active:scale-[0.98] ${phoneWrong ? "!border-red-400/70" : ""}`}
-            >
-              <span aria-hidden className="text-[20px] leading-none">
-                {shownDial.flag}
-              </span>
-              <span className="tabular-nums">+{shownDial.dial}</span>
-              <ChevronDown size={16} className="text-white/55" />
-            </button>
-            <input
-              className={`${field} min-w-0 flex-1 ${phoneWrong ? "!border-red-400/70" : ""}`}
-              placeholder="Phone number"
-              type="tel"
-              autoComplete="tel"
-              inputMode="tel"
-              value={phone}
-              maxLength={20}
-              onChange={(e) => setPhone(phoneInput(e.target.value))}
-            />
-          </div>
-          {phoneWrong && (
-            <p className="-mt-1 text-[13px] text-red-400">
-              {shownDial.code === "NG"
-                ? "Enter a Nigerian mobile number, like 0803 123 4567. For another country's number, tap +234."
-                : `Enter a ${shownDial.name} mobile number, or tap +${shownDial.dial} to change country.`}
-            </p>
-          )}
-          <div className="my-7 flex items-center gap-3">
-            <div className="h-px flex-1 bg-white/30" />
-            <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-white/70">
-              Address
-            </span>
-            <div className="h-px flex-1 bg-white/30" />
-          </div>
-          {/* Diadem, 2026-12-08: these two are taller than the fields (the
-              location button narrower and tallest), and set apart from the
-              address fields below, so they read as shortcuts, not as fields. */}
-          <div className="mb-5 flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={() => void locateMe()}
-              disabled={locating}
-              className="flex h-16 items-center justify-center gap-2 self-center rounded-2xl border border-white/40 px-8 text-[15px] disabled:opacity-60 active:scale-[0.98]"
-            >
-              <LocateFixed size={18} className="text-[#8ea6ff]" />
-              {locating ? "Finding you…" : "Use my current location"}
-            </button>
-            {nearby.length > 0 && <NearbyPlacesPicker places={nearby} onPick={pickNearby} />}
-          </div>
-          <AddressAutocomplete
-            className={`${field} w-full ${bad(!addressLineOk(addressLine))}`}
-            placeholder="Address line 1"
-            value={addressLine}
-            onChange={setAddressLine}
-            onPick={applyPicked}
-            regionCode={countryCode || undefined}
-          />
-          {showErrors && !addressLineOk(addressLine) && (
-            <p className="-mt-1 text-[13px] text-red-400">
-              Enter your street address, like &ldquo;12 Allen Avenue&rdquo;: house number and street
-              name, separated by spaces.
-            </p>
-          )}
-          {addressLineOk(addressLine) && !/\d/.test(addressLine) && (
-            <p className="-mt-1 text-[13px] text-white/50">
-              No house number? That&apos;s fine if your address doesn&apos;t have one.
-            </p>
-          )}
-          <input
-            className={field}
-            placeholder="Address line 2: apartment, landmark (optional)"
-            autoComplete="address-line2"
-            value={addressLine2}
-            onChange={(e) => setAddressLine2(e.target.value)}
-          />
-          <button
-            type="button"
-            onClick={() => setPickerOpen("country")}
-            className={`${field} flex items-center justify-between text-left ${bad(!country.trim())}`}
-          >
-            <span className={country ? "" : "text-white/35"}>{country || "Country"}</span>
-            <ChevronRight size={16} className="text-white/40" />
-          </button>
-          <button
-            type="button"
-            onClick={() => countryCode && setPickerOpen("state")}
-            disabled={!countryCode}
-            className={`${field} flex items-center justify-between text-left disabled:opacity-50 ${bad(!stateName.trim())}`}
-          >
-            <span className={stateName ? "" : "text-white/35"}>
-              {stateName || "State/Province/Region"}
-            </span>
-            <ChevronRight size={16} className="text-white/40" />
-          </button>
-          <input
-            className={`${field} ${bad(!city.trim())}`}
-            placeholder="City"
-            autoComplete="address-level2"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-          />
-          <input
-            className={field}
-            placeholder="ZIP/Postal code (optional)"
-            autoComplete="postal-code"
-            value={postalCode}
-            onChange={(e) => setPostalCode(e.target.value)}
-          />
-          {pickerOpen === "country" && (
-            <ListPicker
-              title="Country"
-              items={countryItems}
-              onSelect={(item) => {
-                setCountry(item.name);
-                setCountryCode(item.code);
-                setStateName("");
-                setStateCode("");
-                setPickerOpen(null);
-              }}
-              onClose={() => setPickerOpen(null)}
-            />
-          )}
-          {pickerOpen === "dial" && (
-            <ListPicker
-              title="Phone country"
-              items={dialItems}
-              onSelect={(item) => {
-                setPhoneCountry(item.code);
-                // A +code typed for the old country would overrule the pick.
-                if (phone.trim().startsWith("+")) setPhone("");
-                setPickerOpen(null);
-              }}
-              onClose={() => setPickerOpen(null)}
-            />
-          )}
-          {pickerOpen === "state" && (
-            <ListPicker
-              title="State/Province/Region"
-              items={stateItems}
-              allowCustom
-              onSelect={(item) => {
-                setStateName(item.name);
-                setStateCode(item.code);
-                setPickerOpen(null);
-              }}
-              onClose={() => setPickerOpen(null)}
-            />
-          )}
-          {error && <p className="text-[14px] text-red-400">{error}</p>}
-          <button
-            type="button"
-            onClick={() => void confirmAddress()}
-            disabled={checking}
-            className="mt-1 h-14 rounded-2xl bg-[#2151f5] text-[17px] font-semibold text-white disabled:opacity-60 active:scale-[0.98]"
-          >
-            {checking ? "Checking address…" : "Continue"}
-          </button>
-        </div>
-      )}
+      <div
+        // Leaving the form (keyboard put away) is the end of typing: no need
+        // to wait out the pause.
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) void quote.checkNow();
+        }}
+      >
+        <CheckoutFields form={form} onChange={change} wrong={wrong} emailOnFile={!!userEmail} />
+      </div>
 
-      {validated && (
-        <div className="mt-6 flex flex-col gap-3">
-          <h2 className="text-[20px] font-semibold">Delivering to</h2>
-          <div className="rounded-2xl bg-white/[0.06] p-4 text-[15px]">
-            <p className="font-medium">{name}</p>
-            <p className="text-white/60">{phone}</p>
-            <p className="mt-2 text-white/80">{validated.formattedAddress}</p>
-            {validated.addressCode === 0 && couriers && (
-              <p className="mt-2 text-[13px] leading-snug text-white/60">
-                We couldn&apos;t find this on the map. The seller delivers this order, so check
-                it&apos;s written the way they&apos;d need it.
+      <section className="mt-9 flex flex-col gap-3">
+        <h2 className="text-[20px] font-semibold">Delivery</h2>
+        {address && (
+          <p className="text-[14px] leading-snug text-white/70">
+            To {address.formattedAddress || addressRequest(form).address}
+          </p>
+        )}
+        {address?.addressCode === 0 && couriers && (
+          <p className="text-[13px] leading-snug text-white/60">
+            We couldn&apos;t find this on the map. The seller delivers this order, so check
+            it&apos;s written the way they&apos;d need it.
+          </p>
+        )}
+        {working && (
+          <div
+            role="status"
+            className="flex h-[62px] animate-pulse items-center rounded-2xl border border-white/35 bg-white/[0.06] px-4 text-[14px] text-white/60"
+          >
+            {quote.checking ? "Checking your address…" : "Getting live delivery prices…"}
+          </div>
+        )}
+        {!working && quote.error && (
+          <div className="flex flex-col items-start gap-1">
+            <p role="alert" className="text-[14px] leading-snug text-red-400">
+              {quote.error}
+            </p>
+            <button
+              type="button"
+              onClick={quote.refresh}
+              className="py-1 text-[14px] font-medium text-white/80 underline underline-offset-4"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        {!working && !quote.error && !couriers && (
+          <p className="text-[14px] text-white/55">
+            {onNeedsChoice && quote.wanted
+              ? "Pick your option at the top to see delivery prices."
+              : "Prices show here once your address is filled in."}
+          </p>
+        )}
+        {couriers && (
+          <div className="flex flex-col gap-2">
+            {couriers
+              .filter((c) => courierListOpen || c === pick)
+              .map((c) => (
+                <button
+                  key={c.serviceCode}
+                  type="button"
+                  aria-pressed={c === pick}
+                  onClick={() => {
+                    setTapped(c.serviceCode);
+                    setCourierListOpen(false);
+                  }}
+                  className={`flex items-center justify-between rounded-2xl border-[1.5px] px-4 py-3.5 text-left ${
+                    c === pick
+                      ? "border-[#2151f5] bg-[#2151f5]/15"
+                      : "border-white/35 bg-white/[0.04]"
+                  }`}
+                >
+                  <span>
+                    <span className="block text-[15px] font-medium">{c.name}</span>
+                    {c.eta && <span className="block text-[13px] text-white/55">{c.eta}</span>}
+                  </span>
+                  <span className="text-[15px]">{naira(c.price)}</span>
+                </button>
+              ))}
+            {!courierListOpen && couriers.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setCourierListOpen(true)}
+                className="self-start py-1 text-[14px] font-medium text-white/70 underline underline-offset-4"
+              >
+                {couriers.length === 2
+                  ? "1 other delivery option"
+                  : `${couriers.length - 1} other delivery options`}
+              </button>
+            )}
+            {/* A courier carries part of the bag and the seller the rest. */}
+            {rates?.sellerPart && couriers.some((c) => c.serviceCode !== SELF_SERVICE_CODE) && (
+              <p className="text-[13px] leading-snug text-white/55">
+                Each price includes {naira(rates.sellerPart.kobo / 100)} for the seller to deliver{" "}
+                {rates.sellerPart.count === 1 ? "one piece" : `${rates.sellerPart.count} pieces`}{" "}
+                themselves.
               </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => setValidated(null)}
-            className="h-12 rounded-2xl border border-white/40 text-[15px] active:scale-[0.98]"
-          >
-            Change address
-          </button>
-          <h2 className="mt-3 text-[20px] font-semibold">Delivery</h2>
-          {couriers === null && !ratesError && (
-            <p className="text-[14px] text-white/55">Getting live delivery prices…</p>
-          )}
-          {ratesError && <p className="text-[14px] text-red-400">{ratesError}</p>}
-          {couriers && (
-            <div className="flex flex-col gap-2">
-              {[...couriers]
-                .sort((a, b) => a.price - b.price)
-                .filter((c) => courierListOpen || !pick || c.serviceCode === chosen)
-                .map((c) => (
-                  <button
-                    key={c.serviceCode}
-                    type="button"
-                    onClick={() => {
-                      setChosen(c.serviceCode);
-                      setCourierListOpen(false);
-                    }}
-                    className={`flex items-center justify-between rounded-2xl border-[1.5px] px-4 py-3.5 text-left ${
-                      chosen === c.serviceCode
-                        ? "border-[#2151f5] bg-[#2151f5]/15"
-                        : "border-white/35 bg-white/[0.04]"
-                    }`}
-                  >
-                    <span>
-                      <span className="block text-[15px] font-medium">{c.name}</span>
-                      {c.eta && <span className="block text-[13px] text-white/55">{c.eta}</span>}
-                    </span>
-                    <span className="text-[15px]">₦{c.price.toLocaleString()}</span>
-                  </button>
-                ))}
-              {!courierListOpen && pick && couriers.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setCourierListOpen(true)}
-                  className="self-start py-1 text-[14px] font-medium text-white/70 underline underline-offset-4"
-                >
-                  {couriers.length === 2
-                    ? "1 other delivery option"
-                    : `${couriers.length - 1} other delivery options`}
-                </button>
-              )}
-              {/* A courier carries part of the bag and the seller the rest. */}
-              {sellerPart && couriers.some((c) => c.serviceCode !== SELF_SERVICE_CODE) && (
-                <p className="text-[13px] leading-snug text-white/55">
-                  Each price includes ₦{(sellerPart.kobo / 100).toLocaleString()} for the seller to
-                  deliver {sellerPart.count === 1 ? "one piece" : `${sellerPart.count} pieces`}{" "}
-                  themselves.
-                </p>
-              )}
+        )}
+        {pick && itemsTotal != null && ownTotalKobo != null && totalKobo != null && (
+          <div className="mt-1 flex flex-col gap-1 rounded-2xl bg-white/[0.06] p-4 text-[15px]">
+            <div className="flex justify-between text-white/70">
+              <span>{subtotalLabel}</span>
+              <span>{naira(itemsTotal)}</span>
             </div>
-          )}
-          {pick && itemsTotal != null && (
-            <div className="mt-1 flex flex-col gap-1 rounded-2xl bg-white/[0.06] p-4 text-[15px]">
-              <div className="flex justify-between text-white/70">
-                <span>{subtotalLabel}</span>
-                <span>₦{itemsTotal.toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between text-white/70">
-                <span>Delivery ({pick.name})</span>
-                <span>₦{pick.price.toLocaleString()}</span>
-              </div>
-              <div className="mt-1 flex justify-between border-t border-white/30 pt-2 font-semibold">
-                <span>Total</span>
-                <span>₦{(itemsTotal + pick.price).toLocaleString()}</span>
-              </div>
+            <div className="flex justify-between text-white/70">
+              <span>Delivery ({pick.name})</span>
+              <span>{naira(pick.price)}</span>
             </div>
-          )}
-          <button
-            type="button"
-            disabled={!pick || requestToken === null || placing || !!blocked}
-            onClick={() => void placeOrder()}
-            className="mt-1 h-14 rounded-2xl bg-[#2151f5] text-[17px] font-semibold text-white disabled:opacity-40 active:scale-[0.98]"
-          >
-            {placing ? "Placing order…" : "Place order and pay"}
-          </button>
-          {blocked && <p className="text-[14px] text-white/60">{blocked}</p>}
-          {placeError && <p className="text-[14px] text-red-400">{placeError}</p>}
-        </div>
-      )}
+            {/* The lines above don't add up to what will be charged: say the gap. */}
+            {totalKobo > ownTotalKobo && (
+              <div className="flex justify-between text-white/70">
+                <span>Price change</span>
+                <span>{naira((totalKobo - ownTotalKobo) / 100)}</span>
+              </div>
+            )}
+            <div className="mt-1 flex justify-between border-t border-white/30 pt-2 font-semibold">
+              <span>Total</span>
+              <span>{naira(totalKobo / 100)}</span>
+            </div>
+          </div>
+        )}
+        <button
+          type="button"
+          // Live even when something is missing: tapping it shows what.
+          disabled={placing || !!blocked || working || (!!pick && rates?.requestToken == null)}
+          onClick={tapPay}
+          className="mt-1 h-14 rounded-2xl bg-[#2151f5] text-[17px] font-semibold tabular-nums text-white disabled:opacity-40 active:scale-[0.98]"
+        >
+          {placing
+            ? "Opening payment…"
+            : totalKobo != null
+              ? `Pay ${naira(totalKobo / 100)}`
+              : "Pay"}
+        </button>
+        {blocked && <p className="text-[14px] text-white/60">{blocked}</p>}
+        {wrong.size > 0 && (
+          <p className="text-[14px] text-red-400">Fix the highlighted fields to pay.</p>
+        )}
+        {placeError && (
+          <p role="alert" className="text-[14px] leading-snug text-red-400">
+            {placeError}
+          </p>
+        )}
+        <p className="text-center text-[13px] text-white/50">
+          You&apos;ll pay securely on Paystack.
+        </p>
+      </section>
     </>
   );
 }
