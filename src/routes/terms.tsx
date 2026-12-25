@@ -23,7 +23,9 @@ export const Route = createFileRoute("/terms")({
 //   3% / 1.5%            src/lib/pricing-fees.ts (COMMISSION_RATE, PAYSTACK_RATE),
 //                        applied in sellerPayoutKobo (src/lib/self-delivery.ts)
 //   48 hours             REPORT_WINDOW_HOURS, src/lib/delivery-code.ts
-//   7 days auto-release  AUTO_RELEASE_DAYS, src/lib/self-delivery.ts
+//   7 days auto-release  AUTO_RELEASE_DAYS, src/lib/self-delivery.ts (also the
+//                        7 days before staff settle an unconfirmed order)
+//   48 hours bank change BANK_CHANGE_HOLD_HOURS, src/lib/payout-hold.ts
 //   7 days unsent        BUYER_REQUEST_DAYS, src/lib/unsent-orders.ts
 const SECTIONS: LegalSection[] = [
   {
@@ -313,10 +315,20 @@ const SECTIONS: LegalSection[] = [
             buyer reports a problem in that time;
           </li>
           <li>
-            <B>7 days</B> after the courier collected it, or after a seller-delivered order was
-            sent, if nobody has confirmed or reported anything by then.
+            <B>7 days</B> after the courier collected it, if nobody has confirmed or reported
+            anything by then.
           </li>
         </List>
+        <p>
+          When the seller delivers an order themselves, or no courier reports collecting it, the
+          payment is only sent once the buyer's delivery code is entered or the buyer confirms they
+          received it. If neither has happened 7 days after it was sent, we check with the buyer and
+          the seller, then pay the seller or refund the buyer.
+        </p>
+        <p>
+          If a seller changes the bank account their payouts go to, payouts to the new account start
+          48 hours later. This protects sellers whose account someone else gets into.
+        </p>
         <p>
           If the buyer reports a problem, or we reasonably suspect fraud or a breach of these Terms,
           the payment stays held until it is resolved. Bank transfers can occasionally be delayed or
@@ -582,9 +594,9 @@ function TermsPage() {
           </p>
           <p>
             Buyers' money is held until delivery and released when the buyer's delivery code is
-            entered, 48 hours after a courier delivers without it, or after 7 days. Something wrong?
-            Report it from your order page. Be honest, sell genuine products, and keep payments on
-            Oakmonte.
+            entered, 48 hours after a courier delivers without it, or 7 days after a courier
+            collects it. Something wrong? Report it from your order page. Be honest, sell genuine
+            products, and keep payments on Oakmonte.
           </p>
         </>
       }

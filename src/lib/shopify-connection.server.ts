@@ -112,7 +112,8 @@ export async function renewShopifyKey(
     return "unavailable";
   }
 
-  const ask = () => askShopifyForKeys(data.shopify_shop_domain, { refreshToken });
+  const shop = data.shopify_shop_domain;
+  const ask = () => askShopifyForKeys(shop, { refreshToken });
   let keys = await ask();
   if (!keys.ok && keys.status >= 500) keys = await ask();
 

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  askBuyerDue,
   autoReleaseDue,
+  needsHandCheck,
   isSelfDelivered,
   isTopUpReference,
   orderIdFromTopUp,
@@ -59,39 +61,36 @@ describe("delivery top-ups", () => {
   });
 });
 
-describe("autoReleaseDue", () => {
-  const now = new Date("2026-12-20T12:00:00Z");
-  const eightDaysAgo = "2026-12-12T12:00:00Z";
-  const twoDaysAgo = "2026-12-18T12:00:00Z";
-
-  test("a seller-delivered order counts from when it was sent", () => {
-    expect(
-      autoReleaseDue({ selfDelivered: true, shippedAt: eightDaysAgo, collectedAt: null }, now),
-    ).toBe(true);
-    expect(
-      autoReleaseDue({ selfDelivered: true, shippedAt: twoDaysAgo, collectedAt: null }, now),
-    ).toBe(false);
+describe("a sent order nobody confirmed", () => {
+  const now = new Date("2026-12-24T12:00:00Z");
+  const days = (n: number) => new Date(now.getTime() - n * 24 * 60 * 60 * 1000).toISOString();
+  const sent = (sentDays: number, collectedDays: number | null, sellerCarries = false) => ({
+    sellerCarries,
+    sentAt: days(sentDays),
+    collectedAt: collectedDays === null ? null : days(collectedDays),
   });
 
-  test("a courier order counts from the pickup, not the booking", () => {
-    expect(
-      autoReleaseDue(
-        { selfDelivered: false, shippedAt: eightDaysAgo, collectedAt: twoDaysAgo },
-        now,
-      ),
-    ).toBe(false);
-    expect(
-      autoReleaseDue(
-        { selfDelivered: false, shippedAt: eightDaysAgo, collectedAt: eightDaysAgo },
-        now,
-      ),
-    ).toBe(true);
+  test("only a courier's own pickup releases it, 7 days on", () => {
+    expect(autoReleaseDue(sent(9, 7.1), now)).toBe(true);
+    expect(autoReleaseDue(sent(9, 6.9), now)).toBe(false);
+    expect(autoReleaseDue(sent(30, null), now)).toBe(false);
+    expect(autoReleaseDue(sent(30, 30, true), now)).toBe(false);
+    expect(autoReleaseDue(sent(30, null, true), now)).toBe(false);
   });
 
-  test("a courier that never collected it never releases it", () => {
-    expect(
-      autoReleaseDue({ selfDelivered: false, shippedAt: eightDaysAgo, collectedAt: null }, now),
-    ).toBe(false);
+  test("staff get what no clock will pay, and what the clock missed", () => {
+    expect(needsHandCheck(sent(8, null, true), now)).toBe(true);
+    expect(needsHandCheck(sent(8, null), now)).toBe(true);
+    expect(needsHandCheck(sent(6, null, true), now)).toBe(false);
+    expect(needsHandCheck(sent(9, 7.5), now)).toBe(false);
+    expect(needsHandCheck(sent(10, 8.1), now)).toBe(true);
+  });
+
+  test("the buyer is asked once, on day 5 of whichever clock it is", () => {
+    const asked = [4.9, 5.1, 5.9, 6.1].map((d) => askBuyerDue(sent(d, null, true), now));
+    expect(asked).toEqual([false, true, true, false]);
+    expect(askBuyerDue(sent(9, 5.5), now)).toBe(true);
+    expect(askBuyerDue(sent(5.5, 2), now)).toBe(false);
   });
 });
 

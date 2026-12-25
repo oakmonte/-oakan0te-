@@ -10,22 +10,49 @@ import { COMMISSION_RATE, PAYSTACK_RATE } from "@/lib/pricing-fees";
 // handles -- so no migration was needed. Read it through isSelfDelivered, never
 // by comparing to the string, so the meaning lives in one place.
 
-/** Days after an order is on its way before a quiet order is released to the
- *  seller (delivery-release.server.ts). Here so client screens can say it too. */
+/** Days after the courier collected a quiet order before it's released to the
+ *  seller, and before staff look at one nobody can vouch for
+ *  (delivery-release.server.ts). Here so client screens can say it too. */
 export const AUTO_RELEASE_DAYS = 7;
 
-/** Whether a "shipped" order with no delivery confirmation is due for release.
- *  A seller-delivered order counts from when they marked it on its way. A
- *  courier order counts from when the courier collected it (Shipbubble's
- *  picked_up), and never before: a booked courier that was never handed the
- *  parcel is not a delivery, and paying for it would pay for nothing. */
-export function autoReleaseDue(
-  order: { selfDelivered: boolean; shippedAt: string; collectedAt: string | null },
-  now: Date,
-): boolean {
-  const from = order.selfDelivered ? order.shippedAt : order.collectedAt;
-  if (!from) return false;
-  return now.getTime() - Date.parse(from) >= AUTO_RELEASE_DAYS * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysSince = (at: string, now: Date) => (now.getTime() - Date.parse(at)) / DAY_MS;
+
+/** Where a sent order stands when nobody has confirmed it arrived. */
+export type SentOrder = {
+  /** The seller carries all of it, or some pieces of a mixed order
+   *  (product-delivery.ts). */
+  sellerCarries: boolean;
+  sentAt: string;
+  /** When the courier itself (Shipbubble) reported collecting it. */
+  collectedAt: string | null;
+};
+
+/** Whether a sent order is released without anyone confirming it. Only the
+ *  courier's own pickup report starts this clock. "It's on its way" and the
+ *  pickup PIN are the seller's word: until 2026-12-24 either one paid them
+ *  after 7 days, parcel or no parcel. */
+export function autoReleaseDue(order: SentOrder, now: Date): boolean {
+  if (order.sellerCarries || !order.collectedAt) return false;
+  return daysSince(order.collectedAt, now) >= AUTO_RELEASE_DAYS;
+}
+
+/** Whether staff should settle a sent order: a week on, nobody has confirmed
+ *  it and no clock will pay it -- or the clock should have, and didn't. */
+export function needsHandCheck(order: SentOrder, now: Date): boolean {
+  if (daysSince(order.sentAt, now) < AUTO_RELEASE_DAYS) return false;
+  if (order.sellerCarries || !order.collectedAt) return true;
+  return daysSince(order.collectedAt, now) >= AUTO_RELEASE_DAYS + 1;
+}
+
+/** The day a buyer is asked whether a sent order arrived. */
+export const ASK_BUYER_DAY = 5;
+
+/** Whether to ask the buyer today. The cron runs once a day, so the window
+ *  [5, 6) days matches one run. */
+export function askBuyerDue(order: SentOrder, now: Date): boolean {
+  const from = order.sellerCarries || !order.collectedAt ? order.sentAt : order.collectedAt;
+  return Math.floor(daysSince(from, now)) === ASK_BUYER_DAY;
 }
 
 /** orders.delivery_method for an order the seller delivers themselves. */

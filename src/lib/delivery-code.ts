@@ -10,7 +10,7 @@
 //   - Six digits are short enough to read out (Diadem, 2026-12-10), and the
 //     rider's phone does the rest, like a courier's rider app: the pickup PIN
 //     finds the order (unique among live orders, wrong PINs capped per
-//     network) and ties it to that phone; Deliver checks the buyer's code only
+//     phone, and more loosely per network) and ties it to that phone; Deliver checks the buyer's code only
 //     against orders that phone collected. A phone that collected nothing
 //     can't confirm anything, so guessing buyers' codes gets nowhere.
 //   - A seller delivering in person types the buyer's code on their own order
@@ -25,8 +25,15 @@
 /** Digits in both the buyer's delivery code and the seller's pickup PIN. */
 export const CODE_LENGTH = 6;
 
-/** Wrong codes one network may type on the rider page in an hour. */
+/** Wrong pickup PINs one phone may type on the rider page in an hour. */
 export const RIDER_WRONG_PER_HOUR = 10;
+
+/** Wrong pickup PINs a whole network may type in an hour, counted only for
+ *  phones that have never collected an order. High because a mobile network
+ *  puts many phones behind one address: at 10, one person's mistakes locked
+ *  every rider near them out. It still stops someone who clears the phone's
+ *  cookie from guessing without end. */
+export const NETWORK_WRONG_PER_HOUR = 200;
 
 /** Wrong buyer's codes a rider's phone may type in an hour, per order it has
  *  collected and not delivered yet. */
@@ -100,6 +107,18 @@ export function heldPayoutDue(
 ): boolean {
   if (order.disputed) return false;
   return now.getTime() >= new Date(reportDeadline(order.deliveredAt)).getTime();
+}
+
+/** Whether a delivered order with no payout yet should be paid now. `decided`:
+ *  someone settled it (the code, the buyer, staff), so a payout that's missing
+ *  was lost on the way and is tried again. Otherwise it's the courier's word
+ *  alone, and waits out the report window. */
+export function deliveredPayoutDue(
+  order: { decided: boolean; openReport: boolean; deliveredAt: string },
+  now: Date = new Date(),
+): boolean {
+  if (order.openReport) return false;
+  return order.decided || heldPayoutDue({ deliveredAt: order.deliveredAt, disputed: false }, now);
 }
 
 /** The rider page, on whichever host the caller is on. */

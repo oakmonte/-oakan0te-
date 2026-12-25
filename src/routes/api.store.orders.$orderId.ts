@@ -10,7 +10,7 @@ import { isSelfDelivered } from "@/lib/self-delivery";
 import { codeIsLive, ensureDeliveryCode, pickupForSeller } from "@/lib/delivery-code.server";
 import { loadPayoutHold } from "@/lib/delivery-release.server";
 import { visibleBooking } from "@/lib/booking-claim";
-import { openDispute } from "@/lib/disputes";
+import { BANK_DISPUTE, openDispute } from "@/lib/disputes";
 import { unsentView } from "@/lib/unsent-orders.server";
 
 // One of the caller's own store's orders, with everything the seller's order
@@ -18,6 +18,14 @@ import { unsentView } from "@/lib/unsent-orders.server";
 // actions are still open. Only the store it belongs to can read it, so someone else's
 // order is a 404 exactly like a made-up id.
 const PRIVATE = { "Cache-Control": "no-store, private", Vary: "Authorization" } as const;
+
+/** A report as the seller sees it: the buyer's own words, but not the notes
+ *  for staff on a bank's dispute. */
+function forSeller(report: { note: string | null; at: string } | null) {
+  return report?.note?.startsWith(BANK_DISPUTE)
+    ? { ...report, note: "The buyer's bank is disputing this payment. Oakmonte is handling it." }
+    : report;
+}
 
 function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: PRIVATE });
@@ -178,10 +186,10 @@ export const Route = createFileRoute("/api/store/orders/$orderId")({
           // parcel, until a rider has entered it.
           pickup: pickupForSeller(code, order),
           payoutHold: hold.held
-            ? { reportUntil: hold.reportUntil, dispute: hold.dispute }
-            : // A buyer's report on a self-delivered order still on its way.
-              order.status === "shipped" && selfDelivered && openDispute(events)
-              ? { reportUntil: null, dispute: openDispute(events) }
+            ? { reportUntil: hold.reportUntil, dispute: forSeller(hold.dispute) }
+            : // A report on an order that isn't delivered yet.
+              (order.status === "shipped" || order.status === "paid") && openDispute(events)
+              ? { reportUntil: null, dispute: forSeller(openDispute(events)) }
               : null,
           // Paid and not sent yet: how long the buyer has waited, and whether
           // they've asked Oakmonte for their money back (unsent-orders.ts).

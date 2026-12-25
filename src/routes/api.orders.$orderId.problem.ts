@@ -10,9 +10,9 @@ import { openDispute } from "@/lib/disputes";
 
 // The buyer's "Report a problem", in the window after a courier delivery that
 // no code confirmed (delivery-code.ts), or while a seller-delivered order is
-// on its way (it would otherwise auto-release AUTO_RELEASE_DAYS after the
-// seller marked it sent; a report stops that, releaseOverdueOrders). The "disputed" event is the hold: the
-// cron won't pay a disputed order (releaseHeldPayouts), so if it can't be
+// or a courier's order is on its way (a report stops the auto-release,
+// releaseOverdueOrders). The "disputed" event is the hold: the cron won't pay
+// a disputed order (payOutOrder's unlessReported), so if it can't be
 // written the report fails rather than looking sent. The seller hears by push;
 // a buyer with an account also lands in Oakmonte's support inbox, with the
 // order's number. Same access rule as the order page -- the signed-in buyer, or

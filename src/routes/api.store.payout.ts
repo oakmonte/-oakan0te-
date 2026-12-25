@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin as supabase } from "@/lib/integrations/my-supabase/client.server";
 import { requireOwnStore, requireStoreOwner } from "@/lib/server-auth";
 import { bankCodeFor, paystackConfigured, resolveAccountName } from "@/lib/paystack.server";
+import { BANK_CHANGE_HOLD_HOURS, bankHoldUntil, maskedAccount } from "@/lib/payout-hold";
+import { tellBankChanged } from "@/lib/notices.server";
+import { withTimeout } from "@/lib/push.server";
 
 // Responses carry a bank account number. Keep them out of the browser's disk
 // cache and out of any shared cache that might key on URL alone.
@@ -29,10 +32,29 @@ function privateJson(body: unknown, init?: ResponseInit) {
 // over GET, and overwrite it over POST — i.e. redirect their payouts. The
 // store is now derived from the caller's own session.
 //
+// Changing an account that was already there holds payouts to the new one for
+// BANK_CHANGE_HOLD_HOURS and tells the owner (payout-hold.ts), in case it isn't
+// them changing it. updated_at marks that change, so nothing else may write it.
+//
 // A seller with two stores names which one (`?storeId=`), and that id is
 // checked against the caller's own stores (requireStoreOwner: someone else's
 // id is a 404) -- without it every store's checklist and finance page read the
 // OLDEST store's account. No id means the store the app is on (requireOwnStore).
+const COLUMNS = "bank_name, account_number, account_name, status, created_at, updated_at";
+
+type AccountRow = {
+  bank_name: string;
+  account_number: string;
+  account_name: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+function shown({ created_at, updated_at, ...account }: AccountRow) {
+  return { ...account, holdUntil: bankHoldUntil({ created_at, updated_at }) };
+}
+
 function storeFor(request: Request) {
   const storeId = new URL(request.url).searchParams.get("storeId");
   return storeId ? requireStoreOwner(request, storeId) : requireOwnStore(request);
@@ -52,7 +74,7 @@ export const Route = createFileRoute("/api/store/payout")({
 
         const { data, error } = await supabase
           .from("store_payout_accounts")
-          .select("bank_name, account_number, account_name, status")
+          .select(COLUMNS)
           .eq("store_id", auth.value.storeId)
           .maybeSingle();
 
@@ -73,20 +95,20 @@ export const Route = createFileRoute("/api/store/payout")({
           if (accountName) {
             const { data: verified, error: updateError } = await supabase
               .from("store_payout_accounts")
-              .update({
-                account_name: accountName,
-                status: "verified",
-                updated_at: new Date().toISOString(),
-              })
+              .update({ account_name: accountName, status: "verified" })
               .eq("store_id", auth.value.storeId)
-              .select("bank_name, account_number, account_name, status")
+              // Only the account that was just looked up: it may have been
+              // changed while Paystack answered.
+              .eq("bank_name", data.bank_name)
+              .eq("account_number", data.account_number)
+              .select(COLUMNS)
               .single();
-            if (!updateError) return privateJson({ account: verified });
+            if (!updateError) return privateJson({ account: shown(verified) });
             console.error("payout re-verify failed", updateError);
           }
         }
 
-        return privateJson({ account: data });
+        return privateJson({ account: data ? shown(data) : null });
       },
       POST: async ({ request }: { request: Request }) => {
         const auth = await storeFor(request);
@@ -143,22 +165,39 @@ export const Route = createFileRoute("/api/store/payout")({
           }
         }
 
-        const { data, error } = await supabase
+        // From the session, never from the request body.
+        const storeId = auth.value.storeId;
+        const { data: before, error: beforeError } = await supabase
           .from("store_payout_accounts")
-          .upsert(
-            {
-              // From the session, never from the request body.
-              store_id: auth.value.storeId,
-              bank_name: bankName,
-              account_number: accountNumber,
-              account_name: accountName,
-              status: accountName ? "verified" : "pending",
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "store_id" },
-          )
-          .select("bank_name, account_number, account_name, status")
-          .single();
+          .select(COLUMNS)
+          .eq("store_id", storeId)
+          .maybeSingle();
+        if (beforeError) {
+          console.error("payout POST: read failed", beforeError);
+          return Response.json({ error: "Could not save payout account" }, { status: 500 });
+        }
+        const changed =
+          !!before && (before.bank_name !== bankName || before.account_number !== accountNumber);
+        const values = {
+          bank_name: bankName,
+          account_number: accountNumber,
+          account_name: accountName,
+          status: accountName ? "verified" : "pending",
+        };
+        // Never an upsert: two saves at once would let the second replace the
+        // first account without counting as a change. The insert fails instead.
+        const { data, error } = before
+          ? await supabase
+              .from("store_payout_accounts")
+              .update(changed ? { ...values, updated_at: new Date().toISOString() } : values)
+              .eq("store_id", storeId)
+              .select(COLUMNS)
+              .single()
+          : await supabase
+              .from("store_payout_accounts")
+              .insert({ store_id: storeId, ...values })
+              .select(COLUMNS)
+              .single();
 
         if (error) {
           // The raw Postgres error was returned to the caller before, leaking
@@ -167,7 +206,24 @@ export const Route = createFileRoute("/api/store/payout")({
           return Response.json({ error: "Could not save payout account" }, { status: 500 });
         }
 
-        return privateJson({ account: data });
+        if (changed) {
+          console.warn("payout account changed", storeId, "by", auth.value.user.id);
+          const { data: store } = await supabase
+            .from("stores")
+            .select("owner_id, brand_name")
+            .eq("id", storeId)
+            .maybeSingle();
+          await withTimeout(
+            tellBankChanged(store?.owner_id ?? auth.value.user.id, {
+              storeName: store?.brand_name ?? null,
+              bankName,
+              masked: maskedAccount(accountNumber),
+              holdHours: BANK_CHANGE_HOLD_HOURS,
+            }),
+            4000,
+          );
+        }
+        return privateJson({ account: shown(data) });
       },
     },
   },

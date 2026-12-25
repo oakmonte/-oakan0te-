@@ -2,9 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { verifyPaystackSignature } from "@/lib/paystack.server";
 import { settlePaystackPayment } from "@/lib/orders.server";
 import { settleTransfer } from "@/lib/payouts.server";
+import { handleBankDispute, handleRefundEvent } from "@/lib/paystack-events.server";
 
-// Paystack calls this when a charge succeeds, and when a seller payout
-// transfer lands or fails. The body is only trusted after
+// Paystack calls this when a charge succeeds, when a seller payout transfer
+// lands or fails, when a refund lands or fails, and when a buyer's bank
+// disputes a payment. The body is only trusted after
 // its HMAC-SHA512 signature checks out against our secret key; an unsigned or
 // forged call gets a 401 and changes nothing.
 export const Route = createFileRoute("/api/paystack/webhook")({
@@ -43,8 +45,13 @@ export const Route = createFileRoute("/api/paystack/webhook")({
         ) {
           await settleTransfer(event.event, String(event.data.reference ?? ""));
         }
-        // Always 200 for a valid signature so Paystack stops retrying; an
-        // unknown reference is logged above, not an error to retry forever.
+        if (event.event && event.data) {
+          await handleRefundEvent(event.event, event.data);
+          await handleBankDispute(event.event, event.data);
+        }
+        // 200 for a valid signature so Paystack stops retrying; an unknown
+        // reference is logged above, not an error to retry forever. Only a
+        // database write that failed throws, and that one should be retried.
         return new Response("ok", { status: 200 });
       },
     },

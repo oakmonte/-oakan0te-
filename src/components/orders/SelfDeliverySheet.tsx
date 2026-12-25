@@ -82,7 +82,8 @@ export function SelfDeliverySheet({
             At the door, ask them for their 6-digit delivery code and type it on this order&apos;s
             page: you&apos;re paid at once. Sending a rider instead? Give them the pickup PIN on the
             order page. Otherwise you&apos;re paid when they tap &ldquo;I&apos;ve received
-            it&rdquo;, or automatically {AUTO_RELEASE_DAYS} days after you mark it on its way.
+            it&rdquo;. If neither happens in {AUTO_RELEASE_DAYS} days, Oakmonte checks with you both
+            and settles it, so get the code.
           </p>
         </div>
 

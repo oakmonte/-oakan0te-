@@ -35,8 +35,20 @@ export const Route = createFileRoute("/api/orders/$orderId/received")({
         if (!order || (!isOwner && !hasToken)) return json({ error: "Not found" }, 404);
 
         if (order.status === "delivered") {
-          // Already paid, or paid now: either way, done.
-          await releaseHeldPayout(order.id, "Confirmed by the buyer");
+          const release = await releaseHeldPayout(order.id, "Confirmed by the buyer");
+          if (release.state === "bank") {
+            return json(
+              {
+                error:
+                  "Your bank is looking into this payment, so Oakmonte has to settle it. Message us from Messages.",
+              },
+              409,
+            );
+          }
+          if (release.state === "failed") {
+            return json({ error: "Couldn't update this order. Try again." }, 500);
+          }
+          // Paid now, paid before, or settled and paid by the next daily run.
           return json({ ok: true });
         }
         // Declined, or cancelled with a refund (a staff-settled dispute):

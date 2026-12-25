@@ -12,9 +12,9 @@ import { staffApi, when } from "@/lib/staff-api";
 import { nairaFromKobo } from "@/lib/order-format";
 import { orderRef } from "@/lib/order-status";
 
-// Buyers' problem reports still waiting on Oakmonte, and seller payouts still
-// owed. Release / Refund / Retry each ask once more, with the amount, before
-// anything moves; the server decides again whether it may (disputes.server.ts).
+// Every order whose money is waiting on a person (api.staff.disputes.ts lists
+// what each section is). Anything that moves money asks once more, with the
+// amount; the server decides again whether it may (disputes.server.ts).
 export const Route = createFileRoute("/staff/disputes")({
   component: StaffDisputes,
 });
@@ -41,7 +41,44 @@ type Dispute = {
     dispute: { note: string | null; at: string } | null;
   };
   payout: { status: string; amountKobo: number; note: string | null } | null;
-  actions: { release: boolean; refund: boolean; blocked: string | null };
+  actions: { release: boolean; refund: boolean; close: boolean; blocked: string | null };
+};
+
+type StoreRef = { id: string | null; name: string | null; handle: string | null };
+
+/** Sent over a week ago, and nobody can say it arrived. */
+type Unconfirmed = {
+  orderId: string;
+  store: StoreRef;
+  buyer: { name: string | null; email: string | null; phone: string | null };
+  totalKobo: number;
+  sellerShareKobo: number;
+  sellerCarries: boolean;
+  courierName: string | null;
+  trackingUrl: string | null;
+  sentAt: string;
+  collectedAt: string | null;
+};
+
+/** A buyer whose money hasn't gone back yet. */
+type OwedRefund = {
+  paymentId: string;
+  orderId: string;
+  orderStatus: string;
+  amountKobo: number;
+  reference: string | null;
+  canRetry: boolean;
+  why: string;
+  buyer: { name: string | null; email: string | null };
+};
+
+/** Delivered, and the seller's payout never got written down. */
+type Unpaid = {
+  orderId: string;
+  store: StoreRef;
+  sellerShareKobo: number;
+  deliveredAt: string;
+  decided: boolean;
 };
 
 type Owed = {
@@ -67,7 +104,15 @@ type Stuck = {
   requestNote: string | null;
 };
 
-type Data = { disputes: Dispute[]; payouts: Owed[]; stuck: Stuck[]; canAct: boolean };
+type Data = {
+  disputes: Dispute[];
+  unconfirmed: Unconfirmed[];
+  refunds: OwedRefund[];
+  unpaid: Unpaid[];
+  payouts: Owed[];
+  stuck: Stuck[];
+  canAct: boolean;
+};
 
 const bigButton = `${buttonClass} min-h-12 w-full text-base sm:w-auto`;
 const bigSecondary = `${secondaryButtonClass} min-h-12 w-full text-base sm:w-auto`;
@@ -96,8 +141,8 @@ function StaffDisputes() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Disputes & payouts</h1>
         <p className="mt-1 text-sm text-stone-600">
-          Buyers who reported a problem after delivery, paid orders sellers haven&apos;t sent, and
-          sellers we still owe.
+          Every order whose money is waiting on us: problems, refunds that didn&apos;t go, orders
+          nobody confirmed, and sellers we still owe.
         </p>
       </div>
 
@@ -123,6 +168,53 @@ function StaffDisputes() {
             ) : (
               data.disputes.map((d) => (
                 <DisputeCard key={d.orderId} d={d} canAct={data.canAct} onDone={finished} />
+              ))
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold">Refunds to send ({data.refunds.length})</h2>
+            <p className="text-sm text-stone-600">
+              Buyers whose money hasn&apos;t gone back. Try Paystack again, or return it by hand and
+              mark it as sent.
+            </p>
+            {data.refunds.length === 0 ? (
+              <p className="text-sm text-stone-500">Nobody is waiting for a refund.</p>
+            ) : (
+              data.refunds.map((r) => (
+                <RefundCard key={r.paymentId} r={r} canAct={data.canAct} onDone={finished} />
+              ))
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold">
+              Sent, never confirmed ({data.unconfirmed.length})
+            </h2>
+            <p className="text-sm text-stone-600">
+              Sent at least 7 days ago with no delivery code, no word from the buyer and no pickup
+              or delivery we can rely on. Ask the buyer before you pay the seller.
+            </p>
+            {data.unconfirmed.length === 0 ? (
+              <p className="text-sm text-stone-500">Nothing to check.</p>
+            ) : (
+              data.unconfirmed.map((u) => (
+                <UnconfirmedCard key={u.orderId} u={u} canAct={data.canAct} onDone={finished} />
+              ))
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold">Delivered, not paid ({data.unpaid.length})</h2>
+            <p className="text-sm text-stone-600">
+              The payout didn&apos;t start. It&apos;s tried again every morning. If one stays here,
+              tap Pay seller to see why.
+            </p>
+            {data.unpaid.length === 0 ? (
+              <p className="text-sm text-stone-500">Nothing here.</p>
+            ) : (
+              data.unpaid.map((u) => (
+                <UnpaidCard key={u.orderId} u={u} canAct={data.canAct} onDone={finished} />
               ))
             )}
           </section>
@@ -175,6 +267,7 @@ function holdText(d: Dispute): string {
   }
   if (d.hold.held) return "Held: the seller hasn't been paid";
   if (d.status === "shipped") return "Held: on its way, the seller hasn't been paid";
+  if (d.status === "paid") return "Held: the seller hasn't sent it";
   return "Not held";
 }
 
@@ -187,7 +280,7 @@ function DisputeCard({
   canAct: boolean;
   onDone: (message: string) => void;
 }) {
-  const [confirm, setConfirm] = useState<"release" | "refund" | null>(null);
+  const [confirm, setConfirm] = useState<"release" | "refund" | "close" | null>(null);
   const store = d.store.name ?? "Store (deleted)";
   const buyer = d.buyer.name ?? d.buyer.email ?? "The buyer";
 
@@ -236,7 +329,24 @@ function DisputeCard({
 
       <div className="mt-3 space-y-3">
         {d.actions.blocked ? (
-          <p className="text-sm text-stone-600">{d.actions.blocked}</p>
+          <>
+            <p className="text-sm text-stone-600">{d.actions.blocked}</p>
+            {!canAct || !d.actions.close ? null : confirm === "close" ? (
+              <Confirm
+                path={`/api/staff/disputes/${d.orderId}`}
+                body={{ action: "close" }}
+                confirmLabel="Yes, close it"
+                onCancel={() => setConfirm(null)}
+                onDone={() => onDone(`Closed the report on ${orderRef(d.orderId)}.`)}
+              >
+                Close this report? No money moves. The order just leaves this list.
+              </Confirm>
+            ) : (
+              <button type="button" className={bigSecondary} onClick={() => setConfirm("close")}>
+                Close report
+              </button>
+            )}
+          </>
         ) : !canAct ? null : confirm === "release" ? (
           <Confirm
             path={`/api/staff/disputes/${d.orderId}`}
@@ -260,16 +370,23 @@ function DisputeCard({
             Refund <strong>{buyer}</strong> <strong>{nairaFromKobo(d.totalKobo)}</strong>? The order
             is cancelled and everything they paid goes back, delivery included (and any extra
             delivery fee they paid on top). {store} is not paid for this order.{" "}
+            {d.status === "shipped"
+              ? "It's still on its way, so agree with the seller how they get it back first. "
+              : ""}
             <strong>This can't be undone.</strong>
           </Confirm>
         ) : (
           <div className="flex flex-col gap-2 sm:flex-row">
-            <button type="button" className={bigButton} onClick={() => setConfirm("release")}>
-              Release to seller
-            </button>
-            <button type="button" className={bigSecondary} onClick={() => setConfirm("refund")}>
-              Refund buyer
-            </button>
+            {d.actions.release ? (
+              <button type="button" className={bigButton} onClick={() => setConfirm("release")}>
+                Release to seller
+              </button>
+            ) : null}
+            {d.actions.refund ? (
+              <button type="button" className={bigSecondary} onClick={() => setConfirm("refund")}>
+                Refund buyer
+              </button>
+            ) : null}
           </div>
         )}
       </div>
@@ -277,16 +394,232 @@ function DisputeCard({
   );
 }
 
-function refundMessage(d: Dispute, result: Record<string, unknown>): string {
+function refundMessage(
+  d: { orderId: string; totalKobo: number },
+  result: Record<string, unknown>,
+): string {
   const refund = result.refund as { outcome?: string; note?: string } | undefined;
   const ref = orderRef(d.orderId);
   if (refund?.outcome === "refunded") {
     return `Refund started for ${ref}: Paystack is returning ${nairaFromKobo(d.totalKobo)}.`;
   }
   if (refund?.outcome === "manual") {
-    return `${ref} is cancelled, but the refund must be sent by hand: ${refund.note ?? "Paystack couldn't do it"}.`;
+    return `${ref} is cancelled, but the refund didn't go: ${refund.note ?? "Paystack couldn't do it"}. It's under Refunds to send.`;
   }
   return `${ref} is cancelled. There was no confirmed payment to refund.`;
+}
+
+function CardTitle({ name, orderId }: { name: string; orderId: string }) {
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-2">
+      <span>{name}</span>
+      <span className="font-mono text-xs text-stone-500">{orderRef(orderId)}</span>
+    </span>
+  );
+}
+
+function RefundCard({
+  r,
+  canAct,
+  onDone,
+}: {
+  r: OwedRefund;
+  canAct: boolean;
+  onDone: (message: string) => void;
+}) {
+  const [confirm, setConfirm] = useState<"retry" | "sent" | null>(null);
+  const buyer = r.buyer.name ?? r.buyer.email ?? "The buyer";
+  const amount = nairaFromKobo(r.amountKobo);
+  const path = `/api/staff/refunds/${r.paymentId}`;
+  return (
+    <Card title={<CardTitle name={`${buyer} · ${amount}`} orderId={r.orderId} />}>
+      <dl>
+        <Field label="What happened">{r.why}</Field>
+        <Field label="Buyer">
+          {buyer}
+          {r.buyer.email && r.buyer.name ? ` · ${r.buyer.email}` : ""}
+        </Field>
+        <Field label="Order">{r.orderStatus.replace(/_/g, " ")}</Field>
+        <Field label="Paystack reference">{r.reference ?? "None"}</Field>
+      </dl>
+      {!canAct ? null : (
+        <div className="mt-3">
+          {confirm === "retry" ? (
+            <Confirm
+              path={path}
+              body={{ action: "retry" }}
+              confirmLabel={`Yes, refund ${amount}`}
+              onCancel={() => setConfirm(null)}
+              onDone={() => onDone(`Refund started for ${orderRef(r.orderId)}.`)}
+            >
+              Ask Paystack again to return <strong>{amount}</strong> to <strong>{buyer}</strong>? If
+              it already went back, Paystack refuses. <strong>This can&apos;t be undone.</strong>
+            </Confirm>
+          ) : confirm === "sent" ? (
+            <Confirm
+              path={path}
+              body={{ action: "sent" }}
+              confirmLabel="Yes, it was sent"
+              onCancel={() => setConfirm(null)}
+              onDone={() => onDone(`${orderRef(r.orderId)} is marked as refunded.`)}
+            >
+              Only if <strong>{buyer}</strong> has already been sent <strong>{amount}</strong> by
+              hand. This moves no money. It tells the buyer they&apos;ve been refunded and takes
+              this off the list.
+            </Confirm>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {r.canRetry ? (
+                <button type="button" className={bigButton} onClick={() => setConfirm("retry")}>
+                  Try Paystack again
+                </button>
+              ) : null}
+              <button type="button" className={bigSecondary} onClick={() => setConfirm("sent")}>
+                Mark as sent
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function UnconfirmedCard({
+  u,
+  canAct,
+  onDone,
+}: {
+  u: Unconfirmed;
+  canAct: boolean;
+  onDone: (message: string) => void;
+}) {
+  const [confirm, setConfirm] = useState<"release" | "refund" | null>(null);
+  const store = u.store.name ?? "Store (deleted)";
+  const buyer = u.buyer.name ?? u.buyer.email ?? "The buyer";
+  const path = `/api/staff/disputes/${u.orderId}`;
+  return (
+    <Card title={<CardTitle name={store} orderId={u.orderId} />}>
+      <dl>
+        <Field label="Sent">{when(u.sentAt)}</Field>
+        <Field label="Delivery">
+          {u.sellerCarries ? "The seller delivers it" : (u.courierName ?? "Courier")}
+          {u.sellerCarries
+            ? ""
+            : u.collectedAt
+              ? `, collected ${when(u.collectedAt)}`
+              : ", which never reported collecting it"}
+          {u.trackingUrl ? (
+            <>
+              {" · "}
+              <a href={u.trackingUrl} target="_blank" rel="noreferrer" className="underline">
+                Tracking
+              </a>
+            </>
+          ) : null}
+        </Field>
+        <Field label="Buyer">
+          {buyer}
+          {u.buyer.phone ? (
+            <>
+              {" · "}
+              <a href={`tel:${u.buyer.phone.replace(/[^\d+]/g, "")}`} className="underline">
+                {u.buyer.phone}
+              </a>
+            </>
+          ) : null}
+          {u.buyer.email && u.buyer.name ? ` · ${u.buyer.email}` : ""}
+        </Field>
+        <Field label="Buyer paid">{nairaFromKobo(u.totalKobo)}</Field>
+        <Field label="Seller's share">{nairaFromKobo(u.sellerShareKobo)}</Field>
+      </dl>
+      {!canAct ? null : (
+        <div className="mt-3">
+          {confirm === "release" ? (
+            <Confirm
+              path={path}
+              body={{ action: "release" }}
+              confirmLabel={`Yes, pay ${nairaFromKobo(u.sellerShareKobo)}`}
+              onCancel={() => setConfirm(null)}
+              onDone={() => onDone(`Released ${orderRef(u.orderId)} to ${store}.`)}
+            >
+              Has {buyer} told you it arrived? This marks it delivered and pays{" "}
+              <strong>{store}</strong> <strong>{nairaFromKobo(u.sellerShareKobo)}</strong>.{" "}
+              <strong>This can&apos;t be undone.</strong>
+            </Confirm>
+          ) : confirm === "refund" ? (
+            <Confirm
+              path={path}
+              body={{ action: "refund" }}
+              confirmLabel={`Yes, refund ${nairaFromKobo(u.totalKobo)}`}
+              onCancel={() => setConfirm(null)}
+              onDone={(r) => onDone(refundMessage(u, r))}
+            >
+              Refund <strong>{buyer}</strong> <strong>{nairaFromKobo(u.totalKobo)}</strong>? The
+              order is cancelled and {store} isn&apos;t paid for it.{" "}
+              <strong>This can&apos;t be undone.</strong>
+            </Confirm>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button type="button" className={bigButton} onClick={() => setConfirm("release")}>
+                It arrived, pay seller
+              </button>
+              <button type="button" className={bigSecondary} onClick={() => setConfirm("refund")}>
+                Refund buyer
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function UnpaidCard({
+  u,
+  canAct,
+  onDone,
+}: {
+  u: Unpaid;
+  canAct: boolean;
+  onDone: (message: string) => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const store = u.store.name ?? "Store (deleted)";
+  const amount = nairaFromKobo(u.sellerShareKobo);
+  return (
+    <Card title={<CardTitle name={`${store} · ${amount}`} orderId={u.orderId} />}>
+      <dl>
+        <Field label="Delivered">{when(u.deliveredAt)}</Field>
+        <Field label="Confirmed by">
+          {u.decided
+            ? "The buyer, their code, or staff"
+            : "The courier only, and nobody reported it"}
+        </Field>
+      </dl>
+      {!canAct ? null : (
+        <div className="mt-3">
+          {confirm ? (
+            <Confirm
+              path={`/api/staff/disputes/${u.orderId}`}
+              body={{ action: "pay" }}
+              confirmLabel={`Yes, pay ${amount}`}
+              onCancel={() => setConfirm(false)}
+              onDone={() => onDone(`${store}'s payout for ${orderRef(u.orderId)} has started.`)}
+            >
+              Pay <strong>{store}</strong> <strong>{amount}</strong>? We check with Paystack first
+              that the buyer&apos;s money is really there.{" "}
+              <strong>This can&apos;t be undone.</strong>
+            </Confirm>
+          ) : (
+            <button type="button" className={bigButton} onClick={() => setConfirm(true)}>
+              Pay seller
+            </button>
+          )}
+        </div>
+      )}
+    </Card>
+  );
 }
 
 function StuckCard({
@@ -383,7 +716,7 @@ function unsentRefundMessage(s: Stuck, result: Record<string, unknown>): string 
     return `Refund started for ${ref}: Paystack is returning ${nairaFromKobo(s.totalKobo)}.`;
   }
   if (refund?.outcome === "manual") {
-    return `${ref} is declined, but the refund must be sent by hand: ${refund.note ?? "Paystack couldn't do it"}.`;
+    return `${ref} is declined, but the refund didn't go: ${refund.note ?? "Paystack couldn't do it"}. It's under Refunds to send.`;
   }
   return `${ref} is declined. There was no confirmed payment to refund.`;
 }

@@ -62,8 +62,26 @@ export const Route = createFileRoute("/api/account/delete")({
                 .eq("kind", "seller")
                 .eq("status", "owed"),
             ]);
-          if (openError || owedError) {
-            console.error("account delete: failed to check orders", openError ?? owedError);
+          // A delivered order has one payout row. Fewer rows than orders means a
+          // payout is still held, or was lost and is waiting to be retried.
+          const [
+            { count: delivered, error: deliveredError },
+            { count: payouts, error: payoutsError },
+          ] = await Promise.all([
+            supabaseAdmin
+              .from("orders")
+              .select("id", { count: "exact", head: true })
+              .in("store_id", storeIds)
+              .eq("status", "delivered"),
+            supabaseAdmin
+              .from("payout_ledger")
+              .select("id", { count: "exact", head: true })
+              .in("store_id", storeIds)
+              .eq("kind", "seller"),
+          ]);
+          const checkError = openError ?? owedError ?? deliveredError ?? payoutsError;
+          if (checkError) {
+            console.error("account delete: failed to check orders", checkError);
             return Response.json({ error: "Could not delete account" }, { status: 500 });
           }
           if (openOrders) {
@@ -75,7 +93,7 @@ export const Route = createFileRoute("/api/account/delete")({
               { status: 409 },
             );
           }
-          if (owed) {
+          if (owed || (delivered ?? 0) > (payouts ?? 0)) {
             return Response.json(
               {
                 error:

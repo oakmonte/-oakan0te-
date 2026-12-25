@@ -7,12 +7,28 @@ import {
   staffJson,
   UUID_RE,
 } from "@/lib/staff.server";
-import { refundDispute, releaseDispute } from "@/lib/disputes.server";
+import { closeDispute, refundDispute, releaseDispute } from "@/lib/disputes.server";
+import type { RefundOutcome } from "@/lib/refunds.server";
+import { payUnpaidDelivery } from "@/lib/delivery-release.server";
 
-// Settles one buyer's problem report: { action: "release" } pays the seller,
-// { action: "refund" } cancels the order and returns the buyer's money. Both
-// are compare-and-set on the order (disputes.server.ts), so a double tap or
-// two staff at once move the money once. Admin only, and every attempt is in
+type Result =
+  | { ok: true; refund?: RefundOutcome; payout?: unknown }
+  | { ok: false; status: number; error: string };
+
+const ACTIONS: Record<string, (orderId: string) => Promise<Result>> = {
+  /** Pays the seller. */
+  release: releaseDispute,
+  /** Cancels the order and returns the buyer's money. */
+  refund: refundDispute,
+  /** Puts away a report with no money left to move. */
+  close: closeDispute,
+  /** Tries again on a delivered order whose payout got lost. */
+  pay: payUnpaidDelivery,
+};
+
+// Settles one order: a problem report, one nobody confirmed, or one delivered
+// but never paid. Every money move is compare-and-set on the order
+// (disputes.server.ts), so a double tap or two staff at once move it once. Admin only, and every attempt is in
 // the audit trail, refused ones included.
 export const Route = createFileRoute("/api/staff/disputes/$orderId")({
   server: {
@@ -25,24 +41,21 @@ export const Route = createFileRoute("/api/staff/disputes/$orderId")({
 
         const body = await readJson(request);
         const action = body?.action;
-        if (action !== "release" && action !== "refund") {
-          return staffError("Say release or refund.", 400);
+        if (typeof action !== "string" || !Object.hasOwn(ACTIONS, action)) {
+          return staffError("Say release, refund, close or pay.", 400);
         }
         const note = typeof body?.note === "string" ? body.note.trim().slice(0, 500) : "";
 
         try {
-          const result =
-            action === "release"
-              ? await releaseDispute(params.orderId)
-              : await refundDispute(params.orderId);
+          const result = await ACTIONS[action](params.orderId);
           await logStaffAction(auth.staff, `dispute_${action}`, {
             detail: {
               order_id: params.orderId,
               ok: result.ok,
               ...(result.ok
-                ? "refund" in result
+                ? result.refund
                   ? { refund: result.refund.outcome, refund_note: result.refund.note ?? null }
-                  : { payout: result.payout }
+                  : { payout: result.payout ?? null }
                 : { error: result.error }),
               ...(note ? { note } : {}),
             },

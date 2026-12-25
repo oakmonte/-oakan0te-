@@ -9,8 +9,11 @@ import {
 } from "@/lib/paystack.server";
 import { awardReferral, returnCredit, spendCredit } from "@/lib/referrals.server";
 import { sellerPayoutKobo } from "@/lib/self-delivery";
+import { proveOrderPaid } from "@/lib/payment-proof.server";
+import { BANK_HOLD_NOTE, bankHoldUntil } from "@/lib/payout-hold";
 import {
   MAX_TRANSFER_ATTEMPTS,
+  openDispute,
   parsePayoutReference,
   payoutReference,
   planTransferRetry,
@@ -19,7 +22,8 @@ import {
 } from "@/lib/disputes";
 
 // Oakmonte holds every payment until delivery is confirmed. Then, and only
-// then, the seller's share is written to payout_ledger and sent by Paystack
+// then, and only once Paystack itself confirms the buyer's money is there
+// (payment-proof.server.ts), the seller's share is written to payout_ledger and sent by Paystack
 // transfer. The ledger row's id is the transfer reference (payoutReference;
 // a staff retry after a failed transfer adds "-r<n>"), so a retry can never
 // pay twice; the outcome arrives on the Paystack webhook
@@ -32,6 +36,10 @@ import {
 // own row before any transfer starts. The refund does the mirror image --
 // claims the order, then looks for a ledger row -- so of two racing, at least
 // one sees the other and backs off; at worst both do, and no money moves.
+
+// A payout that never gets as far as its ledger row isn't lost: a delivered
+// order with no row is tried again by the daily cron and listed in
+// /staff/disputes (loadUnpaidDeliveries, delivery-release.server.ts).
 
 const FEE_UNREAD = "Couldn't read the seller's own delivery fee";
 
@@ -61,10 +69,14 @@ async function sendTransfer(row: LedgerRow, reference: string): Promise<string> 
 
     const { data: account } = await supabaseAdmin
       .from("store_payout_accounts")
-      .select("bank_name, account_number, account_name, status")
+      .select("bank_name, account_number, account_name, status, created_at, updated_at")
       .eq("store_id", storeId)
       .maybeSingle();
     if (!account) return await done("Seller has no bank account");
+    const holdUntil = bankHoldUntil(account);
+    if (holdUntil) {
+      return await done(`${BANK_HOLD_NOTE}. It sends by itself after ${holdUntil}`);
+    }
     if (account.status !== "verified" || !account.account_name) {
       return await done("Seller's bank account isn't verified");
     }
@@ -93,25 +105,37 @@ async function sendTransfer(row: LedgerRow, reference: string): Promise<string> 
   }
 }
 
-/** Call once per order, from whoever confirmed the delivery -- and only after
- *  winning the status change to "delivered", so two confirmations can't both
- *  get here. Never throws: a payout that can't go out stays owed, with a note
- *  saying why, for someone to settle by hand. */
-export async function payOutOrder(orderId: string): Promise<void> {
+/** `started`: the order has its ledger row, ours or an earlier one. The
+ *  transfer may still be waiting on something; the row's note says what. */
+export type PayoutResult = { started: true } | { started: false; why: string };
+
+/** Pays a delivered order's seller. Safe to call again and again: one ledger
+ *  row per order is all there can be. Never throws: a payout that can't go out
+ *  stays owed with a note saying why, or says so here when it couldn't even be
+ *  written down. `unlessReported` is for a release nobody confirmed: it backs
+ *  off if the buyer has reported a problem, checked after the row is claimed
+ *  so that a report landing at the same moment counts. */
+export async function payOutOrder(
+  orderId: string,
+  { unlessReported = false }: { unlessReported?: boolean } = {},
+): Promise<PayoutResult> {
+  const no = (why: string): PayoutResult => {
+    console.error("payout not started", orderId, why);
+    return { started: false, why };
+  };
   try {
-    const { data: order } = await supabaseAdmin
+    const { data: order, error: orderErr } = await supabaseAdmin
       .from("orders")
       .select("id, store_id, items_total_kobo, delivery_fee_kobo, delivery_method, status")
       .eq("id", orderId)
       .maybeSingle();
-    if (!order || order.status !== "delivered") return;
+    if (orderErr) return no("Couldn't read the order. Try again.");
+    if (!order) return no("The order is gone.");
+    if (order.status !== "delivered") return no(`The order is ${order.status}, not delivered.`);
     // An order outlives a deleted store (account_deletion_keeps_orders): with
     // no store there is no one to pay.
     const storeId = order.store_id;
-    if (!storeId) {
-      console.error("payout: order's store is gone; nothing to pay", orderId);
-      return;
-    }
+    if (!storeId) return no("The store is gone; there's nobody to pay.");
     // The seller's own-delivery part of a mixed order (product-delivery.ts).
     // The ledger row is written once,
     // so a read that fails is retried; if it still fails, the row is held
@@ -140,7 +164,12 @@ export async function payOutOrder(orderId: string): Promise<void> {
       .eq("order_id", orderId)
       .eq("kind", "seller")
       .limit(1);
-    if (existing?.length) return;
+    if (existing?.length) return { started: true };
+
+    // The database saying "paid" isn't enough: the test site writes to the
+    // same one. Paystack has to say the money is there, on this server's key.
+    const proof = await proveOrderPaid(orderId);
+    if (proof.state !== "ok") return no(proof.why);
 
     // Credit from inviting sellers pays Oakmonte's commission first. Spent
     // once per order however often this runs (spend_commission_credit).
@@ -170,50 +199,70 @@ export async function payOutOrder(orderId: string): Promise<void> {
       // (20261209090000_one_seller_payout_per_order.sql) makes the row the
       // claim, so only one transfer ever goes out for an order. The credit
       // stays spent: that row counted the same amount.
-      if (error?.code === "23505") return;
+      if (error?.code === "23505") return { started: true };
       await returnCredit(orderId);
       console.error("payout: ledger insert failed", orderId, error);
-      return;
+      return no("Couldn't write the payout down. Try again.");
     }
 
     // With the row written, check nothing got here first (see the top).
-    const claim = await confirmClaim(row.id, orderId);
+    const claim = await confirmClaim(row.id, orderId, unlessReported);
     if (claim === "lost") {
       await supabaseAdmin.from("payout_ledger").delete().eq("id", row.id).eq("status", "owed");
       await returnCredit(orderId);
-      console.warn("payout: backed off, the order was settled another way", orderId);
-      return;
+      return no("The order was reported, or settled another way, just now.");
     }
     if (claim === "unsure") {
       // Kept, so a refund racing this still sees it and backs off, but not
       // sent: it shows under Payouts owed in /staff for a person to retry.
-      return await noteOwed(row.id, "Couldn't confirm the order before paying; retry from /staff");
+      await noteOwed(row.id, "Couldn't confirm the order before paying; retry from /staff");
+      return { started: true };
     }
 
     // Their sale is settled: whoever invited them earns theirs.
     await awardReferral(orderId);
 
     if (feeUnread) {
-      return await noteOwed(row.id, `${FEE_UNREAD}; check the order and settle`);
+      await noteOwed(row.id, `${FEE_UNREAD}; check the order and settle`);
+      return { started: true };
     }
     await sendTransfer(row, payoutReference(row.id));
+    return { started: true };
   } catch (err) {
     console.error("payout failed", orderId, err);
+    return { started: false, why: "Something went wrong. Try again." };
   }
 }
 
-/** After inserting ledger row `rowId`: "ok" when the order is still delivered
- *  and this is its only seller row, "lost" when not, "unsure" when the reads
- *  keep failing. */
-async function confirmClaim(rowId: string, orderId: string): Promise<"ok" | "lost" | "unsure"> {
+/** Whether the buyer (or their bank) has a report open. Null when it couldn't
+ *  be read, which no caller may take for "no". */
+export async function reportOpen(orderId: string): Promise<boolean | null> {
+  const { data, error } = await supabaseAdmin
+    .from("order_events")
+    .select("kind, note, created_at")
+    .eq("order_id", orderId);
+  if (error) return null;
+  const events = (data ?? []).map((e) => ({ kind: e.kind, note: e.note, at: e.created_at }));
+  return openDispute(events) !== null;
+}
+
+/** After inserting ledger row `rowId`: "ok" when the order is still delivered,
+ *  this is its only seller row and (with `unlessReported`) nobody has reported
+ *  it; "lost" when not; "unsure" when the reads keep failing. */
+async function confirmClaim(
+  rowId: string,
+  orderId: string,
+  unlessReported: boolean,
+): Promise<"ok" | "lost" | "unsure"> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const [order, rows] = await Promise.all([
+    const [order, rows, reported] = await Promise.all([
       supabaseAdmin.from("orders").select("status").eq("id", orderId).maybeSingle(),
       supabaseAdmin.from("payout_ledger").select("id").eq("order_id", orderId).eq("kind", "seller"),
+      unlessReported ? reportOpen(orderId) : Promise.resolve(false),
     ]);
-    if (order.error || rows.error) continue;
+    if (order.error || rows.error || reported === null) continue;
     const others = (rows.data ?? []).some((r) => r.id !== rowId);
-    return order.data?.status === "delivered" && !others ? "ok" : "lost";
+    return order.data?.status === "delivered" && !others && !reported ? "ok" : "lost";
   }
   console.error("payout: couldn't confirm the claim", orderId);
   return "unsure";
@@ -293,6 +342,21 @@ export async function retryOwedPayout(ledgerId: string): Promise<RetryResult> {
       error: `The order is ${order?.status ?? "gone"}, not delivered. Don't pay it from here.`,
     };
   }
+  const reported = await reportOpen(row.order_id);
+  if (reported !== false) {
+    return {
+      ok: false,
+      status: reported === null ? 502 : 409,
+      error:
+        reported === null
+          ? "Couldn't read the order's reports. Try again."
+          : "There's an open report on this order. Settle that first.",
+    };
+  }
+  const proof = await proveOrderPaid(row.order_id);
+  if (proof.state !== "ok") {
+    return { ok: false, status: proof.state === "none" ? 409 : 502, error: proof.why };
+  }
 
   // A payout held before this ran (payOutOrder's "unsure") skipped it; once
   // credited it does nothing.
@@ -350,5 +414,27 @@ export async function retryOwedPayout(ledgerId: string): Promise<RetryResult> {
     };
   }
   const note = await sendTransfer(row, plan.reference);
+  if (note.startsWith(BANK_HOLD_NOTE)) return { ok: false, status: 409, error: note };
   return { ok: true, outcome: "sent", note };
+}
+
+/** The daily cron: payouts that waited out a changed bank account
+ *  (payout-hold.ts) go out now. One still waiting just notes that again.
+ *  Returns how many were sent. */
+export async function sendHeldPayouts(): Promise<number> {
+  const { data, error } = await supabaseAdmin
+    .from("payout_ledger")
+    .select("id")
+    .eq("kind", "seller")
+    .eq("status", "owed")
+    .like("note", `${BANK_HOLD_NOTE}%`)
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (error) {
+    console.error("sendHeldPayouts: lookup failed", error);
+    return 0;
+  }
+  let sent = 0;
+  for (const row of data ?? []) if ((await retryOwedPayout(row.id)).ok) sent++;
+  return sent;
 }

@@ -51,13 +51,19 @@ ledger in `payout_ledger`, the row id is the transfer reference). Bank accounts 
 with Paystack on save (`api.store.payout.ts`: name filled in, status "verified"). Before going
 live: enable Transfers on the Paystack account, turn off OTP for API transfers, keep a balance
 to pay from, and point the Paystack webhook at `/api/paystack/webhook` (it also receives the
-transfer results). Delivery is confirmed four ways (`lib/delivery-release.server.ts`): the rider
-types the buyer's 6-digit delivery code into the rider link `/d/<key>` (`lib/delivery-code.ts`,
-added 2026-12-08; a courier's rider first enters the seller's 4-digit pickup PIN there when
-collecting), the buyer's "I've received it", Shipbubble's "completed" webhook (which holds
-the payout 48 hours for the buyer to report a problem), or the daily auto-release cron
-(`api.cron.release-payouts`, in `vercel.json`) -- so seller-delivered, pickup and flat-rate
-orders release too. Failed transfers stay "owed" with a note; `/staff/disputes` lists them
+transfer results, refund results and bank disputes). The seller is paid once
+(`lib/delivery-release.server.ts`): the buyer's 6-digit code is entered on `/rider` or on the
+seller's order page, the buyer taps "I've received it", 48 quiet hours pass after Shipbubble's
+"completed", or 7 quiet days pass after **Shipbubble** reports the pickup (daily cron,
+`api.cron.release-payouts`). "It's on its way" and the pickup PIN never start a clock: an order the
+seller carries that nobody confirms in 7 days goes to `/staff/disputes` ("Sent, never confirmed").
+Before any payout Paystack is asked whether the buyer's money is really there
+(`lib/payment-proof.server.ts`), since the test site shares the database. A changed bank account
+waits 48 hours (`lib/payout-hold.ts`). Delivered orders with no payout row are retried daily and
+listed as "Delivered, not paid"; buyers still owed money are under "Refunds to send"
+(`loadOwedRefunds`). All of it is tested in `lib/escrow.server.test.ts`. **Not built:** order
+emails, so a buyer who checked out as a guest is told nothing when it's sent (buyers with an
+account get a push and a message from Oakmonte, `lib/notices.server.ts`). Failed transfers stay "owed" with a note; `/staff/disputes` lists them
 under "Payouts owed" with a Retry (admin only) that asks Paystack about every earlier attempt
 first and sends a new one only under a reference Paystack hasn't seen (`payout-<id>-r<n>`,
 `lib/disputes.ts`). A buyer's problem report (`api.orders.$orderId.problem`) records a `disputed`
@@ -65,13 +71,12 @@ order event, pushes the seller, and -- for a buyer with an account -- posts into
 inbox; the payout waits until the buyer taps "It's sorted, pay the seller" or staff settle it in
 `/staff/disputes` (guests' reports included): **Release** pays the seller, **Refund** cancels the
 order and refunds the buyer through `refundOrderPayment` (no restock: the buyer has the goods).
-Both are compare-and-set on the order being "delivered" with no payout row, and `payOutOrder`
+Both are compare-and-set on the order's status with no payout row, and `payOutOrder`
 re-checks that after writing its ledger row, so nothing pays twice or pays a refunded order
 (`lib/disputes.server.ts`, `lib/payouts.server.ts`). Not built: no push or message tells the
 buyer or seller that staff settled it, and the seller's order page says "No reason was recorded"
-for a staff refund (it shows `decline_reason`, which a refund leaves empty). Nothing in the
-database enforces one seller ledger row per order; a partial unique index on
-`payout_ledger(order_id) where kind = 'seller'` would, once checked for existing duplicates.
+for a staff refund (it shows `decline_reason`, which a refund leaves empty). One seller ledger row
+per order is enforced by a unique index (`20261209090000_one_seller_payout_per_order.sql`).
 
 ### 1.4 Direct messages · applied, follow-ups open
 

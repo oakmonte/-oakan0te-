@@ -281,9 +281,9 @@ export async function notifyCourierCancelled(orderId: string): Promise<void> {
   }
 }
 
-/** The seller hears when the buyer reports a problem after delivery: the
- *  payout waits until it's sorted out. */
-export async function notifyProblemReported(orderId: string): Promise<void> {
+/** The seller hears when the buyer reports a problem, or their bank disputes
+ *  the payment: the payout waits until it's sorted out. */
+export async function notifyProblemReported(orderId: string, bank = false): Promise<void> {
   try {
     const { data: order } = await supabaseAdmin
       .from("orders")
@@ -298,8 +298,10 @@ export async function notifyProblemReported(orderId: string): Promise<void> {
       .maybeSingle();
     if (!store?.owner_id) return;
     await sendToUser(store.owner_id, {
-      title: "Problem reported",
-      body: "The buyer reported a problem with their order. Your payout waits until it's sorted.",
+      title: bank ? "Payment disputed" : "Problem reported",
+      body: bank
+        ? "The buyer's bank is disputing this payment. If you haven't sent the order, don't yet. Your payout waits until it's sorted."
+        : "The buyer reported a problem with their order. Your payout waits until it's sorted.",
       url: `/store/orders/${orderId}`,
       kind: "order",
       channel: "orders",

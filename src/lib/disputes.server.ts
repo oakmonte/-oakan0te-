@@ -1,12 +1,15 @@
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { listOrderEvents, loadPaymentStatuses, recordOrderEvent } from "@/lib/order-events.server";
 import {
+  loadHandChecks,
   loadPayoutHold,
+  loadUnpaidDeliveries,
   markDelivered,
+  needsHand,
   releaseHeldPayout,
   type PayoutHold,
 } from "@/lib/delivery-release.server";
-import { isSelfDelivered } from "@/lib/self-delivery";
+import { declineOrder } from "@/lib/order-decline.server";
 import { refundOrderPayment, type RefundOutcome } from "@/lib/refunds.server";
 import { sellerPayoutKobo } from "@/lib/self-delivery";
 import { disputeActions, openDispute, type DisputeActions } from "@/lib/disputes";
@@ -15,15 +18,16 @@ import { disputeActions, openDispute, type DisputeActions } from "@/lib/disputes
 // the rules are in disputes.ts. Server-only: every caller has passed
 // requireStaff() first.
 //
-// A buyer's problem report (api.orders.$orderId.problem) is a "disputed"
-// order event on a delivered courier order whose payout is held. Staff settle
-// it one of two ways, and both hinge on the order still being "delivered"
-// with no seller payout_ledger row:
+// A buyer's problem report (api.orders.$orderId.problem) or their bank's
+// (paystack-events.server.ts) is a "disputed" order event. It stays open until
+// money moves or staff close it, wherever the order gets to meanwhile. Staff
+// also settle sent orders nobody confirmed for a week (loadUnconfirmed). They
+// do it one of two ways, both only while there's no seller payout_ledger row:
 //
-//   Release -- releaseHeldPayout: the seller is paid (ledger row + transfer)
-//              and a "released" event is recorded.
-//   Refund  -- the order is claimed "delivered" -> "cancelled" (compare-and-
-//              set), then refundOrderPayment returns the buyer's money and
+//   Release -- the seller is paid (ledger row + transfer) and a "released"
+//              event is recorded. An order still on its way is delivered first.
+//   Refund  -- the order is claimed from the status it was read in ->
+//              "cancelled" (compare-and-set), then refundOrderPayment returns the buyer's money and
 //              records refund_started / refund_manual. Every path that pays a
 //              seller (payOutOrder) only pays a "delivered" order and re-checks
 //              that after writing its ledger row, so nothing pays a refunded
@@ -161,7 +165,6 @@ export async function loadOpenDisputes(): Promise<DisputeRow[]> {
         status: o.status,
         open: true,
         sellerPaid: !!paid,
-        selfDelivered: isSelfDelivered(o.delivery_method),
       }),
     });
   }
@@ -204,13 +207,14 @@ async function loadForAction(orderId: string): Promise<Loaded | null> {
   // action that can't see the report refuses rather than guesses.
   const events = await listOrderEvents(orderId);
   const paid = await sellerLedgerRow(orderId);
+  const open = openDispute(events) !== null;
   return {
     order,
     actions: disputeActions({
       status: order.status,
-      open: openDispute(events) !== null,
+      open,
       sellerPaid: paid !== null,
-      selfDelivered: isSelfDelivered(order.delivery_method),
+      unconfirmed: !open && order.status === "shipped" && (await needsHand(orderId)),
     }),
   };
 }
@@ -229,33 +233,51 @@ export async function releaseDispute(
   if (!loaded.actions.release) {
     return { ok: false, status: 409, error: loaded.actions.blocked ?? "Can't release this one." };
   }
-  // A self-delivered order reported while on its way is still "shipped":
-  // releasing it delivers it, which pays the seller.
-  const paid =
-    loaded.order.status === "shipped"
-      ? await markDelivered(orderId, "Released by Oakmonte staff")
-      : await releaseHeldPayout(orderId, "Released by Oakmonte staff");
+  const note = "Released by Oakmonte staff";
+  if (loaded.order.status === "shipped") {
+    // Nothing to release until it counts as delivered. If this doesn't move
+    // it, something else just did, and the release below finds that out.
+    await markDelivered(orderId, note, { pay: false });
+  }
+  const release = await releaseHeldPayout(orderId, note, { staff: true });
   const row = await sellerLedgerRow(orderId);
-  if (!paid) {
+  if (row) {
     return {
-      ok: false,
-      status: 409,
-      error: row
-        ? "The seller's payout started another way just now. Nothing more was sent."
-        : "Nothing was paid: the order changed while this ran. Refresh and look again.",
+      ok: true,
+      payout: { status: row.status, amountKobo: row.amount_kobo, note: row.note },
     };
   }
+  const why = "why" in release ? release.why : "The order changed while this ran.";
   return {
-    ok: true,
-    payout: row
-      ? { status: row.status, amountKobo: row.amount_kobo, note: row.note }
-      : { status: "owed", amountKobo: 0, note: null },
+    ok: false,
+    status: 409,
+    error:
+      release.state === "queued"
+        ? `The report is settled, but the seller isn't paid yet: ${why} It's under "Delivered, not paid".`
+        : `Nothing was paid: ${why}`,
   };
 }
 
+/** Puts a report away when there's no money left to move: the seller was
+ *  already paid, or the order is already closed. */
+export async function closeDispute(orderId: string): Promise<ActionResult<object>> {
+  const loaded = await loadForAction(orderId);
+  if (!loaded) return { ok: false, status: 404, error: "Not found" };
+  if (!loaded.actions.close) {
+    return { ok: false, status: 409, error: "Release it or refund it instead." };
+  }
+  // Not "released" on the way to a payout: the order is closed or paid.
+  if (!(await recordOrderEvent(orderId, "released", "Report closed by Oakmonte staff"))) {
+    return { ok: false, status: 500, error: "Couldn't save that. Try again." };
+  }
+  return { ok: true };
+}
+
+const DECLINE_NOTE = "You reported a problem, so Oakmonte refunded you.";
+const UNCONFIRMED_REFUND_NOTE = "Refunded by Oakmonte: nobody could confirm it arrived";
 const REFUND_NOTE = "Refunded by Oakmonte after the buyer reported a problem";
 
-/** Refund buyer. Claims the order "delivered" -> "cancelled" first, so a
+/** Refund buyer. Claims the order (delivered or on its way) -> "cancelled" first, so a
  *  second tap, or a release racing this, finds nothing to claim; then checks
  *  no payout row slipped in before the claim (and gives the order back if one
  *  did). Only then is the money sent back. The units are not restocked: the
@@ -270,12 +292,27 @@ export async function refundDispute(
   }
   const { order } = loaded;
 
+  if (order.status === "paid") {
+    // Still with the seller: that's a decline, and the units go back in stock.
+    if (!order.store_id) {
+      return { ok: false, status: 409, error: "The store is gone. Refund it in Paystack." };
+    }
+    const declined = await declineOrder({
+      orderId,
+      storeId: order.store_id,
+      reason: DECLINE_NOTE,
+    });
+    return declined.ok
+      ? { ok: true, refund: declined.refund, totalKobo: order.total_kobo }
+      : declined;
+  }
+  const reported = openDispute(await listOrderEvents(orderId)) !== null;
+
   const { data: claimed, error: claimErr } = await supabaseAdmin
     .from("orders")
     .update({ status: "cancelled", updated_at: new Date().toISOString() })
     .eq("id", orderId)
-    // Delivered, or a self-delivered order reported while still on its way.
-    .eq("status", order.status === "shipped" ? "shipped" : "delivered")
+    .eq("status", order.status)
     .select("id");
   if (claimErr) {
     console.error("dispute refund: claim failed", orderId, claimErr);
@@ -311,9 +348,129 @@ export async function refundDispute(
     };
   }
 
-  await recordOrderEvent(orderId, "cancelled", REFUND_NOTE);
+  await recordOrderEvent(orderId, "cancelled", reported ? REFUND_NOTE : UNCONFIRMED_REFUND_NOTE);
   const refund = await refundOrderPayment(orderId);
   return { ok: true, refund, totalKobo: order.total_kobo };
+}
+
+type StoreRef = { id: string | null; name: string | null; handle: string | null };
+
+export type UnconfirmedRow = {
+  orderId: string;
+  store: StoreRef;
+  buyer: { name: string | null; email: string | null; phone: string | null };
+  totalKobo: number;
+  sellerShareKobo: number;
+  sellerCarries: boolean;
+  courierName: string | null;
+  trackingUrl: string | null;
+  sentAt: string;
+  collectedAt: string | null;
+};
+
+export type UnpaidRow = {
+  orderId: string;
+  store: StoreRef;
+  sellerShareKobo: number;
+  deliveredAt: string;
+  decided: boolean;
+};
+
+const LISTED = 100;
+
+/** Orders and their stores for the two lists below. */
+async function loadListed(ids: string[]) {
+  const { data: orders, error } = await supabaseAdmin
+    .from("orders")
+    .select(
+      "id, store_id, buyer_id, guest_email, ship_to, items_total_kobo, delivery_fee_kobo, seller_delivery_kobo, total_kobo, delivery_method, courier_name, tracking_url",
+    )
+    .in("id", ids);
+  if (error) throw new Error(`orders: ${error.message}`);
+  const storeIds = [...new Set((orders ?? []).flatMap((o) => (o.store_id ? [o.store_id] : [])))];
+  const buyerIds = [...new Set((orders ?? []).flatMap((o) => (o.buyer_id ? [o.buyer_id] : [])))];
+  const [stores, buyers] = await Promise.all([
+    storeIds.length
+      ? supabaseAdmin.from("stores").select("id, brand_name, store_username").in("id", storeIds)
+      : Promise.resolve({ data: [] }),
+    buyerIds.length
+      ? supabaseAdmin.from("profiles").select("id, display_name, personal_email").in("id", buyerIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+  return new Map(
+    (orders ?? []).map((o) => {
+      const store = (stores.data ?? []).find((s) => s.id === o.store_id);
+      const buyer = (buyers.data ?? []).find((b) => b.id === o.buyer_id);
+      const shipTo = (o.ship_to ?? {}) as { name?: unknown; phone?: unknown };
+      const text = (v: unknown) => (typeof v === "string" && v ? v : null);
+      return [
+        o.id,
+        {
+          store: {
+            id: o.store_id,
+            name: store?.brand_name ?? null,
+            handle: store?.store_username ?? null,
+          },
+          buyer: {
+            name: text(shipTo.name) ?? buyer?.display_name ?? null,
+            email: o.guest_email || buyer?.personal_email || null,
+            phone: text(shipTo.phone),
+          },
+          totalKobo: o.total_kobo,
+          sellerShareKobo: sellerPayoutKobo({
+            itemsKobo: o.items_total_kobo,
+            deliveryKobo: o.delivery_fee_kobo,
+            deliveryMethod: o.delivery_method,
+            sellerDeliveryKobo: o.seller_delivery_kobo,
+          }),
+          courierName: o.courier_name,
+          trackingUrl: o.tracking_url,
+        },
+      ] as const;
+    }),
+  );
+}
+
+/** Sent a week ago or more, and nobody can say it arrived (needsHandCheck).
+ *  Longest waiting first. */
+export async function loadUnconfirmed(): Promise<UnconfirmedRow[]> {
+  const rows = (await loadHandChecks()).slice(0, LISTED);
+  if (rows.length === 0) return [];
+  const orders = await loadListed(rows.map((r) => r.id));
+  return rows.flatMap((r) => {
+    const o = orders.get(r.id);
+    if (!o) return [];
+    return [
+      {
+        orderId: r.id,
+        ...o,
+        sellerCarries: r.sellerCarries,
+        sentAt: r.sentAt,
+        collectedAt: r.collectedAt,
+      },
+    ];
+  });
+}
+
+/** Delivered, and the seller's payout never got written down. The daily cron
+ *  tries each of these too, so one that stays here has a reason. */
+export async function loadUnpaid(): Promise<UnpaidRow[]> {
+  const rows = (await loadUnpaidDeliveries()).slice(0, LISTED);
+  if (rows.length === 0) return [];
+  const orders = await loadListed(rows.map((r) => r.id));
+  return rows.flatMap((r) => {
+    const o = orders.get(r.id);
+    if (!o) return [];
+    return [
+      {
+        orderId: r.id,
+        store: o.store,
+        sellerShareKobo: o.sellerShareKobo,
+        deliveredAt: r.deliveredAt,
+        decided: r.decided,
+      },
+    ];
+  });
 }
 
 export type OwedPayout = {

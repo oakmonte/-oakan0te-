@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { verifyShipbubbleSignature } from "@/lib/paystack.server";
 import { markCollected, markCourierCancelled, markDelivered } from "@/lib/delivery-release.server";
+import { tellBuyer } from "@/lib/notices.server";
+import { withTimeout } from "@/lib/push.server";
 import { isCollected, readShipbubbleEvent } from "@/lib/shipbubble-event";
 
 // Shipbubble tells us when a shipment moves. Trusted only after its HMAC-SHA512
@@ -54,7 +56,7 @@ export const Route = createFileRoute("/api/shipbubble/webhook")({
               // A mixed order (product-delivery.ts): the courier only carried
               // part of it. Its "completed" says nothing about the pieces the
               // seller takes by hand, so it doesn't release the money; the
-              // buyer's "I've received it" or the auto-release does.
+              // buyer's code or "I've received it" does, or staff.
               const { data: handDelivered } = await supabaseAdmin
                 .from("order_items")
                 .select("id")
@@ -66,11 +68,13 @@ export const Route = createFileRoute("/api/shipbubble/webhook")({
                 continue;
               }
               // Nobody entered the buyer's code: held for the report window,
-              // then paid by the cron (releaseHeldPayouts).
-              await markDelivered(o.id, "Delivered by the courier", {
+              // then paid by the cron (payDueDeliveries). The buyer hears, so
+              // the window means something.
+              const moved = await markDelivered(o.id, "Delivered by the courier", {
                 pay: false,
                 deliveryConfirmed: true,
               });
+              if (moved) await withTimeout(tellBuyer(o.id, "arrived"));
             }
           }
         }

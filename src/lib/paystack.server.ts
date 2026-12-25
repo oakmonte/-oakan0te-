@@ -77,6 +77,44 @@ export async function verifyTransaction(reference: string) {
   };
 }
 
+export type TransactionLookup =
+  | { found: false }
+  | { found: true; transaction: Awaited<ReturnType<typeof verifyTransaction>> };
+
+/** verifyTransaction for a caller that has to tell "Paystack has no such
+ *  payment" (a test payment asked about with the live key, say) from "couldn't
+ *  ask": `found: false` only for the first, and anything else throws. */
+export async function lookupTransaction(reference: string): Promise<TransactionLookup> {
+  const res = await fetch(`${BASE}/transaction/verify/${encodeURIComponent(reference)}`, {
+    headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  const payload = (await res.json().catch(() => null)) as {
+    status?: boolean;
+    message?: string;
+    data?: Record<string, unknown>;
+  } | null;
+  const data = payload?.data;
+  if (res.ok && payload?.status && data) {
+    return {
+      found: true,
+      transaction: {
+        status: String(data.status),
+        amountKobo: Number(data.amount),
+        currency: String(data.currency),
+        reference: String(data.reference),
+        requestedKobo: data.requested_amount == null ? null : Number(data.requested_amount),
+        domain: data.domain == null ? null : String(data.domain),
+      },
+    };
+  }
+  if (res.status === 404 || (res.status === 400 && /not found/i.test(payload?.message ?? ""))) {
+    return { found: false };
+  }
+  console.error("Paystack transaction verify", reference, res.status, payload?.message);
+  throw new Error(payload?.message ?? `Paystack ${res.status}`);
+}
+
 /** Paystack signs the raw request body with HMAC-SHA512 keyed by the secret key
  *  and sends it in x-paystack-signature. Compared in constant time. */
 export function verifyPaystackSignature(rawBody: string, signature: string | null, secret: string) {

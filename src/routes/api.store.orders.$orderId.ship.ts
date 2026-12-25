@@ -5,6 +5,8 @@ import { requoteCourierForOrder, shipbubble, ShippingError } from "@/lib/shippin
 import { pickRebookCourier } from "@/lib/rebook-courier";
 import { courierInstructions, riderPage } from "@/lib/delivery-code";
 import { recordOrderEvent } from "@/lib/order-events.server";
+import { withTimeout } from "@/lib/push.server";
+import { tellBuyer } from "@/lib/notices.server";
 import { isSelfDelivered, SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 import {
   bookingClaim,
@@ -250,6 +252,7 @@ export const Route = createFileRoute("/api/store/orders/$orderId/ship")({
             // Kept separately because updated_at moves on again at delivery;
             // this is the only record of when it shipped.
             await recordOrderEvent(order.id, "shipped", labelId);
+            await withTimeout(tellBuyer(order.id, "booked"));
           } else {
             // Only a claim gone stale mid-purchase gets here (the label took
             // over CLAIM_TTL_MS). The courier is booked and paid for: staff

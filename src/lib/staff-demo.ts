@@ -200,9 +200,45 @@ const demoDisputes = {
       report: "The dress came in a size 10, I ordered a 14. The seller isn't answering.",
       hold: { held: true, reportUntil: ago(-18), dispute: { note: "Wrong size", at: ago(26) } },
       payout: null,
-      actions: { release: true, refund: true, blocked: null },
+      actions: { release: true, refund: true, close: false, blocked: null },
     },
   ],
+  unconfirmed: [
+    {
+      orderId: "2b3c4d5e-6666-4777-8888-999900001111",
+      store: { id: "s", name: "Kemi Wears", handle: "kemi-wears" },
+      buyer: { name: "Tunde Bello", email: "tunde@example.com", phone: "+234 800 000 0000" },
+      totalKobo: 1_250_000,
+      sellerShareKobo: 1_192_750,
+      sellerCarries: true,
+      courierName: null,
+      trackingUrl: null,
+      sentAt: ago(200),
+      collectedAt: null,
+    },
+  ],
+  refunds: [
+    {
+      paymentId: "3c4d5e6f-7777-4888-8999-000011112222",
+      orderId: "4d5e6f70-8888-4999-8000-111122223333",
+      orderStatus: "declined",
+      amountKobo: 870_000,
+      reference: "ord-4d5e6f70",
+      canRetry: true,
+      why: "The order is declined and the money hasn't gone back. The refund failed at Paystack",
+      buyer: { name: "Ngozi Eze", email: "ngozi@example.com" },
+    },
+  ],
+  unpaid: [
+    {
+      orderId: "5e6f7081-9999-4000-8111-222233334444",
+      store: { id: "s", name: "Kemi Wears", handle: "kemi-wears" },
+      sellerShareKobo: 640_000,
+      deliveredAt: ago(30),
+      decided: true,
+    },
+  ],
+  stuck: [],
   payouts: [
     {
       id: "0f8fad5b-d9cb-469f-a165-70867728950e",
@@ -345,6 +381,7 @@ export function demoResponse(path: string, init?: { method?: string; body?: unkn
       ? { ok: true, refund: { outcome: "refunded" }, totalKobo: 2_150_000 }
       : { ok: true, payout: { status: "owed", amountKobo: 1_910_250, note: "Transfer pending" } };
   }
+  if (p.startsWith("/api/staff/refunds/")) return { ok: true };
   if (p.startsWith("/api/staff/payouts/")) {
     return { ok: true, outcome: "sent", note: "Transfer pending (TRF_demo)" };
   }

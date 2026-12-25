@@ -1,13 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { recordOrderEvent } from "@/lib/order-events.server";
-import {
-  collectedSinceCancel,
-  markDelivered,
-  releaseHeldPayout,
-} from "@/lib/delivery-release.server";
+import { markDelivered, releaseHeldPayout } from "@/lib/delivery-release.server";
 import { isSelfDelivered, SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 import {
+  NETWORK_WRONG_PER_HOUR,
   RIDER_WRONG_PER_HOUR,
   SELLER_CODE_TRIES,
   DELIVER_WRONG_PER_ORDER,
@@ -189,7 +186,9 @@ export type RiderState =
   /** Declined, cancelled or refunded. */
   | "closed"
   /** The buyer reported a problem; support settles it. */
-  | "disputed";
+  | "disputed"
+  /** It couldn't be saved. Nothing changed: the same code works again. */
+  | "busy";
 
 /** A courier's rider collects it from the seller, so the pickup PIN comes
  *  first. The seller handing it over themselves (self-delivery, or a paid
@@ -220,12 +219,11 @@ async function stateOf(row: CodeRow, order: RiderOrder): Promise<RiderState> {
 
 const rpc = () => supabaseAdmin as unknown as SupabaseClient;
 
-/** Counts one try for this network before the code is looked up
- *  (rider_note_try, atomic per network). Null when the network is already at
- *  RIDER_WRONG_PER_HOUR. `who` is a hash of the address (riderWho). */
+/** Counts one try by `who` before the code is looked up (rider_note_try,
+ *  atomic per `who`). Null when they're already at `cap` for the hour. */
 async function noteTry(
   who: string,
-  cap: number = RIDER_WRONG_PER_HOUR,
+  cap: number,
 ): Promise<{ id: number; triesLeft: number } | null> {
   const { data, error } = await rpc().rpc("rider_note_try", {
     p_who: who,
@@ -236,7 +234,15 @@ async function noteTry(
   return row ? { id: row.try_id, triesLeft: row.tries_left } : null;
 }
 
-/** A right code doesn't count against the network. */
+/** Whether this phone has ever collected an order: a real rider's, which
+ *  other people's wrong PINs on the same network must not lock out. */
+async function hasCollected(device: string): Promise<boolean> {
+  const { data, error } = await codes().select("order_id").eq("rider_device", device).limit(1);
+  if (error) throw new Error(error.message);
+  return !!data?.length;
+}
+
+/** A right code doesn't count against anyone. */
 async function forgetTry(id: number): Promise<void> {
   const { error } = await rpc().rpc("rider_forget_try", { p_id: id });
   if (error) console.error("rider try not forgotten", error.message);
@@ -269,17 +275,17 @@ export type RiderResult =
   | { ok: false; state: "limited" }
   /** Deliver on a phone that hasn't collected any order still out. */
   | { ok: false; state: "no_pickup" }
-  /** Right code, but the order isn't at this step (or is finished). */
-  | { ok: false; state: RiderState }
-  /** The database couldn't be reached. */
-  | { ok: false; state: "busy" };
+  /** Right code, but the order isn't at this step (or is finished), or it
+   *  couldn't be saved ("busy"). */
+  | { ok: false; state: RiderState };
 
 /** The rider page. Collect: the seller's pickup PIN finds the order and ties
  *  it to this phone (`device`). Deliver: the buyer's code is checked only
  *  against orders this phone collected. Every try is counted before anything
  *  is compared and forgotten again only when it was right, so the caps hold
  *  however the guesses are spread or sent in parallel: RIDER_WRONG_PER_HOUR
- *  per network for Collect, DELIVER_WRONG_PER_ORDER per collected order for
+ *  per phone for Collect (and NETWORK_WRONG_PER_HOUR per network for phones
+ *  that have never collected), DELIVER_WRONG_PER_ORDER per collected order for
  *  Deliver. A phone that collected nothing can't confirm anything, so six
  *  digits are enough. */
 export async function riderConfirm(
@@ -294,8 +300,13 @@ export async function riderConfirm(
 async function riderCollect(typed: string, who: string, device: string): Promise<RiderResult> {
   let found: { row: CodeRow; order: RiderOrder } | null;
   try {
-    const counted = await noteTry(who);
+    const counted = await noteTry(`collect:${device}`, RIDER_WRONG_PER_HOUR);
     if (!counted) return { ok: false, state: "limited" };
+    // A phone nobody knows could be one person clearing their cookie between
+    // guesses, so its network is counted too.
+    const known = await hasCollected(device);
+    const network = known ? null : await noteTry(who, NETWORK_WRONG_PER_HOUR);
+    if (!known && !network) return { ok: false, state: "limited" };
     found = await loadByPickup(typed);
     if (!found) {
       return counted.triesLeft > 0
@@ -303,6 +314,7 @@ async function riderCollect(typed: string, who: string, device: string): Promise
         : { ok: false, state: "limited" };
     }
     await forgetTry(counted.id);
+    if (network) await forgetTry(network.id);
   } catch (err) {
     console.error("rider pickup check failed", err);
     return { ok: false, state: "busy" };
@@ -326,9 +338,9 @@ async function riderCollect(typed: string, who: string, device: string): Promise
     console.error("rider pickup not saved", row.order_id, error.message);
     return { ok: false, state: "busy" };
   }
-  if (firstPickup && !(await collectedSinceCancel(order.id))) {
-    await recordOrderEvent(order.id, "picked_up", "Collected by the rider with the seller's PIN");
-  }
+  // collected_at is the whole record. No "picked_up" event: that starts the
+  // clock that pays the seller, and only the courier's own report may
+  // (markCollected) -- anyone holding the PIN, the seller included, can do this.
   return { ok: true, mode: "collect" };
 }
 
@@ -372,7 +384,7 @@ async function riderDeliver(typed: string, device: string): Promise<RiderResult>
 export type SellerConfirmResult =
   | { ok: true }
   | { ok: false; state: "wrong"; triesLeft: number }
-  | { ok: false; state: "limited" | "busy" | "no_code" }
+  | { ok: false; state: "limited" | "no_code" }
   | { ok: false; state: RiderState };
 
 /** The seller handing an order over in person types the buyer's code on their
@@ -408,25 +420,22 @@ export async function sellerConfirm(orderId: string, typed: string): Promise<Sel
   return result === "ok" ? { ok: true } : { ok: false, state: result };
 }
 
-/** The buyer's code was right: the order is delivered and the seller paid. */
+/** The buyer's code was right: the order is delivered and the seller paid.
+ *  The order moves first and the code is only marked used after it, so a write
+ *  that fails says "busy" and the same code works again. (It was the other way
+ *  round: the rider was told "done" with the code spent and nothing saved.)
+ *  Two taps at once are safe: only one can move the order. */
 async function confirmDelivery(row: CodeRow, order: RiderOrder): Promise<"ok" | RiderState> {
   const state = await stateOf(row, order);
   // A courier order nobody collected yet still counts once the buyer's code
   // is in hand: the buyer has it.
   if (state !== "ready" && state !== "collect") return state;
-  const { data: claimed } = await codes()
-    .update({ confirmed_at: new Date().toISOString() })
-    .eq("order_id", row.order_id)
-    .is("confirmed_at", null)
-    .select("order_id");
-  // Two taps at once: the first one delivers.
-  if (!claimed?.length) return "done";
   const note = "Confirmed with the buyer's delivery code";
 
   if (order.status === "paid") {
     // Handed over before the seller tapped "I've sent it": exactly what that
     // button does (api.store.orders.$orderId.self-deliver), then delivered.
-    const { data: sent } = await supabaseAdmin
+    const { data: sent, error } = await supabaseAdmin
       .from("orders")
       .update({
         status: "shipped",
@@ -438,21 +447,41 @@ async function confirmDelivery(row: CodeRow, order: RiderOrder): Promise<"ok" | 
       .eq("status", "paid")
       .is("shipbubble_order_id", null)
       .select("id");
+    if (error) {
+      console.error("delivery code: order not moved", order.id, error.message);
+      return "busy";
+    }
+    // Nothing moved: a courier booking started between the check and now, or
+    // another tap got here first.
     if (!sent?.length) {
-      // A courier booking started between the check and now: the order
-      // didn't move, so the code mustn't be spent on it. Give it back.
-      await codes()
-        .update({ confirmed_at: null })
-        .eq("order_id", row.order_id)
-        .not("confirmed_at", "is", null);
-      return "not_sent";
+      const now = await loadOrder(order.id).catch(() => null);
+      if (!now) return "busy";
+      if (now.status === "paid") return "not_sent";
+      return now.status === "delivered" ? "done" : "busy";
     }
     await recordOrderEvent(order.id, "shipped", "Handed over in person");
   }
+
   if (order.status === "delivered") {
+    const release = await releaseHeldPayout(order.id, note);
+    if (release.state === "failed") return "busy";
+    // The code proves it arrived, but the buyer's bank is looking into the
+    // payment: staff settle it.
+    if (release.state === "bank") return "disputed";
+  } else if (!(await markDelivered(order.id, note, { deliveryConfirmed: true }))) {
+    const now = await loadOrder(order.id).catch(() => null);
+    if (now?.status !== "delivered") return "busy";
+    // The courier's own "completed" landed in the same moment and is holding
+    // the payout for the buyer, who has just confirmed it.
     await releaseHeldPayout(order.id, note);
-  } else {
-    await markDelivered(order.id, note, { deliveryConfirmed: true });
   }
+
+  const { error } = await codes()
+    .update({ confirmed_at: new Date().toISOString() })
+    .eq("order_id", row.order_id)
+    .is("confirmed_at", null);
+  // The order has moved, which is what counts: a code only works on an order
+  // still waiting for it.
+  if (error) console.error("delivery code not marked used", order.id, error.message);
   return "ok";
 }

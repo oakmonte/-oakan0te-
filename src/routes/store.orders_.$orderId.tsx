@@ -122,17 +122,17 @@ const HEADLINE: Record<string, { title: string; note: (o: Detail) => string }> =
   shipped: {
     title: "On its way",
     note: (o) =>
-      o.selfDelivered && o.payoutHold?.dispute
-        ? "The buyer reported a problem, so this won't be paid automatically. Talk to them; it's paid once they give you their code or confirm, or Oakmonte settles it."
+      o.payoutHold?.dispute
+        ? "There's a problem reported on this order, so it won't be paid automatically. Talk to the buyer; Oakmonte settles it if you can't."
         : o.selfDelivered
-          ? `You're delivering it. Enter the buyer's delivery code at oakmonte.store/rider (tap Deliver) and you're paid at once. Otherwise it's when they confirm they've got it, or automatically ${AUTO_RELEASE_DAYS} days after you sent it.`
+          ? `You're delivering it. Enter the buyer's delivery code at oakmonte.store/rider (tap Deliver) and you're paid at once. Otherwise it's when they confirm they've got it. If neither happens in ${AUTO_RELEASE_DAYS} days, Oakmonte checks with you both and settles it.`
           : `Handed to ${o.courierName ?? "the courier"}. If their rider enters the buyer's code, you're paid at once; if not, ${REPORT_WINDOW_HOURS} hours after the courier confirms delivery, unless the buyer reports a problem.`,
   },
   delivered: {
     title: "Delivered",
     note: (o) => {
       if (o.payoutHold?.dispute) {
-        return "The buyer reported a problem, so your payout is on hold until it's sorted.";
+        return "There's a problem reported on this order, so your payout is on hold until it's sorted.";
       }
       if (o.payoutHold?.reportUntil) {
         return `The courier delivered it. Your payout goes out after ${formatOrderTime(o.payoutHold.reportUntil)}, unless the buyer reports a problem first.`;
@@ -398,7 +398,7 @@ function StoreOrderPage() {
           </Section>
 
           {order.payoutHold?.dispute && (
-            <Section title="The buyer's report">
+            <Section title="Problem reported">
               <p className="whitespace-pre-line text-[15px] leading-relaxed text-sd-ink">
                 {order.payoutHold.dispute.note ?? "No details given."}
               </p>

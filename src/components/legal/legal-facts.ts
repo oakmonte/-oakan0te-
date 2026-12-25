@@ -7,4 +7,4 @@ export const LEGAL_UPDATED = "October 6, 2026";
  *  LEGAL_UPDATED. */
 export const PRIVACY_UPDATED = "December 23, 2026";
 /** Terms were rewritten for the store builder and live checkout. */
-export const TERMS_UPDATED = "December 23, 2026";
+export const TERMS_UPDATED = "December 24, 2026";

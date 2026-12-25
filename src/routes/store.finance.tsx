@@ -11,13 +11,15 @@ import { supabase } from "@/lib/integrations/my-supabase/client";
 import { payoutStepState } from "@/lib/setup-step-state";
 import { DesktopPanel } from "@/components/store/DesktopPanel";
 import type { Earnings } from "@/lib/earnings";
-import { nairaFromKobo } from "@/lib/order-format";
+import { formatOrderTime, nairaFromKobo } from "@/lib/order-format";
 import { AUTO_RELEASE_DAYS } from "@/lib/self-delivery";
 
 type PayoutAccount = {
   bank_name: string;
   account_number: string;
   account_name?: string | null;
+  /** Set for a while after the account is changed (payout-hold.ts). */
+  holdUntil?: string | null;
   status: string;
 };
 
@@ -256,6 +258,13 @@ function FinancePage() {
             Pending verification
           </p>
         )}
+        {account?.holdUntil && (
+          <p className="mt-4 text-xs leading-relaxed text-sd-ink-muted animate-in fade-in duration-300">
+            You changed your bank account, so payouts to it start{" "}
+            {formatOrderTime(account.holdUntil)}. The wait protects you if someone else changed it.
+            Not you? Change your password and message Oakmonte right away.
+          </p>
+        )}
 
         {sheetOpen && (
           <PayoutAccountSheet
@@ -301,7 +310,7 @@ function EarningsCard({ earnings, needsAccount }: { earnings: Earnings; needsAcc
       : sendingKobo > 0
         ? "On its way to your bank."
         : heldKobo > 0
-          ? `Paid out when ${orders} ${heldOrders === 1 ? "is" : "are"} delivered, or ${AUTO_RELEASE_DAYS} days after ${heldOrders === 1 ? "it's" : "they're"} on the way.`
+          ? `Paid out when ${orders} ${heldOrders === 1 ? "is" : "are"} delivered, or ${AUTO_RELEASE_DAYS} days after a courier collects ${heldOrders === 1 ? "it" : "them"}.`
           : "Nothing waiting right now. Payouts go out once an order is delivered.";
 
   return (

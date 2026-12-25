@@ -184,6 +184,7 @@ import { Route as ApiOrdersOrderIdProblemRouteImport } from './routes/api.orders
 import { Route as ApiOrdersOrderIdReceivedRouteImport } from './routes/api.orders.$orderId.received'
 import { Route as ApiOrdersOrderIdRefundRequestRouteImport } from './routes/api.orders.$orderId.refund-request'
 import { Route as ApiStaffDisputesOrderIdRouteImport } from './routes/api.staff.disputes.$orderId'
+import { Route as ApiStaffRefundsPaymentIdRouteImport } from './routes/api.staff.refunds.$paymentId'
 import { Route as ApiStaffSupportUserIdRouteImport } from './routes/api.staff.support.$userId'
 import { Route as ApiStaffUnsentOrderIdRouteImport } from './routes/api.staff.unsent.$orderId'
 import { Route as ApiStaffUsersUserIdRouteImport } from './routes/api.staff.users.$userId'
@@ -1080,6 +1081,12 @@ const ApiStaffDisputesOrderIdRoute = ApiStaffDisputesOrderIdRouteImport.update({
   path: '/$orderId',
   getParentRoute: () => ApiStaffDisputesRoute,
 } as any)
+const ApiStaffRefundsPaymentIdRoute =
+  ApiStaffRefundsPaymentIdRouteImport.update({
+    id: '/api/staff/refunds/$paymentId',
+    path: '/api/staff/refunds/$paymentId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiStaffSupportUserIdRoute = ApiStaffSupportUserIdRouteImport.update({
   id: '/api/staff/support/$userId',
   path: '/api/staff/support/$userId',
@@ -1322,6 +1329,7 @@ export interface FileRoutesByFullPath {
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
   '/api/orders/$orderId/refund-request': typeof ApiOrdersOrderIdRefundRequestRoute
   '/api/staff/disputes/$orderId': typeof ApiStaffDisputesOrderIdRoute
+  '/api/staff/refunds/$paymentId': typeof ApiStaffRefundsPaymentIdRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/unsent/$orderId': typeof ApiStaffUnsentOrderIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
@@ -1507,6 +1515,7 @@ export interface FileRoutesByTo {
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
   '/api/orders/$orderId/refund-request': typeof ApiOrdersOrderIdRefundRequestRoute
   '/api/staff/disputes/$orderId': typeof ApiStaffDisputesOrderIdRoute
+  '/api/staff/refunds/$paymentId': typeof ApiStaffRefundsPaymentIdRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/unsent/$orderId': typeof ApiStaffUnsentOrderIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
@@ -1697,6 +1706,7 @@ export interface FileRoutesById {
   '/api/orders/$orderId/received': typeof ApiOrdersOrderIdReceivedRoute
   '/api/orders/$orderId/refund-request': typeof ApiOrdersOrderIdRefundRequestRoute
   '/api/staff/disputes/$orderId': typeof ApiStaffDisputesOrderIdRoute
+  '/api/staff/refunds/$paymentId': typeof ApiStaffRefundsPaymentIdRoute
   '/api/staff/support/$userId': typeof ApiStaffSupportUserIdRoute
   '/api/staff/unsent/$orderId': typeof ApiStaffUnsentOrderIdRoute
   '/api/staff/users/$userId': typeof ApiStaffUsersUserIdRoute
@@ -1888,6 +1898,7 @@ export interface FileRouteTypes {
     | '/api/orders/$orderId/received'
     | '/api/orders/$orderId/refund-request'
     | '/api/staff/disputes/$orderId'
+    | '/api/staff/refunds/$paymentId'
     | '/api/staff/support/$userId'
     | '/api/staff/unsent/$orderId'
     | '/api/staff/users/$userId'
@@ -2073,6 +2084,7 @@ export interface FileRouteTypes {
     | '/api/orders/$orderId/received'
     | '/api/orders/$orderId/refund-request'
     | '/api/staff/disputes/$orderId'
+    | '/api/staff/refunds/$paymentId'
     | '/api/staff/support/$userId'
     | '/api/staff/unsent/$orderId'
     | '/api/staff/users/$userId'
@@ -2262,6 +2274,7 @@ export interface FileRouteTypes {
     | '/api/orders/$orderId/received'
     | '/api/orders/$orderId/refund-request'
     | '/api/staff/disputes/$orderId'
+    | '/api/staff/refunds/$paymentId'
     | '/api/staff/support/$userId'
     | '/api/staff/unsent/$orderId'
     | '/api/staff/users/$userId'
@@ -2398,6 +2411,7 @@ export interface RootRouteChildren {
   ApiSupportMessagesMineRoute: typeof ApiSupportMessagesMineRoute
   ApiSupportMessagesReplyRoute: typeof ApiSupportMessagesReplyRoute
   ApiSupportMessagesStaffRoute: typeof ApiSupportMessagesStaffRoute
+  ApiStaffRefundsPaymentIdRoute: typeof ApiStaffRefundsPaymentIdRoute
   ApiStaffSupportUserIdRoute: typeof ApiStaffSupportUserIdRoute
   ApiStaffUnsentOrderIdRoute: typeof ApiStaffUnsentOrderIdRoute
   ApiStoreLocationsVerifyRoute: typeof ApiStoreLocationsVerifyRoute
@@ -3631,6 +3645,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStaffDisputesOrderIdRouteImport
       parentRoute: typeof ApiStaffDisputesRoute
     }
+    '/api/staff/refunds/$paymentId': {
+      id: '/api/staff/refunds/$paymentId'
+      path: '/api/staff/refunds/$paymentId'
+      fullPath: '/api/staff/refunds/$paymentId'
+      preLoaderRoute: typeof ApiStaffRefundsPaymentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/staff/support/$userId': {
       id: '/api/staff/support/$userId'
       path: '/api/staff/support/$userId'
@@ -4088,6 +4109,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSupportMessagesMineRoute: ApiSupportMessagesMineRoute,
   ApiSupportMessagesReplyRoute: ApiSupportMessagesReplyRoute,
   ApiSupportMessagesStaffRoute: ApiSupportMessagesStaffRoute,
+  ApiStaffRefundsPaymentIdRoute: ApiStaffRefundsPaymentIdRoute,
   ApiStaffSupportUserIdRoute: ApiStaffSupportUserIdRoute,
   ApiStaffUnsentOrderIdRoute: ApiStaffUnsentOrderIdRoute,
   ApiStoreLocationsVerifyRoute: ApiStoreLocationsVerifyRoute,

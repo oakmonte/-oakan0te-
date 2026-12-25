@@ -18,7 +18,13 @@ type Row = {
   sender: string;
   created_at: string;
   media_path: string | null;
+  media_meta: unknown;
 };
+
+/** A message Oakmonte's server sent by itself (notices.server.ts). It mustn't
+ *  read as staff having answered whoever is waiting. */
+const isAuto = (row: Row) =>
+  row.sender === "support" && (row.media_meta as { auto?: boolean } | null)?.auto === true;
 
 export const Route = createFileRoute("/api/staff/inbox")({
   server: {
@@ -31,7 +37,7 @@ export const Route = createFileRoute("/api/staff/inbox")({
         for (let page = 0; page < MAX_PAGES; page++) {
           const { data: rows, error } = await supabaseAdmin
             .from("support_messages")
-            .select("user_id, body, sender, created_at, media_path")
+            .select("user_id, body, sender, created_at, media_path, media_meta")
             .order("created_at", { ascending: false })
             .range(page * PAGE, page * PAGE + PAGE - 1);
           if (error) {
@@ -47,6 +53,7 @@ export const Route = createFileRoute("/api/staff/inbox")({
           { user_id: string; last: Row; count: number; awaiting: number }
         >();
         for (const row of data) {
+          if (isAuto(row)) continue;
           const t = threads.get(row.user_id);
           if (!t) {
             threads.set(row.user_id, {

@@ -229,8 +229,8 @@ function OrderPage() {
   }
 
   // "I've received it": marks the order delivered, which pays the seller
-  // (delivery-release.server.ts). Without a tap it's released automatically
-  // a week after shipping.
+  // (delivery-release.server.ts). Without a tap, a courier's order is released
+  // a week after the courier collected it; one the seller brings never is.
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   async function confirmReceived() {

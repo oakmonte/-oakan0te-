@@ -10,11 +10,10 @@
 /** order_events kinds that settle a buyer's problem report (order-events.server.ts):
  *  the held payout was paid, or the order closed with the money going back. */
 export const SETTLEMENT_KINDS = [
+  // Paid out, or settled as fine: the code, the buyer's "I've received it", or
+  // staff. Not "delivered": a courier saying so doesn't answer a buyer who
+  // reported a problem, and counting it hid their report from staff.
   "released",
-  // A self-delivered order reported while on its way (it's the only kind
-  // that can be) is settled once it's delivered: the code, the buyer's
-  // "I've received it", or staff releasing it.
-  "delivered",
   "refund_started",
   "refund_manual",
   "cancelled",
@@ -36,36 +35,61 @@ export function openDispute(events: EventLike[]): { note: string | null; at: str
   return settled ? null : { note: latest.note, at: latest.at };
 }
 
+/** Starts the note of a "disputed" event that came from the buyer's bank
+ *  (paystack-events.server.ts), not from the buyer's order page. */
+export const BANK_DISPUTE = "Bank dispute";
+
+/** The bank is still looking into this payment. The buyer's code or their
+ *  "I've received it" doesn't pay the seller then: the bank may take the money
+ *  back, so staff settle it. */
+export function openBankDispute(events: EventLike[]): boolean {
+  return openDispute(events.filter((e) => e.kind !== "disputed" || isBankNote(e.note))) !== null;
+}
+
+function isBankNote(note: string | null): boolean {
+  return !!note?.startsWith(BANK_DISPUTE);
+}
+
 export type DisputeActions = {
   release: boolean;
   refund: boolean;
-  /** Why neither is offered, in plain words; null when both are. */
+  /** Nothing left to move, only a report to put away. */
+  close: boolean;
+  /** Why no money can move, in plain words; null when it can. */
   blocked: string | null;
 };
 
-/** What staff may do about one order. Both money moves need the order still
- *  "delivered" with the seller's payout held (no ledger row): that is the
- *  state every payer and the refund compare-and-set on, so anything else has
- *  already moved and must be looked at by hand. */
+/** What staff may do about one order. Money only moves while the seller has no
+ *  payout_ledger row; the order's status is what every payer and the refund
+ *  compare-and-set on. */
 export function disputeActions(facts: {
   status: string;
   open: boolean;
   sellerPaid: boolean;
-  /** A seller-delivered order can be reported while still "shipped". */
-  selfDelivered?: boolean;
+  /** Sent, and nobody has confirmed it for a week (needsHandCheck). */
+  unconfirmed?: boolean;
 }): DisputeActions {
-  const none = (blocked: string): DisputeActions => ({ release: false, refund: false, blocked });
-  if (!facts.open) return none("Already settled.");
+  const none = (blocked: string, close = false): DisputeActions => ({
+    release: false,
+    refund: false,
+    close,
+    blocked,
+  });
+  if (!facts.open && !facts.unconfirmed) return none("Already settled.");
   if (facts.sellerPaid) {
-    return none("The seller's payout has already started. See Payouts owed below.");
+    return none("The seller's payout has already started. See Payouts owed below.", facts.open);
   }
-  if (facts.status === "shipped" && facts.selfDelivered) {
-    return { release: true, refund: true, blocked: null };
+  switch (facts.status) {
+    case "shipped":
+    case "delivered":
+      return { release: true, refund: true, close: false, blocked: null };
+    case "paid":
+      // Reported, and now back with the seller (the courier cancelled), or
+      // the bank opened a dispute before it was sent: nothing to pay for.
+      return { release: false, refund: true, close: false, blocked: null };
+    default:
+      return none(`The order is ${facts.status.replace(/_/g, " ")}.`, facts.open);
   }
-  if (facts.status !== "delivered") {
-    return none(`The order is ${facts.status.replace(/_/g, " ")}. Check it by hand.`);
-  }
-  return { release: true, refund: true, blocked: null };
 }
 
 /* ---------- payout transfer references ---------- */

@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  BANK_DISPUTE,
   MAX_TRANSFER_ATTEMPTS,
   disputeActions,
+  openBankDispute,
   openDispute,
   parsePayoutReference,
   payoutReference,
@@ -67,6 +69,7 @@ describe("disputeActions", () => {
     expect(disputeActions({ status: "delivered", open: true, sellerPaid: false })).toEqual({
       release: true,
       refund: true,
+      close: false,
       blocked: null,
     });
   });
@@ -85,7 +88,7 @@ describe("disputeActions", () => {
 
   test("nothing when already settled", () => {
     const a = disputeActions({ status: "delivered", open: false, sellerPaid: false });
-    expect(a).toEqual({ release: false, refund: false, blocked: "Already settled." });
+    expect(a).toEqual({ release: false, refund: false, close: false, blocked: "Already settled." });
   });
 });
 
@@ -170,25 +173,41 @@ describe("planTransferRetry", () => {
   });
 });
 
-describe("self-delivered orders reported on the way", () => {
-  test("staff may release or refund a shipped self-delivered order", () => {
+describe("orders reported or unconfirmed before delivery", () => {
+  const both = { release: true, refund: true, close: false, blocked: null };
+  test("staff may release or refund any order still on its way", () => {
+    expect(disputeActions({ status: "shipped", open: true, sellerPaid: false })).toEqual(both);
     expect(
-      disputeActions({ status: "shipped", open: true, sellerPaid: false, selfDelivered: true }),
-    ).toEqual({ release: true, refund: true, blocked: null });
+      disputeActions({ status: "shipped", open: false, sellerPaid: false, unconfirmed: true }),
+    ).toEqual(both);
   });
-  test("a shipped courier order still needs a person", () => {
-    expect(disputeActions({ status: "shipped", open: true, sellerPaid: false }).blocked).toMatch(
-      /shipped/,
+  test("one back with the seller can only be refunded", () => {
+    expect(disputeActions({ status: "paid", open: true, sellerPaid: false })).toMatchObject({
+      release: false,
+      refund: true,
+    });
+  });
+  test("a report with no money left to move can be closed", () => {
+    expect(disputeActions({ status: "delivered", open: true, sellerPaid: true }).close).toBe(true);
+    expect(disputeActions({ status: "cancelled", open: true, sellerPaid: false }).close).toBe(true);
+    expect(disputeActions({ status: "cancelled", open: false, sellerPaid: false }).close).toBe(
+      false,
     );
   });
-  test("delivering it later settles the report", () => {
-    const at = "2026-12-02T12:00:00Z";
-    const later = "2026-12-03T12:00:00Z";
-    expect(
-      openDispute([
-        { kind: "disputed", note: "x", at },
-        { kind: "delivered", note: null, at: later },
-      ]),
-    ).toBeNull();
+  test("the courier delivering it later doesn't settle the report; paying does", () => {
+    const report = ev("disputed", "2026-12-02T12:00:00Z", "x");
+    const delivered = ev("delivered", "2026-12-03T12:00:00Z");
+    expect(openDispute([report, delivered])).not.toBeNull();
+    expect(openDispute([report, delivered, ev("released", "2026-12-03T13:00:00Z")])).toBeNull();
+  });
+});
+
+describe("openBankDispute", () => {
+  const bank = ev("disputed", "2026-12-02T12:00:00Z", `${BANK_DISPUTE} #1 opened: x`);
+  test("only the bank's own, and only until staff settle it", () => {
+    expect(openBankDispute([ev("disputed", "2026-12-02T12:00:00Z", "Wrong size")])).toBe(false);
+    expect(openBankDispute([bank])).toBe(true);
+    expect(openBankDispute([bank, ev("disputed", "2026-12-04T12:00:00Z", "Late")])).toBe(true);
+    expect(openBankDispute([bank, ev("released", "2026-12-04T12:00:00Z")])).toBe(false);
   });
 });

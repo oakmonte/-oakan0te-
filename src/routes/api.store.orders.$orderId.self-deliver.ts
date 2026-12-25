@@ -4,16 +4,18 @@ import { requireOrderStore } from "@/lib/server-auth";
 import { recordOrderEvent } from "@/lib/order-events.server";
 import { isOrderId } from "@/lib/order-status";
 import { createTopUpRequest } from "@/lib/delivery-topup.server";
+import { withTimeout } from "@/lib/push.server";
+import { tellBuyer } from "@/lib/notices.server";
 import { parseTopUpNaira, SELF_DELIVERY_METHOD } from "@/lib/self-delivery";
 
 // The seller delivering a paid order themselves instead of booking the courier
 // (see self-delivery.ts). Two actions:
 //
 //   { action: "dispatch" }  it's on its way. The order moves to shipped, and
-//       from there it's released exactly like a courier order: the buyer taps
-//       "I've received it", or it auto-releases (delivery-release.server.ts).
-//       The seller can't mark it delivered themselves -- that would release
-//       their own escrow.
+//       from there the buyer's code or their "I've received it" releases it.
+//       Nothing else does: "on its way" is only the seller's word, so if nobody
+//       confirms it in a week staff settle it (needsHandCheck). The buyer is
+//       told it was sent, so they can say so if it never comes.
 //   { action: "request_fee", naira }  ask the buyer for more delivery money
 //       first. Commits the order to self-delivery (no courier booking after
 //       this), and the buyer pays the extra from their order page.
@@ -88,6 +90,7 @@ export const Route = createFileRoute("/api/store/orders/$orderId/self-deliver")(
         }
         if (!shipped?.length) return json({ error: "This order isn't waiting to be sent." }, 409);
         await recordOrderEvent(order.id, "shipped", "Delivering it themselves");
+        await withTimeout(tellBuyer(order.id, "sent"));
         return json({ ok: true });
       },
     },

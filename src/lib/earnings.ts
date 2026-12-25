@@ -11,8 +11,8 @@ import { sellerPayoutKobo } from "./self-delivery";
 //     sending -- delivered, ledger row written, transfer not settled yet
 //                ("owed": in flight, or failed and waiting on a retry);
 //     held    -- paid or shipped orders. Oakmonte holds the money until
-//                delivery is confirmed (or AUTO_RELEASE_DAYS after it's on
-//                the way: collected by the courier, or sent by the seller).
+//                delivery is confirmed (or AUTO_RELEASE_DAYS after the
+//                courier collected it).
 
 export type EarningsOrder = SaleOrder & { status: string };
 export type EarningsLedgerRow = { status: string; amount_kobo: number };
