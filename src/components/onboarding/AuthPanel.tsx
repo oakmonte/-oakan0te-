@@ -563,6 +563,12 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
           {signInOrder ? (
             <>
               {providerButtons}
+              {APPLE_SIGN_IN_ENABLED && (
+                <p className="mt-3 text-center text-xs text-[#0A0A0A]/65">
+                  Already have a store? Sign in with your usual method first, then link Apple in
+                  Settings on the Oakmonte website.
+                </p>
+              )}
               {passkeyReady ? (
                 <>
                   {dividerWith("or")}
