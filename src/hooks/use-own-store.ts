@@ -8,16 +8,32 @@ import {
   savedActiveStore,
 } from "@/lib/active-store";
 import { recall, remember } from "@/lib/remembered";
+import { sharedRead } from "@/lib/shared-read";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 
 export type OwnedStoreSummary = { id: string; brand_name: string; store_username: string };
+
+/** A page can hold a dozen or more parts that each need the store; opening one
+ *  asked the server for the same list once per part. */
+const storesRead = sharedRead<Awaited<ReturnType<typeof fetchStores>>>();
+
+function fetchStores(userId: string) {
+  return supabase
+    .from("stores")
+    .select("id, brand_name, store_username")
+    .eq("owner_id", userId)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+}
 
 /** Fired after a store's own details change (EditIdentitySheet renames it),
  *  so every screen holding the stores list reads it again. */
 const STORES_CHANGED = "oak:stores-changed";
 
 export function announceStoresChanged() {
+  // Anything still on its way was asked before the change.
+  storesRead.forget();
   window.dispatchEvent(new Event(STORES_CHANGED));
 }
 
@@ -68,12 +84,10 @@ export function useOwnStores(enabled = true) {
     } else {
       setLoading(true);
     }
-    supabase
-      .from("stores")
-      .select("id, brand_name, store_username")
-      .eq("owner_id", user.id)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
+    // The pick is part of the question: a list asked for before a store was
+    // picked can't say whether that store exists (resolveActiveStore).
+    void storesRead
+      .read(`${user.id}|${pickedNow ?? ""}`, () => fetchStores(user.id))
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) {
