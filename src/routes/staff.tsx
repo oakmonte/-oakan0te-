@@ -29,6 +29,7 @@ import {
 } from "@/lib/auth";
 import { staffLoginEmail } from "@/lib/staff-logins";
 import { isStaffDemo, StaffApiError, staffApi, unlockStaffDemo } from "@/lib/staff-api";
+import { PasswordInput } from "@/components/PasswordInput";
 
 // The staff back-office shell. Whether to show it is decided by
 // /api/staff/me, which checks public.staff_members server-side -- but that
@@ -339,8 +340,7 @@ function StaffSignIn({
           className={inputClass}
           aria-label="Name"
         />
-        <input
-          type="password"
+        <PasswordInput
           autoComplete="current-password"
           placeholder="Password"
           value={password}
@@ -506,8 +506,7 @@ function DemoPassword({ onUnlocked }: { onUnlocked: () => void }) {
       >
         <h1 className="text-lg font-semibold">Oakmonte staff preview</h1>
         <p className="text-sm text-stone-600">Sample data only. Enter the preview password.</p>
-        <input
-          type="password"
+        <PasswordInput
           autoFocus
           autoComplete="current-password"
           value={password}

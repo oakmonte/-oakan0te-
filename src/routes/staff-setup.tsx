@@ -4,6 +4,7 @@ import { buttonClass, ErrorNote, inputClass } from "@/components/staff/staff-ui"
 import { setAccountPassword } from "@/lib/auth";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { STAFF_PASSWORD_MIN } from "@/lib/staff-logins";
+import { PasswordInput } from "@/components/PasswordInput";
 
 // Where a staff "set your password" link lands (made in /staff/team). Trades
 // the one-time token in the URL fragment for that staff login's session, has
@@ -157,8 +158,7 @@ function StaffSetup() {
               aria-hidden="true"
               className="sr-only"
             />
-            <input
-              type="password"
+            <PasswordInput
               autoFocus
               autoComplete="new-password"
               placeholder="New password"
@@ -166,8 +166,7 @@ function StaffSetup() {
               className={inputClass}
               aria-label="New password"
             />
-            <input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               placeholder="Type it again"
               ref={confirmRef}

@@ -11,6 +11,7 @@ import { useActiveStore } from "@/hooks/use-own-store";
 import { fetchReadReceipts, setReadReceipts } from "@/lib/chat/api";
 import { BackButton } from "@/components/BackButton";
 import { currentIndex } from "@/lib/nav-stack";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings & Privacy — Oakmonte" }] }),
@@ -732,9 +733,8 @@ function DeleteAccountSection({
           <label htmlFor="delete-password" className="sr-only">
             Password
           </label>
-          <input
+          <PasswordInput
             id="delete-password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
