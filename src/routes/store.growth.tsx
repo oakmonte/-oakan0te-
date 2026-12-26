@@ -152,8 +152,8 @@ function GrowthBody({
           )}
           {!!data.visitors?.[30].current && (
             <QuietNote icon={Users}>
-              {plural(data.visitors[30].current, "person", "people")} visited your store in the last
-              30 days.
+              At least {plural(data.visitors[30].current, "person", "people")} visited your store in
+              the last 30 days. Only people who agreed to be counted are here.
             </QuietNote>
           )}
         </section>
@@ -241,12 +241,9 @@ function Numbers({
 }) {
   const { current: c, previous: p, days } = period;
   const avg = c.orders ? Math.round(c.salesKobo / c.orders) : 0;
-  // Buyers can exceed visitors (an order from a link to checkout, a visit
-  // before tracking began), so the share is capped rather than shown as 140%.
-  const bought =
-    visitors && visitors.current > 0
-      ? Math.min(100, Math.round((c.buyers / visitors.current) * 100))
-      : null;
+  // Visitors are only those who agreed to be counted; buyers are everyone. So no
+  // "x% of them bought", and no change either: it would mostly show how many
+  // people said yes.
   return (
     <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
       {visitors && (
@@ -254,14 +251,7 @@ function Numbers({
           <Tile
             label="Visitors"
             value={visitors.current.toLocaleString()}
-            note={
-              bought !== null
-                ? `people who opened your store · ${bought}% of them bought`
-                : "people who opened your store"
-            }
-            change={percentChange(visitors.current, visitors.previous)}
-            days={days}
-            had={visitors.previous > 0}
+            note="opened your store and agreed to be counted. The real number is higher."
           />
         </div>
       )}
@@ -311,9 +301,10 @@ function Tile({
   label: string;
   value: string;
   note?: string;
-  change: number | null;
-  days: number;
-  had: boolean;
+  /** Left out: no comparison line. */
+  change?: number | null;
+  days?: number;
+  had?: boolean;
 }) {
   return (
     <div className="flex flex-col rounded-2xl border border-sd-line bg-sd-elevated p-4">
@@ -322,23 +313,25 @@ function Tile({
         {value}
       </p>
       {note && <p className="mt-1.5 text-[12px] leading-snug text-sd-ink-muted">{note}</p>}
-      <p
-        className={`mt-auto pt-2 text-[12px] font-semibold ${
-          change === null || change === 0
-            ? "text-sd-ink-faint"
-            : change > 0
-              ? "text-sd-success-ink"
-              : "text-sd-danger-ink"
-        }`}
-      >
-        {change === null
-          ? had
-            ? `vs ${days} days before`
-            : `nothing the ${days} days before`
-          : change === 0
-            ? `same as the ${days} days before`
-            : `${change > 0 ? "▲" : "▼"} ${Math.abs(change)}% vs ${days} days before`}
-      </p>
+      {change !== undefined && (
+        <p
+          className={`mt-auto pt-2 text-[12px] font-semibold ${
+            change === null || change === 0
+              ? "text-sd-ink-faint"
+              : change > 0
+                ? "text-sd-success-ink"
+                : "text-sd-danger-ink"
+          }`}
+        >
+          {change === null
+            ? had
+              ? `vs ${days} days before`
+              : `nothing the ${days} days before`
+            : change === 0
+              ? `same as the ${days} days before`
+              : `${change > 0 ? "▲" : "▼"} ${Math.abs(change)}% vs ${days} days before`}
+        </p>
+      )}
     </div>
   );
 }
@@ -469,7 +462,8 @@ function LeftAtCheckoutSection({
           </p>
           <p className="mt-2 text-[14px] leading-relaxed text-sd-ink-muted">
             {before.opened === 1 ? "person who opened" : "people who opened"} checkout left before
-            tapping Pay. They didn&apos;t leave a name or number, so only the count shows.
+            tapping Pay. They didn&apos;t leave a name or number, so only the count shows. It leaves
+            out people who didn&apos;t agree to be counted.
           </p>
         </div>
       )}

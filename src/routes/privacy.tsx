@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { B, LegalPage, List, Mail, type LegalSection } from "@/components/legal/LegalPage";
 import { COMPANY_NAME, PRIVACY_UPDATED } from "@/components/legal/legal-facts";
+import { AnalyticsSwitch } from "@/components/AnalyticsQuestion";
 
 const DESCRIPTION =
   "How Oakmonte collects, uses, shares and protects personal data, and the rights you have over it.";
@@ -101,9 +102,10 @@ const SECTIONS: LegalSection[] = [
             keep the service working and secure.
           </li>
           <li>
-            <B>Visits:</B> the pages you open, where you tap, the link that brought you here, steps
-            such as starting a checkout or placing an order, and your approximate location worked
-            out from your IP address. See Cookies and Device Storage below.
+            <B>Visits, if you say yes to being counted:</B> the pages you open, where you tap, the
+            link that brought you here, steps such as starting a checkout or placing an order, and
+            your approximate location worked out from your IP address. See Cookies and Device
+            Storage below.
           </li>
           <li>
             <B>Kept on your device:</B> your cart, the delivery details you are typing at checkout
@@ -153,16 +155,16 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <B>To improve Oakmonte (legitimate interests):</B> personalising your feed and
-            recommendations, and understanding which features work.
+            recommendations.
           </li>
           <li>
             <B>To meet legal duties (legal obligation):</B> tax, accounting, consumer protection and
             responding to lawful requests from authorities.
           </li>
           <li>
-            <B>With your consent:</B> push notifications, marketing messages and reading your
-            device's location. You can withdraw consent at any time, and doing so does not affect
-            anything done before.
+            <B>With your consent:</B> counting visits to see what works, push notifications,
+            marketing messages and reading your device's location. You can withdraw consent at any
+            time, and doing so does not affect anything done before.
           </li>
         </List>
         <p>
@@ -265,11 +267,11 @@ const SECTIONS: LegalSection[] = [
           keep the service secure, and remember your cart and settings.
         </p>
         <p>
-          <B>Analytics.</B> We use PostHog to see how many people visit and which parts of Oakmonte
-          work. It keeps a random ID in a cookie and in your browser's storage, and receives the
-          pages you open, where you tap, the link that brought you here, your browser and device
-          type, and your IP address. It also receives which products are viewed, added to a cart and
-          ordered.
+          <B>Analytics, only if you say yes.</B> We use PostHog to see how many people visit and
+          which parts of Oakmonte work. It keeps a random ID in a cookie and in your browser's
+          storage, and receives the pages you open, where you tap, the link that brought you here,
+          your browser and device type, and your IP address. It also receives which products are
+          viewed, added to a cart and ordered.
         </p>
         <List>
           <li>
@@ -284,9 +286,11 @@ const SECTIONS: LegalSection[] = [
             If your browser's "Do Not Track" setting is on, we do not send your visits to PostHog.
           </li>
           <li>
-            You can object to this, or ask us to delete it, by emailing <Mail />.
+            You can change your answer here at any time. A no also deletes the random ID from this
+            device. To have what we already counted deleted, email <Mail />.
           </li>
         </List>
+        <AnalyticsSwitch />
         <p>We do not use advertising cookies.</p>
       </>
     ),
@@ -411,8 +415,8 @@ function PrivacyPage() {
         <>
           <p>
             We collect what we need to run Oakmonte: your account, what you post, your messages and
-            your orders. We also count visits to see what works. Bank details and messages are kept
-            private.
+            your orders. If you say yes, we also count your visits to see what works. Bank details
+            and messages are kept private.
           </p>
           <p>
             We don't sell your data, we don't run ad trackers, and we only share what's needed with

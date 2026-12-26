@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
 import { getRequestUser } from "@/lib/server-auth";
+import { deleteMedia, deletePersonalFiles, mediaConfig } from "@/lib/account-files.server";
 
 // profiles.id cascades to stores/creators/curators/follows/posts (verified via
 // information_schema against the live project — no migration file defines
@@ -20,10 +21,9 @@ import { getRequestUser } from "@/lib/server-auth";
 // product_collections, product_size_measurements, post_product_tags) then
 // clears the one thing tags' own NO ACTION constraint was guarding against.
 //
-// Not handled: files already sitting in the avatars/product-image storage
-// buckets. Storage objects aren't covered by SQL foreign keys, so this leaves
-// orphaned files behind — acceptable for now (pre-launch, no storage quota
-// pressure yet), but worth a follow-up before launch.
+// Files aren't covered by foreign keys: account-files.server.ts deletes them,
+// before any row goes. If that fails, the account is still there to try again
+// with; the other way round, nothing would be left to say whose files they were.
 export const Route = createFileRoute("/api/account/delete")({
   server: {
     handlers: {
@@ -112,7 +112,39 @@ export const Route = createFileRoute("/api/account/delete")({
             console.error("account delete: failed to cancel unpaid orders", cancelError);
             return Response.json({ error: "Could not delete account" }, { status: 500 });
           }
+        }
 
+        const media = mediaConfig();
+        try {
+          if (media) {
+            await deleteMedia(media, user.id, storeIds);
+          } else {
+            // The test site shares the live database but can't reach the live
+            // files. Someone who never sold or posted has none there.
+            const { count, error } = await supabaseAdmin
+              .from("posts")
+              .select("id", { count: "exact", head: true })
+              .eq("user_id", user.id);
+            if (error) throw error;
+            if (count || storeIds.length > 0) {
+              return Response.json(
+                {
+                  error: "This account has photos or videos. Delete it on oakmonte.store instead.",
+                },
+                { status: 409 },
+              );
+            }
+          }
+          await deletePersonalFiles(supabaseAdmin, user.id);
+        } catch (err) {
+          console.error("account delete: failed to delete files", err);
+          return Response.json(
+            { error: "We couldn't delete all your photos and videos. Please try again." },
+            { status: 502 },
+          );
+        }
+
+        if (storeIds.length > 0) {
           const { data: products, error: productsError } = await supabaseAdmin
             .from("products")
             .select("id")

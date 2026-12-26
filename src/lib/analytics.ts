@@ -1,8 +1,19 @@
 import type { CaptureOptions, CaptureResult, PostHog } from "posthog-js";
+import {
+  analyticsChoice,
+  doNotTrack,
+  onAnalyticsChoice,
+  renewAnalyticsChoice,
+  saveAnalyticsChoice,
+  sharedScope,
+  type AnalyticsChoice,
+} from "@/lib/analytics-choice";
 
 /** Product analytics (PostHog). Off -- every call a no-op -- unless
  *  VITE_PUBLIC_POSTHOG_KEY is set, and never on the server.
  *
+ *  - Nothing loads, is sent or is kept on the phone until the visitor says yes
+ *    (analytics-choice.ts, AnalyticsQuestion).
  *  - posthog-js loads after the page is up, from its own chunk: nothing on
  *    the first paint waits for it, and calls made before it arrives queue.
  *  - Events go through /relay/<region> on our own domain (routeRules in
@@ -24,8 +35,21 @@ const REGION = import.meta.env.VITE_PUBLIC_POSTHOG_REGION === "eu" ? "eu" : "us"
 let loading: Promise<PostHog | null> | null = null;
 let analyticsClient: PostHog | null = null;
 
-function enabled(): boolean {
+/** What this page would have recorded, held in memory while the question is
+ *  unanswered: sent on a yes, forgotten on a no or when the page closes. */
+type Held = [event: string, props?: Record<string, unknown>, options?: CaptureOptions];
+const MAX_HELD = 20;
+let held: Held[] = [];
+/** Who is signed in; undefined until the session has been read. */
+let account: string | null | undefined;
+
+/** Whether this site records visits at all (never on the server). */
+export function analyticsAvailable(): boolean {
   return typeof window !== "undefined" && !!KEY;
+}
+
+function enabled(): boolean {
+  return analyticsAvailable() && analyticsChoice() === "yes" && !doNotTrack();
 }
 
 /** Query parameters worth keeping on a URL: where a visit came from. */
@@ -93,7 +117,8 @@ function load(): Promise<PostHog | null> {
         // No feature flags in use: skip the /flags request on every load.
         advanced_disable_flags: true,
         respect_dnt: true,
-        before_send: scrubEvent,
+        // Checked again for every event: a no holds whatever PostHog thinks.
+        before_send: (event) => (enabled() ? scrubEvent(event) : null),
       });
       analyticsClient = posthog;
       return posthog;
@@ -104,23 +129,75 @@ function load(): Promise<PostHog | null> {
 
 /** Starts analytics once the page is idle. Called once, from the root. */
 export function startAnalytics() {
-  if (!enabled()) return;
+  if (!analyticsAvailable()) return;
+  renewAnalyticsChoice();
+  // Also clears what was kept from before we asked.
+  if (!enabled()) return forgetVisitor();
   const go = () => void load();
   if ("requestIdleCallback" in window) window.requestIdleCallback(go, { timeout: 4000 });
   else setTimeout(go, 1500);
 }
 
+/** Deletes PostHog's random id from this device. */
+function forgetVisitor() {
+  const ours = (name: string) => /^(__)?ph_/.test(name);
+  for (const store of ["localStorage", "sessionStorage"] as const) {
+    try {
+      const kept = window[store];
+      for (const key of Object.keys(kept)) if (ours(key)) kept.removeItem(key);
+    } catch {
+      /* private mode: nothing kept */
+    }
+  }
+  for (const pair of document.cookie.split("; ")) {
+    const name = pair.split("=")[0];
+    if (!ours(name)) continue;
+    document.cookie = `${name}=; Path=/; Max-Age=0`;
+    const scope = sharedScope(window.location.hostname);
+    if (scope) document.cookie = `${name}=; Path=/; Max-Age=0${scope}`;
+  }
+}
+
+/** The visitor's answer, from the question or the switch on the privacy page. */
+export function chooseAnalytics(choice: AnalyticsChoice) {
+  saveAnalyticsChoice(choice);
+}
+
+/** Applies an answer. A no stops at once and forgets the visitor. */
+function applyChoice() {
+  if (enabled()) {
+    const waiting = held;
+    held = [];
+    void load().then((ph) => {
+      if (!ph || !enabled()) return;
+      ph.set_config({ disable_persistence: false });
+      if (account !== undefined) identifyAnalytics(account);
+      for (const [event, props, options] of waiting) ph.capture(event, props, options);
+    });
+    return;
+  }
+  held = [];
+  if (!analyticsClient) return forgetVisitor();
+  analyticsClient.reset(true);
+  analyticsClient.set_config({ disable_persistence: true });
+  forgetVisitor();
+}
+if (analyticsAvailable()) onAnalyticsChoice(applyChoice);
+
 /** Records one event. Never put personal data (names, emails, phone numbers,
  *  addresses, message text) in `props`: ids and amounts only. */
 export function track(event: string, props?: Record<string, unknown>, options?: CaptureOptions) {
-  if (!enabled()) return;
+  if (!enabled()) {
+    const unanswered = analyticsAvailable() && !analyticsChoice() && !doNotTrack();
+    if (unanswered && held.length < MAX_HELD) held.push([event, props, options]);
+    return;
+  }
   void load().then((ph) => ph?.capture(event, props, options));
 }
 
 /** Links later order outcomes to the buyer's checkout without waiting for the SDK. */
 export function checkoutAnalyticsId(): string | undefined {
-  if (!analyticsClient || analyticsClient.has_opted_out_capturing()) return;
-  if (navigator.doNotTrack === "1" || navigator.doNotTrack === "yes") return;
+  if (!enabled() || !analyticsClient || analyticsClient.has_opted_out_capturing()) return;
   return analyticsClient.get_distinct_id();
 }
 
@@ -129,6 +206,7 @@ export function checkoutAnalyticsId(): string | undefined {
  *  starts a fresh anonymous id, so the next person on this phone isn't
  *  counted as the seller who left. */
 export function identifyAnalytics(userId: string | null) {
+  account = userId;
   if (!enabled()) return;
   void load().then((ph) => {
     if (!ph) return;

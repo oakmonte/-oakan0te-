@@ -275,6 +275,13 @@ the staff page break:
 2. The app without them live (the staff account page read `stores.shopify_shop_domain`).
 3. Apply the migration (it refuses if any of them has data), then regenerate the types.
 
+### 3.7 Files left by accounts deleted before 2026-12-26
+
+Deleting an account now deletes its files too (`src/lib/account-files.server.ts`). Accounts deleted
+before that left theirs on Bunny. Clearing them means comparing the folder names there with the
+accounts and stores that still exist. Deleting a single post or product still leaves its file until
+the account goes.
+
 ### 3.4 A video draft loses its saved sound track
 
 Repro: camera in Video mode → after-shot → Sound → pick a track → save as draft → reopen from

@@ -34,6 +34,7 @@ import { jsonLdScript, organizationJsonLd, SITE_DESCRIPTION, SITE_TITLE } from "
 import { isHeldLight, surfaceForPathname } from "@/lib/surface";
 import { useDarkOverlayActive } from "@/lib/dark-overlay";
 import { identifyAnalytics, startAnalytics } from "@/lib/analytics";
+import { AnalyticsQuestion } from "@/components/AnalyticsQuestion";
 import { currentStoreHost, isStorePath } from "@/lib/store-host";
 
 function NotFoundComponent() {
@@ -340,7 +341,8 @@ function RootComponent() {
   // The app's code saved on the phone, and saved pages offline (public/sw.js).
   useEffect(registerOfflineApp, []);
 
-  // Product analytics (lib/analytics.ts): a no-op without its env key.
+  // Product analytics (lib/analytics.ts): a no-op without its env key, or
+  // until the visitor says yes (AnalyticsQuestion).
   useEffect(startAnalytics, []);
   // Accounts only; a storefront's anonymous buyer session stays anonymous.
   // Waits for the session read, so "not read yet" isn't taken for a sign-out.
@@ -487,6 +489,7 @@ function RootComponent() {
       <OfflineBar />
       <ProductSaveToast />
       <BackgroundUploadToast />
+      <AnalyticsQuestion pathname={pathname} />
     </QueryClientProvider>
   );
 }
