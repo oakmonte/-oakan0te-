@@ -2,6 +2,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { clearOAuthAttempts, finishGoogleSignIn, resolvePostAuthRedirect } from "@/lib/auth";
+import {
+  APPLE_LINK_PARAM,
+  clearAppleAccountLink,
+  finishAppleAccountLink,
+} from "@/lib/apple-account-link";
 import { isNativeApp } from "@/lib/native/platform";
 import { appBounceUrl, isAppReturn } from "@/lib/native/oauth";
 import {
@@ -65,6 +70,24 @@ function AuthCallback() {
     // the nonce nor the PKCE verifier, so it can't finish -- hand everything
     // on to the app, which can. See src/lib/native/oauth.ts.
     const here = new URL(window.location.href);
+
+    // Linking starts in Account settings and must return to that account,
+    // even when Apple supplies a different email. Skip sign-in onboarding.
+    if (here.searchParams.get(APPLE_LINK_PARAM) === "1") {
+      let cancelled = false;
+      void finishAppleAccountLink(here).then((linked) => {
+        if (cancelled) return;
+        clearAppleAccountLink();
+        navigate({
+          to: "/settings",
+          search: { appleLink: linked ? "linked" : "failed" },
+          replace: true,
+        });
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
 
     // A store shopper signing in (Google or Apple): straight back to the store
     // page they started from, which finishes it. Nothing is signed in here.

@@ -2,7 +2,9 @@ import { currentPasswordError, newPasswordError } from "@/lib/password-errors";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronRight } from "lucide-react";
-import { setAccountPassword, signInWithPassword, signOut } from "@/lib/auth";
+import { APPLE_SIGN_IN_ENABLED, setAccountPassword, signInWithPassword, signOut } from "@/lib/auth";
+import { startAppleAccountLink } from "@/lib/apple-account-link";
+import { isNativeApp } from "@/lib/native/platform";
 import { authedFetch } from "@/lib/authed-fetch";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { checkPassword, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
@@ -15,6 +17,10 @@ import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings & Privacy — Oakmonte" }] }),
+  validateSearch: (search): { appleLink?: "linked" | "failed" } =>
+    search.appleLink === "linked" || search.appleLink === "failed"
+      ? { appleLink: search.appleLink }
+      : {},
   component: SettingsPage,
 });
 
@@ -26,11 +32,15 @@ const SF_PRO = "'SF Pro', system-ui, sans-serif";
 
 function SettingsPage() {
   const navigate = useNavigate();
+  const { appleLink } = Route.useSearch();
   const router = useRouter();
   const { checking } = useRequireSession();
   const [email, setEmail] = useState<string | null>(null);
   const [hasPassword, setHasPassword] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [appleLinked, setAppleLinked] = useState(false);
+  const [linkingApple, setLinkingApple] = useState(false);
+  const [appleLinkError, setAppleLinkError] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -38,8 +48,23 @@ function SettingsPage() {
       setUserId(data.user.id);
       setEmail(data.user.email ?? null);
       setHasPassword(data.user.user_metadata?.has_password === true);
+      setAppleLinked(
+        data.user.identities?.some((identity) => identity.provider === "apple") === true,
+      );
     });
   }, []);
+
+  async function linkApple() {
+    if (!userId || linkingApple) return;
+    setLinkingApple(true);
+    setAppleLinkError(null);
+    try {
+      await startAppleAccountLink(userId);
+    } catch {
+      setAppleLinkError("Could not link Apple right now. You can still use your existing sign-in.");
+      setLinkingApple(false);
+    }
+  }
 
   // A local, black loading state — OnboardingChecking's white brand-bg
   // screen would flash between this page's black content and the black
@@ -79,6 +104,31 @@ function SettingsPage() {
               <span className="text-[14px] text-white/75 truncate">{email ?? "—"}</span>
             </FieldRow>
             <PasswordRow email={email} hasPassword={hasPassword} />
+            {APPLE_SIGN_IN_ENABLED && userId && !isNativeApp() && (
+              <>
+                {appleLinked ? (
+                  <FieldRow label="Apple sign-in">
+                    <span className="text-[14px] text-white/75">Connected</span>
+                  </FieldRow>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={linkApple}
+                    disabled={linkingApple}
+                    className="flex w-full items-center justify-between px-4 py-3.5 text-left text-[14px] disabled:opacity-60"
+                  >
+                    {linkingApple ? "Opening Apple…" : "Link Apple sign-in"}
+                    <ChevronRight size={16} className="shrink-0 text-white/60" />
+                  </button>
+                )}
+                {(appleLinkError || (appleLink === "failed" && !appleLinked)) && (
+                  <p role="alert" className="px-4 py-3 text-[13px] text-white/80">
+                    {appleLinkError ??
+                      "Apple sign-in could not be linked. If Apple is already linked to another Oakmonte account, contact Support."}
+                  </p>
+                )}
+              </>
+            )}
           </Panel>
         </Section>
 

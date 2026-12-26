@@ -157,6 +157,11 @@ function NameYourStorePage() {
       setLoading(false);
       return;
     }
+    if (user.id !== userId) {
+      setError("Your account changed. Reopen the store setup page and try again.");
+      setLoading(false);
+      return;
+    }
 
     if (another) {
       const { data: added, error: addError } = await supabase
@@ -186,9 +191,8 @@ function NameYourStorePage() {
       return;
     }
 
-    // stores has no unique constraint on owner_id, so re-entering this step
-    // (Back, refresh, a resumed flow) used to silently create a second store —
-    // and every later `.eq("owner_id", …)` update then wrote to both.
+    // A seller may land here again after signing in or resuming onboarding.
+    // The first-store form must never overwrite a store they already own.
     const { data: existingRows, error: lookupError } = await supabase
       .from("stores")
       .select("id")
@@ -206,27 +210,7 @@ function NameYourStorePage() {
     const existing = existingRows?.[0] ?? null;
 
     if (existing) {
-      const { error: updateError } = await supabase
-        .from("stores")
-        .update({
-          brand_name: brandName.trim(),
-          store_username: handle,
-          business_email: businessEmail.trim() || null,
-          ...typeFields,
-        })
-        .eq("id", existing.id);
-
-      setLoading(false);
-      if (updateError) {
-        setError(
-          updateError.code === "23505"
-            ? "That name is taken. Try another."
-            : "Something went wrong. Please try again.",
-        );
-        if (updateError.code !== "23505") console.error(updateError);
-        return;
-      }
-      finish();
+      navigate({ to: "/store", replace: true });
       return;
     }
 
