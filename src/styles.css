@@ -904,6 +904,30 @@ body.oak-page-sheet-open [data-app-root] {
   animation: oak-motion-fade-in 180ms ease-out both;
 }
 
+@keyframes oak-theme-preview-edit-flicker {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oak-theme-preview-edit::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgb(255 255 255 / 20%);
+    opacity: 0;
+    pointer-events: none;
+    content: "";
+    animation: oak-theme-preview-edit-flicker var(--duration-fast) var(--ease-in-out)
+      var(--duration-fast) 2;
+  }
+}
+
 /* A bottom sheet's content stays above the floating bottom nav when the nav
  * is on screen (BottomNav sets --oak-nav-clearance: its height, its gap and
  * the safe area), and above the home indicator when it isn't. */
