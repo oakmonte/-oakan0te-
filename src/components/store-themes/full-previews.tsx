@@ -2110,7 +2110,7 @@ export function ThemePreviewSheet({
     <button
       type="button"
       onClick={enterEdit}
-      className={`flex items-center justify-center gap-2 rounded-full bg-white/10 px-5 py-3 text-[16px] font-semibold text-white/80 hover:bg-white/15 hover:text-white ${extra}`}
+      className={`oak-theme-preview-edit relative flex items-center justify-center gap-2 rounded-full bg-white/10 px-5 py-3 text-[16px] font-semibold text-white/80 hover:bg-white/15 hover:text-white ${extra}`}
     >
       <Pencil size={18} />
       Edit
