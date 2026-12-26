@@ -1,13 +1,5 @@
-/** The setup checklist's order. The first product leads: of the stores that
- *  stopped partway (Dec 2026), most had been asked for a bank account first,
- *  gave it or didn't, and left without ever listing anything. A seller who has
- *  seen their own piece in their own shop has a reason to do the rest.
- *
- *  "webapp" sits right before "posts" because that's the step it helps: the
- *  installed app keeps its camera permission. The bank step stays before it,
- *  since its passkey offer is what signs a seller in to the installed app
- *  (store.finance.tsx). */
-export const SETUP_ORDER = ["products", "theme", "payout", "locations", "webapp", "posts"] as const;
+/** The original setup order. Grouping the cards only changes which are visible. */
+export const SETUP_ORDER = ["payout", "locations", "webapp", "products", "posts", "theme"] as const;
 
 export type SetupStepKey = (typeof SETUP_ORDER)[number];
 
@@ -15,36 +7,16 @@ export function inSetupOrder<T extends { key: SetupStepKey }>(steps: T[]): T[] {
   return SETUP_ORDER.flatMap((wanted) => steps.filter(({ key }) => key === wanted));
 }
 
-/** The steps a seller sees at one time (Diadem, 2026-12-23): six at once put
- *  new sellers off, so each group stays hidden until the one before it is done,
- *  and only its own steps are counted -- "0 of 2", not "0 of 6". */
-const STAGES: { has: readonly SetupStepKey[]; title: string; intro: string }[] = [
-  {
-    has: ["products", "theme"],
-    title: "Let's open your store",
-    intro: "Add something to sell, then choose how it looks.",
-  },
-  {
-    has: ["payout", "locations"],
-    title: "Now get ready for orders",
-    intro: "Where your money goes, and where couriers collect from.",
-  },
-  {
-    has: ["webapp", "posts"],
-    title: "Last bit: bring shoppers in",
-    intro: "Your videos are how people find your pieces.",
-  },
-];
+const STEPS_PER_STAGE = 2;
 
-/** The first group with something left to do (the last one when nothing is),
- *  its steps in order. A group with no steps for this seller is passed over. */
+/** Pair the applicable steps in order and show the pair with the first unfinished step.
+ *  Keep the final pair visible when every step is complete. */
 export function setupStage<T extends { key: SetupStepKey; done: boolean }>(all: T[]) {
-  const stages = STAGES.map(({ has, title, intro }) => ({
-    title,
-    intro,
-    steps: inSetupOrder(all.filter((s) => has.includes(s.key))),
-  })).filter((s) => s.steps.length > 0);
-  return stages.find((s) => s.steps.some((step) => !step.done)) ?? stages[stages.length - 1];
+  const steps = inSetupOrder(all);
+  const firstIncomplete = steps.findIndex((step) => !step.done);
+  const activeStep = firstIncomplete === -1 ? Math.max(0, steps.length - 1) : firstIncomplete;
+  const start = activeStep - (activeStep % STEPS_PER_STAGE);
+  return steps.slice(start, start + STEPS_PER_STAGE);
 }
 
 /** How far along a seller is. */
