@@ -52,7 +52,8 @@ const SECTIONS: LegalSection[] = [
           <li>
             <B>Account details:</B> email address, display name, username (handle), date of birth,
             account type, and, if you choose to give them, gender and a profile photo. If you sign
-            in with Google, we receive your name, email address and profile photo from Google.
+            in with Google, we receive your name, email address and profile photo from Google. If
+            you sign in with Apple, we receive your name and the email address you choose to share.
           </li>
           <li>
             <B>Store details (sellers):</B> brand name, logo, store locations and addresses,
@@ -71,8 +72,9 @@ const SECTIONS: LegalSection[] = [
             Terms describe (reports, fraud, abuse or the law).
           </li>
           <li>
-            <B>Orders (once checkout opens):</B> delivery address, phone number, the items you buy
-            or sell, and order history.
+            <B>Orders:</B> name, delivery address, phone number, email address if you give one, the
+            items you buy or sell, order history, and what you tell us if you report a problem. This
+            includes orders you place without an account.
           </li>
           <li>
             <B>Connected accounts:</B> if you import products from Instagram or Shopify, we store an
@@ -99,8 +101,13 @@ const SECTIONS: LegalSection[] = [
             keep the service working and secure.
           </li>
           <li>
-            <B>Settings stored on your device:</B> preferences such as whether you have seen a tip,
-            kept in your browser's storage.
+            <B>Visits:</B> the pages you open, where you tap, the link that brought you here, steps
+            such as starting a checkout or placing an order, and your approximate location worked
+            out from your IP address. See Cookies and Device Storage below.
+          </li>
+          <li>
+            <B>Kept on your device:</B> your cart, the delivery details you are typing at checkout
+            (cleared when you close the tab), and preferences such as whether you have seen a tip.
           </li>
         </List>
         <p>
@@ -113,8 +120,9 @@ const SECTIONS: LegalSection[] = [
             uploaded.
           </li>
           <li>
-            Your device's location is only read if you tap "use my current location" when adding a
-            store location. We never track your location in the background.
+            Your device's location is only read if you tap the button to use your current location,
+            when entering a delivery address or adding a store location. We send it to Google or
+            OpenStreetMap to find the address. We never track your location in the background.
           </li>
         </List>
         <p>
@@ -185,26 +193,45 @@ const SECTIONS: LegalSection[] = [
             <B>Vercel</B> — website and app hosting.
           </li>
           <li>
+            <B>Render</B> — runs product imports for sellers.
+          </li>
+          <li>
             <B>Bunny.net</B> — storage and delivery of photos and videos.
           </li>
           <li>
-            <B>Paystack</B> — payments, payouts and bank account verification.
+            <B>Paystack</B> — payments, refunds, payouts and bank account verification.
           </li>
           <li>
-            <B>Shipbubble</B> — delivery quotes and shipping (receives delivery details for orders).
+            <B>Shipbubble</B> and the couriers it books — delivery quotes and shipping (receives the
+            name, phone number, email address and address for the delivery).
           </li>
           <li>
             <B>Resend</B> — sending emails about your orders and your store (receives your email
             address and what the email says).
           </li>
           <li>
-            <B>Google</B> — sign-in, if you choose "Continue with Google".
+            <B>PostHog</B> — counts visits and shows us how Oakmonte is used (receives the visit
+            information described under Cookies and Device Storage).
+          </li>
+          <li>
+            <B>Google</B> — sign-in, if you choose "Continue with Google"; address search and maps
+            (receives the address you type or the location you share); the fonts on our pages; and
+            notifications on Android phones.
+          </li>
+          <li>
+            <B>Apple</B> — sign-in, if you choose "Continue with Apple", and notifications on
+            iPhones.
           </li>
           <li>
             <B>Instagram (Meta) and Shopify</B> — only if you connect them, to import products or to
             answer comments on your Instagram posts.
           </li>
         </List>
+        <p>
+          <B>Public services.</B> We ask OpenStreetMap for the address at a location you share; it
+          gets the location, not who you are. Some of our seller guides show videos from YouTube,
+          which receives your IP address when you open them.
+        </p>
         <p>
           <B>Authorities and legal claims.</B> We share data where the law requires it, or where
           needed to protect people's safety or rights, or to establish or defend legal claims.
@@ -232,12 +259,36 @@ const SECTIONS: LegalSection[] = [
     id: "cookies",
     title: "Cookies and Device Storage",
     body: (
-      <p>
-        Oakmonte uses only the cookies and browser storage needed to keep you signed in, keep the
-        service secure and remember your settings. We do not use advertising cookies or third-party
-        analytics trackers. If we ever add them, we will update this policy and ask for your consent
-        first where the law requires it.
-      </p>
+      <>
+        <p>
+          <B>Needed to run Oakmonte.</B> We use cookies and browser storage to keep you signed in,
+          keep the service secure, and remember your cart and settings.
+        </p>
+        <p>
+          <B>Analytics.</B> We use PostHog to see how many people visit and which parts of Oakmonte
+          work. It keeps a random ID in a cookie and in your browser's storage, and receives the
+          pages you open, where you tap, the link that brought you here, your browser and device
+          type, and your IP address. It also receives which products are viewed, added to a cart and
+          ordered.
+        </p>
+        <List>
+          <li>
+            If you are signed in, this is linked to your Oakmonte account ID, not your name, email
+            address or phone number.
+          </li>
+          <li>
+            We do not send it what you type or what your messages say, and we do not record your
+            screen.
+          </li>
+          <li>
+            If your browser's "Do Not Track" setting is on, we do not send your visits to PostHog.
+          </li>
+          <li>
+            You can object to this, or ask us to delete it, by emailing <Mail />.
+          </li>
+        </List>
+        <p>We do not use advertising cookies.</p>
+      </>
     ),
   },
   {
@@ -359,8 +410,9 @@ function PrivacyPage() {
       summary={
         <>
           <p>
-            We collect what we need to run Oakmonte: your account, what you post, your messages,
-            and, once checkout opens, your orders. Bank details and messages are kept private.
+            We collect what we need to run Oakmonte: your account, what you post, your messages and
+            your orders. We also count visits to see what works. Bank details and messages are kept
+            private.
           </p>
           <p>
             We don't sell your data, we don't run ad trackers, and we only share what's needed with
