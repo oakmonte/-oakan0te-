@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import {
   APPLE_SIGN_IN_ENABLED,
   checkEmailSignInMethods,
@@ -63,6 +64,7 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
   const [mode, setMode] = useState<Mode>(defaultMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [countdown, setCountdown] = useState(RESEND_SECONDS);
@@ -487,6 +489,7 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
     if (!email.trim() || !password) return;
     clearPasswordResetPending();
     setError(null);
+    setShowPassword(false);
     setBusy("password");
     const { data, error: signInError } = await signInWithPassword(email.trim(), password);
     setBusy(null);
@@ -682,16 +685,33 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
               <label htmlFor="auth-password" className="sr-only">
                 Password
               </label>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
-                className="w-full rounded-full border border-[#0A0A0A]/25 bg-transparent px-5 py-3.5 text-sm placeholder:text-[#0A0A0A]/40 focus:outline-none focus:border-[#2151F5] transition-colors"
-              />
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Password"
+                  // Edge draws an eye of its own.
+                  className="w-full rounded-full border border-[#0A0A0A]/25 bg-transparent py-3.5 pl-5 pr-14 text-sm [&::-ms-reveal]:hidden placeholder:text-[#0A0A0A]/40 focus:outline-none focus:border-[#2151F5] transition-colors"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-controls="auth-password"
+                  // Keeps the keyboard up and the cursor where it was.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute inset-y-0 right-1 flex w-12 items-center justify-center rounded-full text-[#0A0A0A]/55 hover:text-[#0A0A0A]"
+                >
+                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                </button>
+              </div>
               <button
                 type="submit"
                 disabled={busy === "password"}
