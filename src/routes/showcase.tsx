@@ -159,7 +159,7 @@ function ShowcasePage() {
           onClick={() => navigate({ to: "/store", replace: true })}
           className="mx-auto flex h-14 w-full max-w-sm items-center justify-center rounded-full bg-brand-accent text-[16px] font-semibold text-brand-bg shadow-[0_6px_16px_-8px_rgba(0,0,0,0.35)] transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_18px_32px_-12px_rgba(0,0,0,0.45)] active:translate-y-0 active:scale-[0.98]"
         >
-          Finish set up
+          Finish store setup
         </button>
       </div>
     </div>
