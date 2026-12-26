@@ -25,6 +25,7 @@ import { BackButton } from "@/components/BackButton";
 import { DiscardChangesDialog } from "@/components/product-form/DiscardChangesDialog";
 import { supabase } from "@/lib/integrations/my-supabase/client";
 import { startProductSave, whenProductSaveSettled } from "@/lib/product-save";
+import { rememberFeesChoice } from "@/lib/fees-default";
 import { hasPendingUploads } from "@/lib/background-upload";
 import { CategoryNode, categoryPathFromProductType, productTypeForPath } from "@/lib/categories";
 import { StubRow } from "@/components/product-form/ui";
@@ -265,6 +266,8 @@ function EditProduct() {
   // Product-level pricing policy: when true the price fields above mean "what
   // I want to receive" and product-save grosses them up before writing.
   const [passFeesToBuyer, setPassFeesToBuyer] = useState(initialDraft?.passFeesToBuyer ?? false);
+  /** As the product was saved, to tell when the seller has changed it. */
+  const savedFees = useRef<boolean | null>(null);
   const [compareAtPrice, setCompareAtPrice] = useState(initialDraft?.compareAtPrice ?? "");
   const [costPrice, setCostPrice] = useState(initialDraft?.costPrice ?? "");
   const [material, setMaterial] = useState(initialDraft?.material ?? "");
@@ -488,7 +491,9 @@ function EditProduct() {
       // seller chose to pass the fees on, the form has to show them their own
       // asking price again, not the grossed-up one.
       const passesFees = product.pass_fees_to_buyer;
-      setPassFeesToBuyer(passesFees);
+      savedFees.current = passesFees;
+      // A draft's prices were typed against the draft's own switch.
+      if (initialDraft?.passFeesToBuyer === undefined) setPassFeesToBuyer(passesFees);
       const shownPrice = (stored: number | null) =>
         stored == null ? "" : String(passesFees ? sellerEntryFromCharged(stored) : stored);
 
@@ -717,6 +722,7 @@ function EditProduct() {
       descriptionShort,
       categoryPath,
       price,
+      passFeesToBuyer,
       compareAtPrice,
       costPrice,
       stockQty: regularStockQty,
@@ -1037,6 +1043,9 @@ function EditProduct() {
     // startProductSave runs the write sequence in the background and reports
     // progress/errors via ProductSaveToast, so navigating away immediately
     // is safe.
+    if (savedFees.current !== null && savedFees.current !== passFeesToBuyer) {
+      rememberFeesChoice(storeId!, passFeesToBuyer);
+    }
     startProductSave({
       mode: "update",
       productId,

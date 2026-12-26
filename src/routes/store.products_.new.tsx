@@ -15,6 +15,7 @@ import {
 import { BackButton } from "@/components/BackButton";
 import { DiscardChangesDialog } from "@/components/product-form/DiscardChangesDialog";
 import { startProductSave } from "@/lib/product-save";
+import { keptFeesChoice, loadFeesDefault, rememberFeesChoice } from "@/lib/fees-default";
 import { hasPendingUploads } from "@/lib/background-upload";
 import { CategoryNode, productTypeForPath } from "@/lib/categories";
 import { StubRow } from "@/components/product-form/ui";
@@ -150,9 +151,14 @@ function NewProduct() {
   // Regular-mode state
   const [price, setPrice] = useState(initialDraft?.price ?? "");
   // Product-level pricing policy: when true the price fields above mean "what
-  // I want to receive" and product-save grosses them up before writing. On by
-  // default for a new product; an existing one keeps whatever it was saved with.
-  const [passFeesToBuyer, setPassFeesToBuyer] = useState(initialDraft?.passFeesToBuyer ?? true);
+  // I want to receive" and product-save grosses them up before writing. Null
+  // until the seller touches it: then it's this store's usual (fees-default.ts).
+  const [feesChoice, setFeesChoice] = useState(initialDraft?.passFeesToBuyer ?? null);
+  const [feesDefault, setFeesDefault] = useState(true);
+  const passFeesToBuyer = feesChoice ?? feesDefault;
+  // The price sheet's Cancel puts back what it opened with: not a choice.
+  const setPassFeesToBuyer = (on: boolean) =>
+    setFeesChoice((now) => (now === null && on === feesDefault ? null : on));
   const [compareAtPrice, setCompareAtPrice] = useState(initialDraft?.compareAtPrice ?? "");
   const [costPrice, setCostPrice] = useState(initialDraft?.costPrice ?? "");
   const [regularContinueSellingOutOfStock, setRegularContinueSellingOutOfStock] = useState(
@@ -205,6 +211,24 @@ function NewProduct() {
         : r,
     );
   });
+  // A price already typed was typed against the switch as it stood, so from
+  // then on the store's usual can't move it.
+  const hasPrices = !!price || rows.some((r) => !!r.price);
+  const pricesTyped = useRef(hasPrices);
+  pricesTyped.current = hasPrices;
+  useEffect(() => {
+    if (!storeId) return;
+    let cancelled = false;
+    const apply = (on: boolean) => {
+      if (!cancelled && !pricesTyped.current) setFeesDefault(on);
+    };
+    // This phone's memory at once; the store's products may be newer.
+    apply(keptFeesChoice(storeId)?.on ?? true);
+    void loadFeesDefault(storeId).then(apply);
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId]);
   const [sizeMeasurements, setSizeMeasurements] = useState<SizeMeasurements>(
     initialDraft?.sizeMeasurements ?? {},
   );
@@ -301,6 +325,8 @@ function NewProduct() {
       linkedPostIds,
       regularColors,
       delivery,
+      // Untouched, it isn't an edit; under a price, it says what that price means.
+      passFeesToBuyer: feesChoice ?? (hasPrices ? passFeesToBuyer : undefined),
     };
   }
 
@@ -525,6 +551,7 @@ function NewProduct() {
     // seller stuck here with nothing to do. startProductSave runs the write
     // sequence in the background and reports progress/errors via
     // ProductSaveToast, so navigating away immediately is safe.
+    rememberFeesChoice(storeId!, passFeesToBuyer);
     startProductSave({
       mode: "create",
       storeId: storeId!,
