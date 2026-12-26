@@ -274,9 +274,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
   ];
   // Only the steps needed now; later ones stay hidden until these are done.
   // No feed on their website: nothing asks for posts.
-  const { steps, title, intro } = setupStage(
-    allSteps.filter((s) => s.key !== "posts" || feedEnabled),
-  );
+  const steps = setupStage(allSteps.filter((s) => s.key !== "posts" || feedEnabled));
   const progress = setupProgress(steps);
 
   // Whether the step being warned about sits past the install step, and the
@@ -323,10 +321,18 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
   return (
     <div className="px-4 py-7 font-normal">
       <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.02em] mb-2">
-        {checklistLoading ? <Skeleton className="h-7 w-56 rounded" /> : title}
+        {checklistLoading ? (
+          <Skeleton className="h-7 w-56 rounded" />
+        ) : (
+          "Your online store is starting to take shape"
+        )}
       </h1>
       <div className="text-[16px] text-sd-ink-muted mb-6">
-        {checklistLoading ? <Skeleton className="h-5 w-64 rounded" /> : intro}
+        {checklistLoading ? (
+          <Skeleton className="h-5 w-64 rounded" />
+        ) : (
+          "We recommend this order for simplicity."
+        )}
       </div>
       {!checklistLoading && (
         <div className="mb-6">

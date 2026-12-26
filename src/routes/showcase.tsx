@@ -33,7 +33,7 @@ const FAN_BELOW = 760;
 const FAN_OFFSET = 0.86;
 const FAN_SPAN = 2.98;
 /** Height the heading, captions and Finish button take, around the phones. */
-const CHROME_H = 382;
+const CHROME_H = 330;
 const MIN_HEIGHT_SCALE = 0.3;
 
 function ShowcasePage() {
@@ -49,9 +49,6 @@ function ShowcasePage() {
   useEffect(() => {
     clearShowcase();
     void router.preloadRoute({ to: "/store" }).catch(() => {});
-    void router
-      .preloadRoute({ to: "/store/products", search: { checklist: true } })
-      .catch(() => {});
     const measure = () => {
       setVw(window.innerWidth);
       setVh(window.innerHeight);
@@ -159,20 +156,10 @@ function ShowcasePage() {
       <div className="mt-auto px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-6">
         <button
           type="button"
-          // Straight to the first product: the step most new stores never reached.
-          onClick={() =>
-            navigate({ to: "/store/products", search: { checklist: true }, replace: true })
-          }
+          onClick={() => navigate({ to: "/store", replace: true })}
           className="mx-auto flex h-14 w-full max-w-sm items-center justify-center rounded-full bg-brand-accent text-[16px] font-semibold text-brand-bg shadow-[0_6px_16px_-8px_rgba(0,0,0,0.35)] transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_18px_32px_-12px_rgba(0,0,0,0.45)] active:translate-y-0 active:scale-[0.98]"
         >
-          Add your first product
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/store", replace: true })}
-          className="mx-auto mt-2 flex h-11 w-full max-w-sm items-center justify-center text-[14px] font-medium text-brand-text/60"
-        >
-          I&apos;ll do it later
+          Finish store setup
         </button>
       </div>
     </div>
