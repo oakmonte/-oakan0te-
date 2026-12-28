@@ -1,10 +1,7 @@
 import { MAX_PRODUCT_PHOTOS } from "@/lib/media-limits";
 import { useEffect, useRef, useState } from "react";
 import { ImageGallery } from "./ImageGallery";
-import { DraftImagePickerSheet } from "./DraftImagePickerSheet";
-import { PostImagePickerSheet } from "./PostImagePickerSheet";
-import type { PickedMedia } from "./MediaPickerSheet";
-import { ImageSourceSheet, type ImageSource } from "./ImageSourceSheet";
+import { ImageSourceSheet } from "./ImageSourceSheet";
 import { useMultiFilePicker } from "@/hooks/use-file-picker";
 import { startBackgroundUpload, onBackgroundUploadDone } from "@/lib/background-upload";
 import { androidChromeIntentUrl, isInAppBrowser } from "@/lib/in-app-browser";
@@ -33,8 +30,6 @@ export function MediaSection({
 
   const [sourceSheetOpen, setSourceSheetOpen] = useState(false);
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
-  const [draftsOpen, setDraftsOpen] = useState(false);
-  const [postsOpen, setPostsOpen] = useState(false);
   const filePicker = useMultiFilePicker("image/*", supportsGallery);
   // Inside another app's browser (Instagram, TikTok, WhatsApp...), some
   // Android versions never open the photo picker at all: the tap just does
@@ -109,27 +104,9 @@ export function MediaSection({
     }
   }
 
-  async function handleSource(source: ImageSource) {
+  async function handleSource() {
     setSourceSheetOpen(false);
-    if (source === "drafts") {
-      setDraftsOpen(true);
-      return;
-    }
-    if (source === "posts") {
-      setPostsOpen(true);
-      return;
-    }
     uploadFiles(await filePicker.pick());
-  }
-
-  function handlePicked(media: PickedMedia[]) {
-    setDraftsOpen(false);
-    addUrls(media.map((m) => m.url));
-  }
-
-  function handlePickedFromPosts(media: PickedMedia[]) {
-    setPostsOpen(false);
-    addUrls(media.map((m) => m.url));
   }
 
   return (
@@ -164,15 +141,6 @@ export function MediaSection({
           anchorRect={anchorRect}
           onSelect={handleSource}
           onClose={() => setSourceSheetOpen(false)}
-        />
-      )}
-      {draftsOpen && (
-        <DraftImagePickerSheet onSelect={handlePicked} onClose={() => setDraftsOpen(false)} />
-      )}
-      {postsOpen && (
-        <PostImagePickerSheet
-          onSelect={handlePickedFromPosts}
-          onClose={() => setPostsOpen(false)}
         />
       )}
     </div>

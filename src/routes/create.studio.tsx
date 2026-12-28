@@ -1,10 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, FileVideo, FolderOpen, History, Images, Loader2 } from "lucide-react";
+import { ChevronLeft, History, Images, Loader2 } from "lucide-react";
 import StudioEditor, { type StudioDone, type StudioPark } from "@/components/studio/StudioEditor";
-import { DraftImagePickerSheet } from "@/components/product-form/DraftImagePickerSheet";
-import { PostImagePickerSheet } from "@/components/product-form/PostImagePickerSheet";
-import type { PickedMedia } from "@/components/product-form/MediaPickerSheet";
 import { setPendingCapture } from "@/lib/capture-handoff";
 import { takePendingDraft } from "@/lib/draft-handoff";
 import type { SoundCredit } from "@/lib/sound-library";
@@ -136,17 +133,6 @@ function NewVideoRoute() {
           ),
         )
       }
-      onPicked={(picked) =>
-        void startFrom(() =>
-          Promise.all(
-            picked.map(async (item) => {
-              const res = await fetch(item.url);
-              if (!res.ok) throw new Error("Couldn't load that");
-              return loadSource(await res.blob(), item.kind === "video" ? "video" : "photo");
-            }),
-          ),
-        )
-      }
     />
   );
 }
@@ -243,26 +229,18 @@ function StartScreen({
   onResume,
   onBack,
   onFiles,
-  onPicked,
 }: {
   loading: boolean;
   error: string | null;
   onResume: () => void;
   onBack: () => void;
   onFiles: (files: FileList) => void;
-  onPicked: (picked: PickedMedia[]) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [sheet, setSheet] = useState<"drafts" | "posts" | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   useEffect(() => {
     void autosavedAt().then(setSavedAt);
   }, []);
-
-  const pick = (items: PickedMedia[]) => {
-    setSheet(null);
-    if (items.length) onPicked(items);
-  };
 
   return (
     <div className="fixed inset-0 flex flex-col bg-black text-white">
@@ -310,16 +288,6 @@ function StartScreen({
               label="From your phone"
               onClick={() => inputRef.current?.click()}
             />
-            <StartButton
-              icon={<FolderOpen size={20} />}
-              label="From your drafts"
-              onClick={() => setSheet("drafts")}
-            />
-            <StartButton
-              icon={<FileVideo size={20} />}
-              label="From your posts"
-              onClick={() => setSheet("posts")}
-            />
             {error && <p className="pt-2 text-center text-[13px] text-red-300">{error}</p>}
           </>
         )}
@@ -336,12 +304,6 @@ function StartScreen({
           e.target.value = "";
         }}
       />
-      {sheet === "drafts" && (
-        <DraftImagePickerSheet include="all" onSelect={pick} onClose={() => setSheet(null)} />
-      )}
-      {sheet === "posts" && (
-        <PostImagePickerSheet include="all" onSelect={pick} onClose={() => setSheet(null)} />
-      )}
     </div>
   );
 }

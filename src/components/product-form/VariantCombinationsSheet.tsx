@@ -8,9 +8,7 @@ import type { VariantOption, VariantRow } from "./VariantMatrixBuilder";
 import { weightVolumeValueOf, hasWeightVolumeAxis } from "./variant-combinations";
 import { stockTotal } from "./variant-stock";
 import { ImageGallery } from "./ImageGallery";
-import { DraftImagePickerSheet } from "./DraftImagePickerSheet";
-import type { PickedMedia } from "./MediaPickerSheet";
-import { ImageSourceSheet, type ImageSource } from "./ImageSourceSheet";
+import { ImageSourceSheet } from "./ImageSourceSheet";
 import { InventorySheet, type InventoryValues } from "./InventorySheet";
 import { WeightSheet } from "./WeightSheet";
 import { VariantName } from "./VariantName";
@@ -825,7 +823,6 @@ function VariantImagePopover({
   );
   const [sourceSheetOpen, setSourceSheetOpen] = useState(false);
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
-  const [draftsOpen, setDraftsOpen] = useState(false);
   const filePicker = useMultiFilePicker("image/*");
   const addButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -860,18 +857,9 @@ function VariantImagePopover({
     }
   }
 
-  async function handleSource(source: ImageSource) {
+  async function handleSource() {
     setSourceSheetOpen(false);
-    if (source === "drafts") {
-      setDraftsOpen(true);
-      return;
-    }
     uploadFiles(await filePicker.pick());
-  }
-
-  function handlePicked(media: PickedMedia[]) {
-    setDraftsOpen(false);
-    addUrls(media.map((m) => m.url));
   }
 
   // Tapping a base-product photo adds it to this variant; tapping it again
@@ -954,9 +942,6 @@ function VariantImagePopover({
               onSelect={handleSource}
               onClose={() => setSourceSheetOpen(false)}
             />
-          )}
-          {draftsOpen && (
-            <DraftImagePickerSheet onSelect={handlePicked} onClose={() => setDraftsOpen(false)} />
           )}
         </div>
         <button

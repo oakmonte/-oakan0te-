@@ -107,12 +107,8 @@
  *   - Redefining the variables means every `bg-sd-surface` written once is
  *     correct in both schemes forever.
  *
- * Why scoped to [data-surface="store"] rather than set on :root: several
- * components are SHARED with the create flow -- ImageSourceSheet,
- * DraftImagePickerSheet and PostImagePickerSheet render on the black camera
- * screens AND inside the white product form. Scoping by the attribute means one
- * component written in --sd-* tokens renders light inside /create and dark
- * inside /store/products/new, with no prop, no context and no branching.
+ * Scope the dark dashboard tokens to the store surface so shared components
+ * can also render in the Create flow.
  *
  * Two things this depends on, both of which must survive any refactor:
  *   1. `html[data-surface="store"]` is specificity (0,1,1); plain `html` is

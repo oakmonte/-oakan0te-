@@ -46,10 +46,7 @@ import { CAMERA_FILTERS, previewCssAtIntensity } from "@/components/camera/filte
 import { useLockedViewport } from "@/hooks/use-locked-viewport";
 import { useFittedSize } from "@/hooks/use-fitted-size";
 import { adjustToCss, NEUTRAL_ADJUST } from "@/lib/photo-adjust";
-import { ImageSourceSheet, type ImageSource } from "@/components/product-form/ImageSourceSheet";
-import { DraftImagePickerSheet } from "@/components/product-form/DraftImagePickerSheet";
-import { PostImagePickerSheet } from "@/components/product-form/PostImagePickerSheet";
-import type { PickedMedia } from "@/components/product-form/MediaPickerSheet";
+import { ImageSourceSheet } from "@/components/product-form/ImageSourceSheet";
 import {
   type EditorMusic,
   discardVideoEditorSession,
@@ -176,8 +173,6 @@ function VideoEditor() {
 
   const [sourceOpen, setSourceOpen] = useState(false);
   const [sourceAnchor, setSourceAnchor] = useState<DOMRect | null>(null);
-  const [draftsOpen, setDraftsOpen] = useState(false);
-  const [postsOpen, setPostsOpen] = useState(false);
   // Music laid over the whole timeline. Session-lived like the clips are, and
   // parked with them so it survives the trip to publish.
   //
@@ -449,8 +444,7 @@ function VideoEditor() {
 
   /** Read a video clip's length and poster frame.
    *
-   *  `posterUrl` short-circuits the frame grab for clips picked from drafts or
-   *  posts, which already have a stored thumbnail. That matters beyond speed:
+   *  `posterUrl` short-circuits the frame grab for a resumed draft.
    *  grabbing a frame means drawing a remote video to a canvas, which the
    *  browser blocks unless the bucket sends CORS headers. Using the stored
    *  poster avoids the question entirely.
@@ -600,48 +594,12 @@ function VideoEditor() {
     }
   }, [addClips, measureVideo, measurePhoto]);
 
-  /** Clips picked from drafts or published posts. Unlike the product form,
-   *  which can only use stills, this screen takes both — an old video is as
-   *  valid a piece of a new one as a photo is. */
-  function handlePicked(picked: PickedMedia[]) {
-    const target = replaceTargetId ? clips.find((c) => c.id === replaceTargetId) : null;
-    if (target && picked[0]) {
-      const item = picked[0];
-      replaceClip(
-        target,
-        { kind: item.kind, blob: new Blob(), url: item.url, remote: true },
-        item.thumbnailUrl,
-      );
-      setDraftsOpen(false);
-      setPostsOpen(false);
-      return;
-    }
-    const created: Clip[] = picked.map((item) => ({
-      id: newClipId(),
-      kind: item.kind,
-      blob: new Blob(),
-      url: item.url,
-      remote: true,
-      ...blankClipEdits(),
-    }));
-    addClips(created);
-    created.forEach((clip, i) =>
-      clip.kind === "video" ? void measureVideo(clip, picked[i].thumbnailUrl) : measurePhoto(clip),
-    );
-    setDraftsOpen(false);
-    setPostsOpen(false);
-  }
-
   /** Swap a clip's source, keeping the look the seller gave it.
    *
    *  Filter, tone, fit and mute survive; trim, filmstrip and duration cannot,
    *  because they describe the old file. A photo keeps how long it holds, which
    *  is the one duration that belongs to the edit rather than to the source. */
-  function replaceClip(
-    target: Clip,
-    next: Pick<Clip, "kind" | "blob" | "url" | "remote">,
-    poster?: string | null,
-  ) {
+  function replaceClip(target: Clip, next: Pick<Clip, "kind" | "blob" | "url" | "remote">) {
     push();
     const replaced: Clip = {
       ...target,
@@ -655,7 +613,7 @@ function VideoEditor() {
     };
     setClips((prev) => prev.map((c) => (c.id === target.id ? replaced : c)));
     setReplaceTargetId(null);
-    if (replaced.kind === "video") void measureVideo(replaced, poster ?? null, target);
+    if (replaced.kind === "video") void measureVideo(replaced, null, target);
     else measurePhoto(replaced);
   }
 
@@ -670,11 +628,9 @@ function VideoEditor() {
     setSourceOpen(true);
   }
 
-  function chooseSource(source: ImageSource) {
+  function chooseSource() {
     setSourceOpen(false);
-    if (source === "device") fileInputRef.current?.click();
-    else if (source === "drafts") setDraftsOpen(true);
-    else setPostsOpen(true);
+    fileInputRef.current?.click();
   }
 
   function handleStickerFiles(files: FileList | null) {
@@ -1785,20 +1741,6 @@ function VideoEditor() {
           anchorRect={sourceAnchor}
           onSelect={chooseSource}
           onClose={() => setSourceOpen(false)}
-        />
-      )}
-      {draftsOpen && (
-        <DraftImagePickerSheet
-          include="all"
-          onSelect={handlePicked}
-          onClose={() => setDraftsOpen(false)}
-        />
-      )}
-      {postsOpen && (
-        <PostImagePickerSheet
-          include="all"
-          onSelect={handlePicked}
-          onClose={() => setPostsOpen(false)}
         />
       )}
     </div>
