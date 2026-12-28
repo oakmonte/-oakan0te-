@@ -131,7 +131,10 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     locationsSkipped,
     skipLocations,
     payoutSkipped,
+    postsSkipped,
+    skipPosts,
   } = status;
+  const postsPublished = (postCount ?? 0) >= POSTS_NEEDED;
   const [locationsSheetOpen, setLocationsSheetOpen] = useState(false);
   // Both read `navigator` / a media query, so both are set from an effect and
   // never a useState initialiser -- the hydration rule in platform.ts. Until
@@ -250,13 +253,14 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
         (postCount ?? 0) > 0 && (postCount ?? 0) < POSTS_NEEDED
           ? "Post second content"
           : "Post content",
-      description:
-        (postCount ?? 0) >= POSTS_NEEDED
-          ? `${postCount} posts live.`
+      description: postsPublished
+        ? `${postCount} posts live.`
+        : postsSkipped
+          ? "You can post photos or videos whenever you’re ready."
           : `Post at least ${POSTS_NEEDED} videos or photos${postCount ? ` (${postCount} so far)` : ""}.`,
       icon: Clapperboard,
-      done: (postCount ?? 0) >= POSTS_NEEDED,
-      state: plainStepState((postCount ?? 0) >= POSTS_NEEDED),
+      done: postsPublished || postsSkipped,
+      state: !postsPublished && postsSkipped ? "skipped" : plainStepState(postsPublished),
       go: () => {
         startSetupPostGoal();
         navigate({ to: "/create" });
@@ -371,23 +375,34 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
               </div>
             ))
           : steps.map((step, i) => (
-              <button
-                key={step.label}
-                type="button"
-                onClick={() => handleStepTap(i)}
-                className="flex items-start gap-3 sd-step-card p-4 active:scale-[0.99] oak-motion-control text-left"
-              >
-                <StepNumber n={i + 1} />
-                <div className="p-2 rounded-full bg-sd-accent-tint text-sd-accent-ink relative">
-                  <step.icon size={18} />
-                  <StatusMark state={step.state} />
-                </div>
-                <div>
-                  <p className="text-sm font-medium">{step.label}</p>
-                  <p className="text-xs text-sd-ink-muted mt-0.5">{step.description}</p>
-                  <StatusLabel state={step.state} />
-                </div>
-              </button>
+              <div key={step.key} className="flex items-center sd-step-card">
+                <button
+                  type="button"
+                  onClick={() => handleStepTap(i)}
+                  className="flex min-w-0 flex-1 items-start gap-3 rounded-2xl p-4 active:scale-[0.99] oak-motion-control text-left"
+                >
+                  <StepNumber n={i + 1} />
+                  <div className="p-2 rounded-full bg-sd-accent-tint text-sd-accent-ink relative">
+                    <step.icon size={18} />
+                    <StatusMark state={step.state} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">{step.label}</p>
+                    <p className="text-xs text-sd-ink-muted mt-0.5">{step.description}</p>
+                    <StatusLabel state={step.state} />
+                  </div>
+                </button>
+                {step.key === "posts" && !step.done && (
+                  <button
+                    type="button"
+                    onClick={skipPosts}
+                    aria-label="Skip posting content"
+                    className="mr-2 min-h-11 min-w-11 shrink-0 rounded-full px-3 text-sm font-semibold text-sd-accent-ink hover:bg-sd-accent-tint oak-motion-control active:scale-95"
+                  >
+                    Skip
+                  </button>
+                )}
+              </div>
             ))}
       </div>
 
