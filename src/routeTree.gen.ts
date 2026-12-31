@@ -104,6 +104,7 @@ import { Route as ApiChatMessagesRouteImport } from './routes/api.chat.messages'
 import { Route as ApiCheckoutStatusRouteImport } from './routes/api.checkout.status'
 import { Route as ApiCronReleasePayoutsRouteImport } from './routes/api.cron.release-payouts'
 import { Route as ApiImportCsvRouteImport } from './routes/api.import.csv'
+import { Route as ApiImportRunRouteImport } from './routes/api.import.run'
 import { Route as ApiImportStartRouteImport } from './routes/api.import.start'
 import { Route as ApiImportStatusRouteImport } from './routes/api.import.status'
 import { Route as ApiInstagramCallbackRouteImport } from './routes/api.instagram.callback'
@@ -662,6 +663,11 @@ const ApiImportCsvRoute = ApiImportCsvRouteImport.update({
   path: '/api/import/csv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiImportRunRoute = ApiImportRunRouteImport.update({
+  id: '/api/import/run',
+  path: '/api/import/run',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiImportStartRoute = ApiImportStartRouteImport.update({
   id: '/api/import/start',
   path: '/api/import/start',
@@ -1170,6 +1176,7 @@ export interface FileRoutesByFullPath {
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
   '/api/cron/release-payouts': typeof ApiCronReleasePayoutsRoute
   '/api/import/csv': typeof ApiImportCsvRoute
+  '/api/import/run': typeof ApiImportRunRoute
   '/api/import/start': typeof ApiImportStartRoute
   '/api/import/status': typeof ApiImportStatusRoute
   '/api/instagram/callback': typeof ApiInstagramCallbackRoute
@@ -1343,6 +1350,7 @@ export interface FileRoutesByTo {
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
   '/api/cron/release-payouts': typeof ApiCronReleasePayoutsRoute
   '/api/import/csv': typeof ApiImportCsvRoute
+  '/api/import/run': typeof ApiImportRunRoute
   '/api/import/start': typeof ApiImportStartRoute
   '/api/import/status': typeof ApiImportStatusRoute
   '/api/instagram/callback': typeof ApiInstagramCallbackRoute
@@ -1521,6 +1529,7 @@ export interface FileRoutesById {
   '/api/checkout/status': typeof ApiCheckoutStatusRoute
   '/api/cron/release-payouts': typeof ApiCronReleasePayoutsRoute
   '/api/import/csv': typeof ApiImportCsvRoute
+  '/api/import/run': typeof ApiImportRunRoute
   '/api/import/start': typeof ApiImportStartRoute
   '/api/import/status': typeof ApiImportStatusRoute
   '/api/instagram/callback': typeof ApiInstagramCallbackRoute
@@ -1700,6 +1709,7 @@ export interface FileRouteTypes {
     | '/api/checkout/status'
     | '/api/cron/release-payouts'
     | '/api/import/csv'
+    | '/api/import/run'
     | '/api/import/start'
     | '/api/import/status'
     | '/api/instagram/callback'
@@ -1873,6 +1883,7 @@ export interface FileRouteTypes {
     | '/api/checkout/status'
     | '/api/cron/release-payouts'
     | '/api/import/csv'
+    | '/api/import/run'
     | '/api/import/start'
     | '/api/import/status'
     | '/api/instagram/callback'
@@ -2050,6 +2061,7 @@ export interface FileRouteTypes {
     | '/api/checkout/status'
     | '/api/cron/release-payouts'
     | '/api/import/csv'
+    | '/api/import/run'
     | '/api/import/start'
     | '/api/import/status'
     | '/api/instagram/callback'
@@ -2204,6 +2216,7 @@ export interface RootRouteChildren {
   ApiCheckoutStatusRoute: typeof ApiCheckoutStatusRoute
   ApiCronReleasePayoutsRoute: typeof ApiCronReleasePayoutsRoute
   ApiImportCsvRoute: typeof ApiImportCsvRoute
+  ApiImportRunRoute: typeof ApiImportRunRoute
   ApiImportStartRoute: typeof ApiImportStartRoute
   ApiImportStatusRoute: typeof ApiImportStatusRoute
   ApiInstagramCallbackRoute: typeof ApiInstagramCallbackRoute
@@ -2917,6 +2930,13 @@ declare module '@tanstack/react-router' {
       path: '/api/import/csv'
       fullPath: '/api/import/csv'
       preLoaderRoute: typeof ApiImportCsvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/import/run': {
+      id: '/api/import/run'
+      path: '/api/import/run'
+      fullPath: '/api/import/run'
+      preLoaderRoute: typeof ApiImportRunRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/import/start': {
@@ -3785,6 +3805,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCheckoutStatusRoute: ApiCheckoutStatusRoute,
   ApiCronReleasePayoutsRoute: ApiCronReleasePayoutsRoute,
   ApiImportCsvRoute: ApiImportCsvRoute,
+  ApiImportRunRoute: ApiImportRunRoute,
   ApiImportStartRoute: ApiImportStartRoute,
   ApiImportStatusRoute: ApiImportStatusRoute,
   ApiInstagramCallbackRoute: ApiInstagramCallbackRoute,

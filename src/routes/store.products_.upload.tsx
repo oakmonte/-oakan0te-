@@ -23,7 +23,13 @@ type JobStatus = {
   status: string;
   error: string | null;
   done: boolean;
-  result?: { created?: number; updated?: number; failed?: number; warnings?: unknown[] } | null;
+  result?: {
+    created?: number;
+    updated?: number;
+    failed?: number;
+    productsPlanned?: number;
+    warnings?: unknown[];
+  } | null;
 };
 
 const POLL_MS = 3000;
@@ -32,6 +38,8 @@ function JobBanner({ job, onDismiss }: { job: JobStatus; onDismiss: () => void }
   const inProgress = job.status === "pending" || job.status === "running";
   const ok = job.status === "succeeded";
   const partial = job.status === "partial";
+  const landed = (job.result?.created ?? 0) + (job.result?.updated ?? 0);
+  const handled = landed + (job.result?.failed ?? 0);
 
   return (
     <div
@@ -63,7 +71,12 @@ function JobBanner({ job, onDismiss }: { job: JobStatus; onDismiss: () => void }
                 : "Import failed"}
         </p>
         {job.error && <p className="text-xs text-sd-ink-muted mt-0.5 break-words">{job.error}</p>}
-        {job.result && (job.result.created || job.result.updated) ? (
+        {inProgress && job.result?.productsPlanned ? (
+          <p className="text-xs text-sd-ink-faint mt-0.5">
+            {handled} of {job.result.productsPlanned} products done. You can leave this page.
+          </p>
+        ) : null}
+        {!inProgress && job.result && landed > 0 ? (
           <p className="text-xs text-sd-ink-faint mt-0.5">
             {job.result.created ?? 0} created · {job.result.updated ?? 0} updated
             {job.result.failed ? ` · ${job.result.failed} failed` : ""}
