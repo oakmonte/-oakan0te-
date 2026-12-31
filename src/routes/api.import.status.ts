@@ -7,20 +7,13 @@ import { getRequestUser, requireStoreOwner } from "@/lib/server-auth";
  *   GET /api/import/status?jobId=...            one job
  *   GET /api/import/status?storeId=...&limit=10 recent jobs for a store
  *
- * Asking also restarts an import nobody is working on any more
- * (lib/import-runner.server.ts). The UI can treat `pending` and `running` as in-progress and
+ * The worker writes a terminal status on every path, so a job that stays
+ * `running` past STALE_JOB_MINUTES gets reaped and failed rather than spinning
+ * forever. The UI can treat `pending` and `running` as in-progress and
  * everything else as final.
  */
 
 const TERMINAL = new Set(["succeeded", "failed", "partial", "done"]);
-
-/** Without the runner's list of finished products, which can be thousands long
- *  and is asked for every few seconds. */
-function forSeller<T extends { result: unknown }>(job: T): T {
-  const { result } = job;
-  if (!result || typeof result !== "object" || Array.isArray(result)) return job;
-  return { ...job, result: { ...result, done: undefined } };
-}
 
 export const Route = createFileRoute("/api/import/status")({
   server: {
@@ -78,11 +71,7 @@ export const Route = createFileRoute("/api/import/status")({
           const owns = await requireStoreOwner(request, data.store_id);
           if (!owns.ok) return Response.json({ error: "job not found" }, { status: 404 });
 
-          // Nobody working on it: a burst that died, or one still waiting.
-          const { needsRunner, startImport } = await import("@/lib/import-runner.server");
-          if (needsRunner(data)) startImport(request, data);
-
-          return Response.json({ ...forSeller(data), done: TERMINAL.has(data.status) });
+          return Response.json({ ...data, done: TERMINAL.has(data.status) });
         }
 
         const owns = await requireStoreOwner(request, storeId);
@@ -102,10 +91,7 @@ export const Route = createFileRoute("/api/import/status")({
           );
 
         return Response.json({
-          jobs: (data ?? []).map((job) => ({
-            ...forSeller(job),
-            done: TERMINAL.has(job.status),
-          })),
+          jobs: (data ?? []).map((job) => ({ ...job, done: TERMINAL.has(job.status) })),
         });
       },
     },

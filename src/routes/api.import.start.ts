@@ -127,8 +127,6 @@ export const Route = createFileRoute("/api/import/start")({
           return Response.json({ error: "Something went wrong" }, { status: 500 });
         }
 
-        const { startImport } = await import("@/lib/import-runner.server");
-        startImport(request, { id: job.id, store_id: storeId });
         return Response.json({ jobId: job.id, status: job.status }, { status: 202 });
       },
     },

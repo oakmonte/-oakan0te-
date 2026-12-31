@@ -5,10 +5,13 @@ import { csvFileProblem } from "@/lib/csv-file-check";
 
 /**
  * Accepts a CSV upload, parks it on Bunny Storage, and enqueues an import job
- * and starts it (lib/import-runner.server.ts).
+ * for the worker to pick up.
  *
- * The import runs in bursts, each of which fetches the file again from
- * `import_jobs.file_path`.
+ * The upload lands here rather than going straight to the worker because the
+ * worker is a Render Background Worker with no public URL, and because this
+ * route is where the session already is. `import_jobs.file_path` then holds a
+ * URL the worker can fetch — which is exactly what the existing Bumpa path
+ * already assumes.
  *
  * POST multipart/form-data:
  *   file       the CSV                                    (required)
@@ -148,8 +151,6 @@ export const Route = createFileRoute("/api/import/csv")({
           );
         }
 
-        const { startImport } = await import("@/lib/import-runner.server");
-        startImport(request, { id: job.id, store_id: storeId });
         return Response.json({ jobId: job.id, status: job.status, fileUrl }, { status: 202 });
       },
     },
