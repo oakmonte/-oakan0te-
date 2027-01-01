@@ -41,7 +41,11 @@ import { MAX_SLIDESHOW_IMAGES, type CropPosition, type ThemeEditingProps } from 
 import { formatCommunityCount, useStoreCommunityCounts } from "./useStoreCommunityCounts";
 import { useStorefrontCatalog, type PreviewTile, type TilePhoto } from "./storefront-catalog";
 import { LiveStorefrontContext } from "./live-storefront";
+import { AllProductsPage } from "./AllProductsPage";
 import { CollectionPage } from "./CollectionPage";
+import { MoreProducts } from "./MoreProducts";
+import { titleMatches } from "./product-search";
+import { useProductPages } from "./use-product-pages";
 import { DropPage, OPEN_DROP_EVENT, type OpenDropDetail } from "./DropPage";
 import { ProductPage } from "./ProductPage";
 import { useProductTileMenu } from "./ProductTileMenu";
@@ -1900,6 +1904,20 @@ export function CollectionsGrid({
       look: readStorefrontLook(rootRef.current, { textColor, mutedColor, tileBg, accent }),
     });
   }
+  const [allProducts, setAllProducts] = useState<StorefrontLook | null>(null);
+  function openAllProducts() {
+    if (editing?.isEditing) {
+      editing.onTileTapBlocked();
+      return;
+    }
+    setAllProducts(readStorefrontLook(rootRef.current, { textColor, mutedColor, tileBg, accent }));
+  }
+  // Products this grid doesn't show: past its limit, or inside a collection.
+  const productCount = catalog?.productCount ?? 0;
+  const hasMoreProducts = productCount > (catalog?.products.length ?? 0);
+  // Searching has to look through those too, so it asks the server.
+  const needle = searchQuery.trim();
+  const found = useProductPages(needle && hasMoreProducts ? storeId : null, needle, 250);
   // The drop banner (PromoBanner, a separate block) asks for its drop's page
   // here, because this grid owns the tiles and the pages they open.
   const [openedDrop, setOpenedDrop] = useState<{ drop: LiveDrop; look: StorefrontLook } | null>(
@@ -1977,23 +1995,20 @@ export function CollectionsGrid({
     );
   };
 
-  const realSection = (kind: "collections" | "products", allTiles: PreviewTile[]) => {
-    // The header's search bar (live storefront only) narrows by title.
-    const needle = searchQuery.trim().toLowerCase();
-    const tiles = needle
-      ? allTiles.filter((t) => t.title.toLowerCase().includes(needle))
-      : allTiles;
-    if (needle && tiles.length === 0) {
-      return kind === "products" ? (
-        <p
-          key={kind}
-          className="mt-8 px-4 text-center text-[14px]"
-          style={{ color: textColor, opacity: 0.6 }}
-        >
-          No products match "{searchQuery.trim()}"
-        </p>
-      ) : null;
-    }
+  // The header's search bar (live storefront only) narrows by title.
+  const matching = (tiles: PreviewTile[]) =>
+    needle ? tiles.filter((t) => titleMatches(t.title, needle)) : tiles;
+  const shownCollections = matching(realCollections);
+  const shownProducts = needle && hasMoreProducts ? (found.products ?? []) : matching(realProducts);
+  const searching = !!needle && hasMoreProducts && found.products === null;
+
+  const searchNote = (text: string) => (
+    <p className="mt-8 px-4 text-center text-[14px]" style={{ color: textColor, opacity: 0.6 }}>
+      {text}
+    </p>
+  );
+
+  const realSection = (kind: "collections" | "products", tiles: PreviewTile[]) => {
     return (
       <div key={kind} className="mt-5 px-4 @3xl:mt-14 @3xl:px-8">
         {header(kind === "collections" ? "Collections" : "Products")}
@@ -2024,8 +2039,68 @@ export function CollectionsGrid({
   if (!demo) {
     return (
       <div ref={rootRef}>
-        {realCollections.length > 0 && realSection("collections", realCollections)}
-        {realProducts.length > 0 && realSection("products", realProducts)}
+        {shownCollections.length > 0 && realSection("collections", shownCollections)}
+        {shownProducts.length > 0 && realSection("products", shownProducts)}
+        {searching &&
+          (found.failed ? (
+            <button
+              type="button"
+              onClick={found.retry}
+              className="mt-8 w-full px-4 text-center text-[14px] font-semibold"
+              style={{ color: textColor }}
+            >
+              Couldn't search. Tap to try again
+            </button>
+          ) : (
+            searchNote("Searching…")
+          ))}
+        {needle &&
+          !searching &&
+          shownProducts.length === 0 &&
+          searchNote(`No products match "${needle}"`)}
+        {needle && found.hasMore && (
+          <div className="px-4 @3xl:px-8">
+            <MoreProducts
+              color={textColor}
+              borderColor={mutedColor}
+              loading={found.loadingMore}
+              failed={found.failed}
+              onMore={found.loadMore}
+            />
+          </div>
+        )}
+        {!needle && hasMoreProducts && (
+          <div className="mt-5 px-4 @3xl:mt-8 @3xl:px-8">
+            <button
+              type="button"
+              onClick={openAllProducts}
+              className="h-12 w-full rounded-xl border text-[15px] font-semibold transition-transform duration-150 active:scale-[0.98]"
+              style={{ color: textColor, borderColor: mutedColor }}
+            >
+              See all {productCount.toLocaleString()} products
+            </button>
+          </div>
+        )}
+        {allProducts && storeId && (
+          <AllProductsPage
+            storeId={storeId}
+            look={allProducts}
+            onClose={() => setAllProducts(null)}
+            renderTile={(tile) => (
+              <CatalogTile
+                tile={tile}
+                mode="products"
+                textColor={allProducts.textColor}
+                mutedColor={allProducts.mutedColor}
+                tileBg={allProducts.tileBg}
+                accent={allProducts.accent}
+                plain={plain}
+                onTap={() => openProduct(tile)}
+                onMenu={live ? tileMenu.open : undefined}
+              />
+            )}
+          />
+        )}
         {openedDrop && (
           <DropPage
             drop={openedDrop.drop}

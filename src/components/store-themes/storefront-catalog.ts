@@ -1,3 +1,4 @@
+import { containsPattern, searchWords } from "./product-search";
 import { useEffect, useState } from "react";
 import { supabase, type MySupabaseClient } from "@/lib/integrations/my-supabase/client";
 import { useStorefrontSeed } from "@/lib/storefront-seed";
@@ -40,13 +41,14 @@ export type StorefrontCatalog = {
   /** Full counts, not capped. */
   collectionCount: number;
   looseProductCount: number;
+  /** Every active product, in a collection or not. Missing from a copy cached
+   *  before this was added. */
+  productCount?: number;
 };
 
-// How many tiles the storefront grid shows. It was 4, but there is no
-// "see all" page behind the grid, so a fifth product simply could not be
-// reached (Diadem, 2026-12-12: 7 products listed, 4 on the store). Photos
-// are lazy-loaded at the size shown, so a full grid stays cheap; a store
-// past these needs a real paged "all products" view.
+// How many tiles the storefront grid shows; "See all products" has the rest
+// (AllProductsPage), this many at a time. Photos are lazy-loaded at the size
+// shown, so a full grid stays cheap.
 const PRODUCT_LIMIT = 48;
 const COLLECTION_LIMIT = 24;
 
@@ -96,6 +98,34 @@ function productTile(p: ProductRowWithVariants): PreviewTile {
     price: variants[0]?.price ?? null,
     compareAtPrice: variants[0]?.compare_at_price ?? null,
   };
+}
+
+/** One page of a store's active products, newest first, narrowed to names with
+ *  every word of `query`. null when it couldn't be loaded. */
+export async function loadProductPage(
+  storeId: string,
+  { query = "", from = 0 }: { query?: string; from?: number } = {},
+): Promise<{ products: PreviewTile[]; total: number } | null> {
+  let request = supabase
+    .from("products")
+    .select(PRODUCT_TILE_SELECT, { count: "exact" })
+    .eq("store_id", storeId)
+    .eq("status", "active");
+  for (const word of searchWords(query)) request = request.ilike("title", containsPattern(word));
+  const { data, count, error } = await request
+    .order("created_at", { ascending: false })
+    // Products imported together can share a time; without a second order the
+    // same one could come up on two pages and another on none.
+    .order("id")
+    .order("created_at", { referencedTable: "product_variants", ascending: true })
+    .range(from, from + PRODUCT_LIMIT - 1);
+  if (error) {
+    // A page past the end, because products were removed meanwhile.
+    if (error.code === "PGRST103") return { products: [], total: from };
+    console.error("all products", error);
+    return null;
+  }
+  return { products: data.map((p) => productTile(p)), total: count ?? from + data.length };
 }
 
 /** Everything a storefront's collection page shows: the collection's own
@@ -200,7 +230,7 @@ export async function fetchCatalog(
       .order("created_at", { ascending: false }),
     client
       .from("products")
-      .select("id, product_collections(collection_id)")
+      .select("id, product_collections(collection_id)", { count: "exact" })
       .eq("store_id", storeId)
       .eq("status", "active")
       .order("created_at", { ascending: false }),
@@ -247,6 +277,7 @@ export async function fetchCatalog(
     products,
     collectionCount: activeCollections.length,
     looseProductCount: looseIds.length,
+    productCount: prods.count ?? prods.data?.length ?? 0,
   };
 }
 
