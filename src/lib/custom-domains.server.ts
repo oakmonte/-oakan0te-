@@ -13,7 +13,7 @@
 // (api.store.domain.ts), so a seller can't squat a brand's name.
 
 import { supabaseAdmin } from "@/lib/integrations/my-supabase/client.server";
-import { ROOT_DOMAIN } from "@/lib/store-host";
+import { ROOT_DOMAIN, storeFromHost } from "@/lib/store-host";
 
 const API = "https://api.vercel.com";
 const PROJECT = () => process.env.VERCEL_PROJECT_ID || "oakmonte";
@@ -148,11 +148,15 @@ export async function removeDomain(domain: string): Promise<void> {
 }
 
 /** Whether the domain is live yet, and if not, the records to add. */
-export async function domainStatus(domain: string, storeId: string): Promise<DomainStatus> {
+export async function domainStatus(
+  domain: string,
+  storeId: string,
+  signal?: AbortSignal,
+): Promise<DomainStatus> {
   const name = encodeURIComponent(domain);
   const [project, config, owned] = await Promise.all([
-    vercel(`/v9/projects/${encodeURIComponent(PROJECT())}/domains/${name}`),
-    vercel(`/v6/domains/${name}/config`),
+    vercel(`/v9/projects/${encodeURIComponent(PROJECT())}/domains/${name}`, { signal }),
+    vercel(`/v6/domains/${name}/config`, { signal }),
     ownsDomain(domain, storeId),
   ]);
   const verified = project.body.verified === true;
@@ -205,10 +209,46 @@ function hostLabel(full: string, apex: string): string {
   return full.endsWith(`.${apex}`) ? full.slice(0, -(apex.length + 1)) : full;
 }
 
+const TTL = 60_000;
+
+const connectedDomains = new Map<string, { connected: Promise<boolean>; at: number }>();
+const CONNECTED_DOMAIN_CACHE_LIMIT = 1000;
+
+/** The SEO address is independent of the incoming host and of the sharing flag.
+ * A domain saved before its DNS is ready must not become the canonical. */
+export async function storeCanonicalUrl(store: {
+  id: string;
+  store_username: string;
+  custom_domain: string | null;
+}): Promise<string> {
+  const host = `${store.store_username}.${ROOT_DOMAIN}`;
+  // Some old or reserved handles cannot be served by the wildcard route.
+  const fallback =
+    storeFromHost(host) === store.store_username
+      ? `https://${host}/`
+      : `https://${ROOT_DOMAIN}/shop/${encodeURIComponent(store.store_username)}`;
+  const domain = store.custom_domain;
+  if (!domain || normalizeDomain(domain) !== domain || !customDomainsReady()) return fallback;
+
+  const key = `${store.id}:${domain}`;
+  const hit = connectedDomains.get(key);
+  if (hit && Date.now() - hit.at < TTL)
+    return (await hit.connected) ? `https://${domain}/` : fallback;
+
+  const connected = domainStatus(domain, store.id, AbortSignal.timeout(3000))
+    .then((status) => status.connected)
+    .catch(() => false);
+  if (connectedDomains.size >= CONNECTED_DOMAIN_CACHE_LIMIT) {
+    const oldest = connectedDomains.keys().next().value;
+    if (oldest !== undefined) connectedDomains.delete(oldest);
+  }
+  connectedDomains.set(key, { connected, at: Date.now() });
+  return (await connected) ? `https://${domain}/` : fallback;
+}
+
 // --- Which store a custom domain shows (server.ts, every request on one) ----
 
 const cache = new Map<string, { handle: string | null; at: number }>();
-const TTL = 60_000;
 
 export async function storeForDomain(host: string): Promise<string | null> {
   const hit = cache.get(host);
