@@ -64,7 +64,7 @@ function CartCheckoutPage() {
       to={{ to: "/cart" }}
       icon="chevron"
       alwaysShow
-      ariaLabel="Back to your bag"
+      ariaLabel="Back to your cart"
       className="grid h-10 w-10 place-items-center rounded-full bg-white/10"
     />
   );
@@ -80,14 +80,14 @@ function CartCheckoutPage() {
           </span>
           <p className="mt-5 text-[18px] font-semibold">Nothing to check out</p>
           <p className="mt-2 text-[14px] leading-relaxed text-white/55">
-            There&apos;s nothing from this store in your bag any more.
+            There&apos;s nothing from this store in your cart any more.
           </p>
           <button
             type="button"
             onClick={() => navigateUp({ to: "/cart" })}
             className="mt-6 h-12 rounded-full bg-[#2151f5] px-8 text-[16px] font-semibold text-white active:scale-[0.98]"
           >
-            Back to your bag
+            Back to your cart
           </button>
         </div>
       </CheckoutShell>
@@ -128,7 +128,7 @@ function CartCheckoutPage() {
                     </p>
                   )}
                   {status === "needsChoice" && (
-                    <p className="text-[13px] text-white/70">Pick an option in your bag</p>
+                    <p className="text-[13px] text-white/70">Pick an option in your cart</p>
                   )}
                 </div>
                 {total != null && (
@@ -147,7 +147,7 @@ function CartCheckoutPage() {
             onClick={() => navigateUp({ to: "/cart" })}
             className="font-semibold text-white underline underline-offset-2"
           >
-            Sort it out in your bag
+            Sort it out in your cart
           </button>
         </div>
       )}
@@ -158,7 +158,7 @@ function CartCheckoutPage() {
         subtotal={subtotal}
         subtotalLabel={count === 1 ? "Item" : `Items (${count})`}
         blockedReason={
-          problem ? "Fix the changes in your bag first." : checking ? "Checking prices…" : null
+          problem ? "Fix the changes in your cart first." : checking ? "Checking prices…" : null
         }
         // The bag keeps its lines until the order is paid (the order page
         // takes them out then): backing out of Paystack's page must leave

@@ -39,6 +39,7 @@ import {
   Monitor,
   Smartphone,
 } from "lucide-react";
+import { useOverlayHistory } from "@/hooks/use-overlay-history";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { THEMES, type Theme, type ThemeId } from "./types";
 import { readableTextColor } from "./colors";
@@ -1249,6 +1250,9 @@ export function PublicStorefront({
     (picked === "home" && !feedEnabled) || (picked === "messages" && !messagesShown)
       ? "shop"
       : picked;
+  // Back from Feed or Messages returns to the tab the store opened on, not out
+  // of the store. The seller's own preview has a Back button instead.
+  useOverlayHistory(!preview && tab !== "shop" && tab !== initialTab, () => setTab(initialTab));
   usePaintChrome(
     !paintChrome || themeLoading
       ? null

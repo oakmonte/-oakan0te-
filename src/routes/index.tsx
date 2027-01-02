@@ -68,7 +68,7 @@ const FEATURES = [
   {
     number: "03",
     title: "Get paid, safely.",
-    copy: "Payment sits in escrow until your customer confirms the piece, so a bad-faith return, a chargeback, or a customer who takes the product and refuses to pay doesn't cost you a thing.",
+    copy: "Payment sits in escrow until the piece is delivered, so a bad-faith return, a chargeback, or a customer who takes the product and refuses to pay doesn't cost you a thing.",
   },
   // Creator features: hidden while this page markets to sellers only.
   /*
@@ -99,10 +99,10 @@ const FEATURES = [
 // (its RESULTS array) — not fabricated traction numbers. This is a
 // pre-launch product; see POSTPONED.md.
 const STATS = [
-  { value: "0", label: "Payments released before your customer confirms" },
+  { value: "0", label: "Payments released before the piece is delivered" },
   { value: "100%", label: "Disputes routed through review, not chargebacks" },
   { value: "1", label: "Shared size chart across every listing" },
-  { value: "$0", label: "Hidden fees — every cost shown before you publish" },
+  { value: "₦0", label: "Hidden fees — every cost shown before you publish" },
 ];
 
 // Replaces three "plan" cards that all said FREE with nothing to actually

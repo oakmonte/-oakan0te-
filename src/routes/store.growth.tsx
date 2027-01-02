@@ -474,7 +474,7 @@ function LeftAtCheckoutSection({
             {naira(left.kobo)}
           </p>
           <p className="mt-2 text-[14px] leading-relaxed text-sd-ink-muted">
-            left in the bags of {plural(left.people, "person", "people")}. They were one tap from
+            left in the carts of {plural(left.people, "person", "people")}. They were one tap from
             buying: a friendly message often brings them back.
           </p>
           {left.cameBack > 0 && (
@@ -533,7 +533,7 @@ function LeftAtCheckoutSection({
 /** The pieces in a bag, said in one line: "Ankara wrap dress", "Ankara wrap
  *  dress and 2 more", with quantities over one. */
 function bagLine(items: CheckoutLeaver["items"]) {
-  if (items.length === 0) return "Their bag";
+  if (items.length === 0) return "Their cart";
   const first = items[0];
   const name = first.quantity > 1 ? `${first.quantity} × ${first.title}` : first.title;
   return items.length === 1 ? name : `${name} and ${items.length - 1} more`;

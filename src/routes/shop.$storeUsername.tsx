@@ -35,7 +35,10 @@ const getStorefront = createIsomorphicFn()
     const data = await loadStorefrontData(handle, product);
     // The page is public and the same for everyone (the session lives in the
     // browser, never in this HTML), so the edge may cache it.
-    setResponseHeader("Cache-Control", data ? STOREFRONT_CACHE_CONTROL : "no-store");
+    setResponseHeader(
+      "Cache-Control",
+      data?.canonical.cacheable ? STOREFRONT_CACHE_CONTROL : "no-store",
+    );
     return data;
   })
   .client(async (handle: string, product?: string): Promise<PublicStorefrontData | null> => {
@@ -75,7 +78,10 @@ export const Route = createFileRoute("/shop/$storeUsername")({
     const hero = heroImage(loaderData);
     const srcSet = cdnSrcSet(hero);
     const card = shareCard(loaderData);
-    const canonical = loaderData.linkedProduct ? null : loaderData.canonicalUrl;
+    const canonical =
+      !loaderData.linkedProduct && loaderData.canonical?.cacheable
+        ? loaderData.canonical.url
+        : null;
     return {
       meta: [
         {
@@ -108,6 +114,13 @@ function StoreNotFound() {
     <div className="flex min-h-dvh flex-col items-center justify-center bg-black px-10 text-center text-white">
       <p className="text-[20px] font-bold">This store doesn&apos;t exist</p>
       <p className="mt-2 text-[14.5px] text-white/55">Check the link and try again.</p>
+      {/* The full address: on a store's own one, "/" is this page again. */}
+      <a
+        href="https://oakmonte.store"
+        className="mt-6 grid h-12 place-items-center rounded-full bg-white px-6 text-[15px] font-semibold text-black"
+      >
+        Go to Oakmonte
+      </a>
     </div>
   );
 }

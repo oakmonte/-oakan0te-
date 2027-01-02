@@ -84,28 +84,36 @@ async function verifyValue(storeId: string): Promise<string> {
   return `oakmonte-verify=${hex.slice(0, 32)}`;
 }
 
-/** The TXT records at a name, through DNS over HTTPS (Cloudflare). Empty on
- *  any failure: unverified is the safe answer. */
-async function txtRecords(name: string): Promise<string[]> {
-  try {
-    const res = await fetch(
-      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`,
-      { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(3000) },
-    );
-    if (!res.ok) return [];
-    const body = (await res.json()) as { Answer?: { type: number; data: string }[] };
-    return (body.Answer ?? [])
-      .filter((a) => a.type === 16)
-      .map((a) => a.data.replace(/"\s*"/g, "").replace(/^"|"$/g, ""));
-  } catch {
-    return [];
-  }
+/** A resolver failure is distinct from a successful answer with no TXT proof. */
+async function txtRecords(name: string, signal: AbortSignal): Promise<string[]> {
+  const res = await fetch(
+    `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`,
+    { headers: { accept: "application/dns-json" }, signal },
+  );
+  if (!res.ok) throw new Error("Could not look up domain ownership");
+  const body = (await res.json()) as { Status?: number; Answer?: { type: number; data: string }[] };
+  if (body.Status === 3) return []; // NXDOMAIN
+  if (body.Status !== 0) throw new Error("DNS could not resolve domain ownership");
+  return (body.Answer ?? [])
+    .filter((answer) => answer.type === 16)
+    .map((answer) => answer.data.replace(/"\s*"/g, "").replace(/^"|"$/g, ""));
 }
 
-/** Whether `domain`'s DNS carries `storeId`'s TXT record. */
-export async function ownsDomain(domain: string, storeId: string): Promise<boolean> {
-  const want = await verifyValue(storeId);
-  return (await txtRecords(`${VERIFY_LABEL}.${domain}`)).includes(want);
+async function hasDomainProof(
+  domain: string,
+  storeId: string,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const [proof, records] = await Promise.all([
+    verifyValue(storeId),
+    txtRecords(`${VERIFY_LABEL}.${domain}`, signal),
+  ]);
+  return records.includes(proof);
+}
+
+/** Whether the DNS currently proves ownership, for the seller's domain setup. */
+export function ownsDomain(domain: string, storeId: string): Promise<boolean> {
+  return hasDomainProof(domain, storeId, AbortSignal.timeout(3000)).catch(() => false);
 }
 
 export type DomainStatus = {
@@ -148,15 +156,9 @@ export async function removeDomain(domain: string): Promise<void> {
 }
 
 /** Whether the domain is live yet, and if not, the records to add. */
-export async function domainStatus(
-  domain: string,
-  storeId: string,
-  signal?: AbortSignal,
-): Promise<DomainStatus> {
-  const name = encodeURIComponent(domain);
-  const [project, config, owned] = await Promise.all([
-    vercel(`/v9/projects/${encodeURIComponent(PROJECT())}/domains/${name}`, { signal }),
-    vercel(`/v6/domains/${name}/config`, { signal }),
+export async function domainStatus(domain: string, storeId: string): Promise<DomainStatus> {
+  const [[project, config], owned] = await Promise.all([
+    readVercelDomain(domain),
     ownsDomain(domain, storeId),
   ]);
   const verified = project.body.verified === true;
@@ -210,17 +212,112 @@ function hostLabel(full: string, apex: string): string {
 }
 
 const TTL = 60_000;
+const RETRY_DELAY = 5_000;
+const CACHE_LIMIT = 1000;
 
-const connectedDomains = new Map<string, { connected: Promise<boolean>; at: number }>();
-const CONNECTED_DOMAIN_CACHE_LIMIT = 1000;
+function wwwCounterpart(host: string): string {
+  return host.startsWith("www.") ? host.slice(4) : `www.${host}`;
+}
 
-/** The SEO address is independent of the incoming host and of the sharing flag.
- * A domain saved before its DNS is ready must not become the canonical. */
-export async function storeCanonicalUrl(store: {
+async function domainStore(host: string, signal = AbortSignal.timeout(3000)) {
+  const { data, error } = await supabaseAdmin
+    .from("stores")
+    .select("id, store_username")
+    .eq("custom_domain", host)
+    .abortSignal(signal)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+function readVercelDomain(domain: string, signal?: AbortSignal) {
+  const name = encodeURIComponent(domain);
+  return Promise.all([
+    vercel(`/v9/projects/${encodeURIComponent(PROJECT())}/domains/${name}`, { signal }),
+    vercel(`/v6/domains/${name}/config`, { signal }),
+  ]);
+}
+
+async function projectDomain(host: string, signal: AbortSignal) {
+  const [project, config] = await readVercelDomain(host, signal);
+  for (const response of [project, config]) {
+    if (!response.ok && response.status !== 404 && response.status !== 410) {
+      throw new Error("Could not verify the Vercel domain");
+    }
+  }
+  if (!project.ok || !config.ok) return null;
+  const { verified, redirect } = project.body;
+  const { misconfigured } = config.body;
+  if (typeof verified !== "boolean" || typeof misconfigured !== "boolean") {
+    throw new Error("Vercel returned incomplete domain information");
+  }
+  return verified && !misconfigured ? { redirect } : null;
+}
+
+async function connectedHost(domain: string, storeId: string): Promise<string | null> {
+  const signal = AbortSignal.timeout(3000);
+  const [project, owned] = await Promise.all([
+    projectDomain(domain, signal),
+    hasDomainProof(domain, storeId, signal),
+  ]);
+  if (!project || !owned) return null;
+  if (project.redirect == null) return domain;
+
+  // The app can serve the apex and its www counterpart for the same store.
+  // Verify the target on this project, and stop at a redirect or another store.
+  const target = wwwCounterpart(domain);
+  if (project.redirect !== target || normalizeDomain(target) !== target) return null;
+  const destination = await projectDomain(target, signal);
+  if (!destination || destination.redirect != null) return null;
+  const other = await domainStore(target, signal);
+  if (other && other.id !== storeId && (await hasDomainProof(target, other.id, signal)))
+    return null;
+  return target;
+}
+
+type DomainCheck = {
+  host?: string | null;
+  retryAt: number;
+  pending?: Promise<void>;
+};
+const checkedDomains = new Map<string, DomainCheck>();
+
+async function checkConnectedDomain(domain: string, storeId: string): Promise<DomainCheck> {
+  const key = `${storeId}:${domain}`;
+  let check = checkedDomains.get(key);
+  if (!check) {
+    if (checkedDomains.size >= CACHE_LIMIT) {
+      const oldest = checkedDomains.keys().next().value;
+      if (oldest !== undefined) checkedDomains.delete(oldest);
+    }
+    check = { retryAt: 0 };
+    checkedDomains.set(key, check);
+  }
+  const entry = check;
+  if (!entry.pending && Date.now() >= entry.retryAt) {
+    entry.pending = connectedHost(domain, storeId)
+      .then((host) => {
+        entry.host = host;
+        entry.retryAt = Date.now() + TTL;
+      })
+      .catch(() => {
+        // Keep the last confirmed answer and retry soon. An error is never a negative answer.
+        entry.retryAt = Date.now() + RETRY_DELAY;
+      })
+      .finally(() => {
+        entry.pending = undefined;
+      });
+  }
+  await entry.pending;
+  return entry;
+}
+
+/** The SEO address is independent of the incoming host and of the sharing flag. */
+export async function storeCanonicalAddress(store: {
   id: string;
   store_username: string;
   custom_domain: string | null;
-}): Promise<string> {
+}): Promise<{ url: string; cacheable: boolean }> {
   const host = `${store.store_username}.${ROOT_DOMAIN}`;
   // Some old or reserved handles cannot be served by the wildcard route.
   const fallback =
@@ -228,40 +325,41 @@ export async function storeCanonicalUrl(store: {
       ? `https://${host}/`
       : `https://${ROOT_DOMAIN}/shop/${encodeURIComponent(store.store_username)}`;
   const domain = store.custom_domain;
-  if (!domain || normalizeDomain(domain) !== domain || !customDomainsReady()) return fallback;
-
-  const key = `${store.id}:${domain}`;
-  const hit = connectedDomains.get(key);
-  if (hit && Date.now() - hit.at < TTL)
-    return (await hit.connected) ? `https://${domain}/` : fallback;
-
-  const connected = domainStatus(domain, store.id, AbortSignal.timeout(3000))
-    .then((status) => status.connected)
-    .catch(() => false);
-  if (connectedDomains.size >= CONNECTED_DOMAIN_CACHE_LIMIT) {
-    const oldest = connectedDomains.keys().next().value;
-    if (oldest !== undefined) connectedDomains.delete(oldest);
+  if (!domain || normalizeDomain(domain) !== domain || !customDomainsReady()) {
+    return { url: fallback, cacheable: true };
   }
-  connectedDomains.set(key, { connected, at: Date.now() });
-  return (await connected) ? `https://${domain}/` : fallback;
+  const { host: resolved } = await checkConnectedDomain(domain, store.id);
+  return { url: resolved ? `https://${resolved}/` : fallback, cacheable: resolved !== undefined };
 }
 
-// --- Which store a custom domain shows (server.ts, every request on one) ----
-
+// The canonical redirect target must render the same store when it is visited directly.
 const cache = new Map<string, { handle: string | null; at: number }>();
 
 export async function storeForDomain(host: string): Promise<string | null> {
   const hit = cache.get(host);
   if (hit && Date.now() - hit.at < TTL) return hit.handle;
-  const { data } = await supabaseAdmin
-    .from("stores")
-    .select("id, store_username")
-    .eq("custom_domain", host)
-    .maybeSingle();
-  const row = data as { id: string; store_username: string | null } | null;
-  // Only the store that proved it controls the domain is shown on it.
-  const handle =
-    row?.store_username && (await ownsDomain(host, row.id)) ? row.store_username : null;
-  cache.set(host, { handle, at: Date.now() });
-  return handle;
+  try {
+    const direct = await domainStore(host);
+    let handle: string | null = null;
+    if (
+      direct?.store_username &&
+      (await hasDomainProof(host, direct.id, AbortSignal.timeout(3000)))
+    ) {
+      handle = direct.store_username;
+    } else if (customDomainsReady() && normalizeDomain(host) === host) {
+      const alias = wwwCounterpart(host);
+      if (normalizeDomain(alias) === alias) {
+        const store = await domainStore(alias);
+        if (store?.store_username) {
+          const check = await checkConnectedDomain(alias, store.id);
+          if (check.host === undefined) return hit?.handle ?? null;
+          if (check.host === host) handle = store.store_username;
+        }
+      }
+    }
+    cache.set(host, { handle, at: Date.now() });
+    return handle;
+  } catch {
+    return hit?.handle ?? null;
+  }
 }

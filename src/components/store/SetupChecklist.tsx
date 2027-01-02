@@ -2,6 +2,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Palette, Wallet, Package, MapPin, Smartphone, Clapperboard, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useActiveStoreId } from "@/hooks/use-own-store";
+import { useOverlayHistory } from "@/hooks/use-overlay-history";
 import { POSTS_NEEDED, type StoreSetupStatus } from "@/hooks/use-store-setup-status";
 import { LocationsListSheet } from "@/components/store/LocationsListSheet";
 import { isInstallablePhone } from "@/lib/platform";
@@ -291,6 +292,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
   // disappeared from the list — both mean "render nothing", which is why every
   // read below goes through this rather than through the key.
   const warnIndex = orderWarningKey ? steps.findIndex((s) => s.key === orderWarningKey) : -1;
+  useOverlayHistory(warnIndex !== -1, () => setOrderWarningKey(null));
   const blockedByInstall =
     warnIndex !== -1 &&
     webappIndex !== -1 &&
@@ -457,7 +459,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
                   setOrderWarningKey(null);
                   steps[index].go();
                 }}
-                className="rounded-xl border border-sd-line py-1.5 text-sm font-medium text-sd-ink hover:bg-sd-elevated"
+                className="rounded-full border border-sd-line py-3.5 text-sm font-medium text-sd-ink hover:bg-sd-elevated"
               >
                 Skip ahead anyway
               </button>

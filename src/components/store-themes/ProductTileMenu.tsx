@@ -81,7 +81,7 @@ export function useProductTileMenu(): {
       if (r.added === 0) {
         const full = r.atLimit > 0 && r.unavailable === 0;
         showBagToast({
-          title: full ? "Already in your bag" : "Couldn't add this",
+          title: full ? "Already in your cart" : "Couldn't add this",
           detail: full
             ? "You already have as many as you can add."
             : "It's sold out or no longer listed.",
@@ -91,13 +91,13 @@ export function useProductTileMenu(): {
       }
       showBagToast({
         title: "Added to cart",
-        detail: r.needChoice > 0 ? `${tile.title} · pick your size in the bag` : tile.title,
+        detail: r.needChoice > 0 ? `${tile.title} · pick your size in the cart` : tile.title,
         image: tile.photos[0]?.url ?? null,
         viewBag: true,
       });
     } catch {
       showBagToast({
-        title: "Couldn't add to your bag",
+        title: "Couldn't add to your cart",
         detail: "Check your connection and try again.",
       });
     }

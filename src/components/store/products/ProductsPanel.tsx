@@ -303,7 +303,7 @@ export function ProductsPanel({ checklist }: { checklist?: boolean }) {
                 if (tab === "Collection" && !collectionId)
                   setCollectionId(collections[0]?.id ?? null);
               }}
-              className={`oak-tap flex-1 whitespace-nowrap px-1 text-center pb-3 -mb-px border-b-2 font-medium transition-colors duration-200 ${activeTab === tab ? "border-sd-ink font-semibold text-sd-ink" : "border-transparent text-sd-ink-muted"}`}
+              className={`oak-tap flex-1 whitespace-nowrap px-1 max-[350px]:px-0 max-[350px]:text-[12px] text-center pb-3 -mb-px border-b-2 font-medium transition-colors duration-200 ${activeTab === tab ? "border-sd-ink font-semibold text-sd-ink" : "border-transparent text-sd-ink-muted"}`}
             >
               {tab}
             </button>

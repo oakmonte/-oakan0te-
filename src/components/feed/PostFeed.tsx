@@ -1242,7 +1242,7 @@ function FeedPostCard({
       if (r.added === 0) {
         showBagToast({
           title:
-            r.atLimit > 0 && r.unavailable === 0 ? "Already in your bag" : "Couldn't add these",
+            r.atLimit > 0 && r.unavailable === 0 ? "Already in your cart" : "Couldn't add these",
           detail:
             r.atLimit > 0 && r.unavailable === 0
               ? "You already have as many as you can add."
@@ -1253,18 +1253,18 @@ function FeedPostCard({
       }
       const details = [
         r.needChoice > 0 &&
-          `Pick ${r.needChoice === 1 ? "a size" : "sizes"} in your bag before checkout.`,
+          `Pick ${r.needChoice === 1 ? "a size" : "sizes"} in your cart before checkout.`,
         skipped > 0 && `${skipped} couldn't be added.`,
       ].filter(Boolean);
       showBagToast({
-        title: r.added === 1 ? "Added to your bag" : `Added ${r.added} pieces to your bag`,
+        title: r.added === 1 ? "Added to your cart" : `Added ${r.added} pieces to your cart`,
         detail: details.join(" ") || undefined,
         image: tags[0]?.image ?? null,
         viewBag: true,
       });
     } catch {
       showBagToast({
-        title: "Couldn't add to your bag",
+        title: "Couldn't add to your cart",
         detail: "Check your connection and try again.",
       });
     } finally {
@@ -1801,10 +1801,10 @@ function FeedPostCard({
           {/* Add-to-cart: adds every product tagged on this post at once so
               the viewer can keep scrolling without leaving the feed.
               Hidden by WHO'S BROWSING, not by who owns the post: a store
-              identity doesn't buy, so it never sees the bag. Browsing as
+              identity doesn't buy, so it never sees the cart. Browsing as
               yourself you always see it — including on your own posts and
               your own store's, because owning a shop doesn't stop you buying
-              from it. The bag is local to the device (lib/cart.ts), so this
+              from it. The cart is local to the device (lib/cart.ts), so this
               works signed out too. */}
           {!asStore && (
             <RailAction label="Add tagged items to cart" onPress={() => void addTaggedToBag()}>

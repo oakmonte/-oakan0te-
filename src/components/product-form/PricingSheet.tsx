@@ -26,6 +26,7 @@ export function PricingSheet({
   onChangeCostPrice,
   onChangePassFeesToBuyer,
   onClose,
+  priceError,
   focusField = "price",
   appliesToAllVariants = false,
 }: {
@@ -39,6 +40,8 @@ export function PricingSheet({
   onChangeCostPrice: (v: string) => void;
   onChangePassFeesToBuyer: (v: boolean) => void;
   onClose: () => void;
+  /** Said under the price box: saving was tried without one. */
+  priceError?: string;
   /** Which box gets the cursor on open -- "cost" when the sheet was opened
    *  from a Cost price button, so the seller lands where they tapped. */
   focusField?: "price" | "cost";
@@ -112,8 +115,8 @@ export function PricingSheet({
                 </p>
               )}
               <p className="text-xs text-gray-600 mt-2">
-                This increases the price of the product by adding our {TOTAL_FEE_PCT} to the product
-                price.
+                Customers pay a little more, so you still receive your full price after our{" "}
+                {TOTAL_FEE_PCT} fee.
               </p>
             </div>
             <div className="pt-0.5 shrink-0">
@@ -139,6 +142,11 @@ export function PricingSheet({
             onChange={onChangePrice}
             autoFocus={focusField === "price"}
           />
+          {priceError && (
+            <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+              {priceError}
+            </p>
+          )}
           <p className="text-xs text-gray-600 mt-2">
             {passFeesToBuyer
               ? "What lands in your account. The customer is charged this plus the fees."

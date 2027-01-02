@@ -80,7 +80,7 @@ type OrderView = {
 const STATUS: Record<string, { title: string; note: string }> = {
   awaiting_payment: {
     title: "Waiting for payment",
-    note: "We haven't received your payment yet. If you've just paid, this updates in a moment. If you left the payment page, your bag still has these pieces: check out from there again.",
+    note: "We haven't received your payment yet. If you've just paid, this updates in a moment. If you left the payment page, your cart still has these pieces: check out from there again.",
   },
   awaiting_acceptance: {
     title: "Waiting for payment",

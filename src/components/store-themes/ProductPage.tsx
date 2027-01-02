@@ -8,13 +8,13 @@ import { track } from "@/lib/analytics";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 // ShieldCheck belongs to the buyer-protection note that is commented out below.
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ShoppingBag } from "lucide-react";
 import { PaperPlaneTilt } from "@/components/icons/phosphor";
 import { supabase } from "@/lib/integrations/my-supabase/client";
-import { useOverlayHistory } from "@/hooks/use-overlay-history";
+import { onOverlayEntry, useOverlayHistory } from "@/hooks/use-overlay-history";
 import { useBagToast } from "@/components/cart/BagToast";
 import { ReportContentButton } from "@/components/ReportContentButton";
-import { addToCart } from "@/lib/cart";
+import { addToCart, useCartCount } from "@/lib/cart";
 import { MAX_LINE_QTY, stockCeiling, variantLabelOf } from "@/lib/order-lines";
 import type { PreviewTile } from "./storefront-catalog";
 import type { StorefrontLook } from "./storefront-look";
@@ -177,6 +177,7 @@ export function ProductPage({
   visible?: boolean;
 }) {
   const navigate = useNavigate();
+  const cartCount = useCartCount();
   function goCheckout() {
     void navigate({
       to: "/checkout/$productId",
@@ -293,6 +294,8 @@ export function ProductPage({
   const price = variant?.price ?? tile.price;
   const compareAt = variant?.compare_at_price ?? tile.compareAtPrice;
   const soldOut = variant ? !inStock(variant) : false;
+  // Every option gone: one "Sold out" says it, not three dead buttons.
+  const allSoldOut = variants.length > 0 && !variants.some(inStock);
 
   // The selected variant, exactly as it will be bought. Prices and stock here
   // are what this page loaded; the bag re-checks them when it opens and the
@@ -316,7 +319,7 @@ export function ProductPage({
     showBagToast({
       // Nothing goes in only when the line is already full: every one in
       // stock, or as many as one order can carry.
-      title: added > 0 ? "Added to your bag" : "Already in your bag",
+      title: added > 0 ? "Added to your cart" : "Already in your cart",
       detail:
         added > 0
           ? label
@@ -380,13 +383,28 @@ export function ProductPage({
                   <ChevronLeft size={22} />
                   <span className="hidden md:inline">Back</span>
                 </button>
-                {data?.store && (
-                  <ProductShareButton
-                    handle={data.store.handle}
-                    productId={tile.id}
-                    title={data.title}
-                  />
-                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void navigate({ to: "/cart", replace: onOverlayEntry() })}
+                    aria-label={cartCount > 0 ? `Cart, ${cartCount} in it` : "Cart"}
+                    className="relative grid h-10 w-10 place-items-center rounded-full bg-black/45 text-white"
+                  >
+                    <ShoppingBag size={19} />
+                    {cartCount > 0 && (
+                      <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white px-1 text-[11px] font-bold tabular-nums text-black shadow">
+                        {cartCount > 99 ? "99+" : cartCount}
+                      </span>
+                    )}
+                  </button>
+                  {data?.store && (
+                    <ProductShareButton
+                      handle={data.store.handle}
+                      productId={tile.id}
+                      title={data.title}
+                    />
+                  )}
+                </div>
               </div>
             )}
 
@@ -561,7 +579,7 @@ export function ProductPage({
                         </button>
                       )}
                     </div>
-                    {canOffer && (
+                    {canOffer && !allSoldOut && (
                       <button
                         type="button"
                         disabled={soldOut || dropLocked || !variant?.price}
@@ -572,16 +590,18 @@ export function ProductPage({
                         Make Offer
                       </button>
                     )}
-                    <button
-                      type="button"
-                      disabled={soldOut || dropLocked || !data || !variant?.price}
-                      onClick={addToBag}
-                      // The whole row when Make Offer is hidden.
-                      className={`h-14 rounded-2xl text-[16px] font-semibold disabled:opacity-40 ${canOffer ? "" : "col-span-2"}`}
-                      style={btn}
-                    >
-                      Add to Bag
-                    </button>
+                    {!allSoldOut && (
+                      <button
+                        type="button"
+                        disabled={soldOut || dropLocked || !data || !variant?.price}
+                        onClick={addToBag}
+                        // The whole row when Make Offer is hidden.
+                        className={`h-14 rounded-2xl text-[16px] font-semibold disabled:opacity-40 ${canOffer ? "" : "col-span-2"}`}
+                        style={btn}
+                      >
+                        Add to Cart
+                      </button>
+                    )}
                   </div>
 
                   {/* Buyer-protection note, switched off (Diadem, 2026-10-17): commented

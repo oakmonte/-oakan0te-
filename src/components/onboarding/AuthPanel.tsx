@@ -492,6 +492,8 @@ function AuthPanelInner({ intent, title, subtitle, defaultMode = "code" }: Props
     const { data, error: signInError } = await signInWithPassword(email.trim(), password);
     setBusy(null);
     if (signInError || !data.session) {
+      // The note above the form already says there's no account with this email.
+      if (intent === null && emailStatus === "unregistered") return;
       setError(
         "That email and password don't match. If you signed up with Apple or Google and never set a password, use that button — or get a code instead.",
       );

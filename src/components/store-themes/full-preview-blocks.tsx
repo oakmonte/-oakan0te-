@@ -33,6 +33,7 @@ import {
   SquareDashed,
   Type as TypeIcon,
 } from "lucide-react";
+import { onOverlayEntry, useOverlayHistory } from "@/hooks/use-overlay-history";
 import productPlaceholder from "@/assets/Store theme placeholder images/Products and collection image placeholder.jpg";
 import { ThemeText } from "./EditableText";
 import { cdnSrcSet, IMAGE_SIZES } from "@/lib/cdn-image";
@@ -700,6 +701,10 @@ export function PhoneHeader({
   const search = useContext(StorefrontSearchContext);
   const storeHandle = useStoreHandle(useContext(StorefrontStoreIdContext));
   const [searchOpen, setSearchOpen] = useState(false);
+  useOverlayHistory(live && searchOpen, () => {
+    setSearchOpen(false);
+    search?.setQuery("");
+  });
   // Tapping the logo in edit mode opens LogoEditor on the current logo (or
   // empty, for a store with none): reframe it, or Change photo from inside.
   // Never straight to the gallery.
@@ -868,7 +873,7 @@ export function PhoneHeader({
                 <button
                   type="button"
                   aria-label="Cart"
-                  onClick={() => void navigate({ to: "/cart" })}
+                  onClick={() => void navigate({ to: "/cart", replace: onOverlayEntry() })}
                   className="active:scale-90 transition-transform duration-150"
                 >
                   <ShoppingBag size={24} strokeWidth={2} />

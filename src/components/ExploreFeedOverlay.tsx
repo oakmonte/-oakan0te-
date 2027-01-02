@@ -266,10 +266,10 @@ export function ListedItemsPage({
                 )}
                 <button
                   type="button"
-                  aria-label="Add to bag"
+                  aria-label="Add to cart"
                   onClick={() =>
                     void addProductsToCart([item.id]).then((r) =>
-                      showLocked(r.added > 0 ? "Added to your bag" : "Couldn't add this"),
+                      showLocked(r.added > 0 ? "Added to your cart" : "Couldn't add this"),
                     )
                   }
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-transform duration-150 ease-out active:scale-[0.92]"
