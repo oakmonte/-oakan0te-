@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImageIcon, Loader2, Plus, X } from "lucide-react";
 
 /** Shared multi-image picker for both the base product page and a variant's
@@ -14,7 +14,6 @@ export function ImageGallery({
   onRemove,
   onAddTap,
   uploading,
-  addButtonRef,
   max,
   fullNote,
 }: {
@@ -23,7 +22,6 @@ export function ImageGallery({
   onRemove: (url: string) => void;
   onAddTap: () => void;
   uploading?: boolean;
-  addButtonRef?: React.RefObject<HTMLButtonElement | null>;
   /** At this many photos the + tile goes and a note says so. */
   max?: number;
   /** Added to that note, e.g. where else photos can go. */
@@ -56,7 +54,6 @@ export function ImageGallery({
             so tapping the text (not just the icon sitting on top of it) did
             nothing. */}
         <button
-          ref={addButtonRef}
           type="button"
           onClick={onAddTap}
           disabled={uploading}
@@ -105,7 +102,6 @@ export function ImageGallery({
         onReorder={onReorder}
         onAddTap={onAddTap}
         uploading={uploading}
-        addButtonRef={addButtonRef}
         full={max != null && images.length >= max}
       />
 
@@ -128,7 +124,6 @@ function ThumbStrip({
   onReorder,
   onAddTap,
   uploading,
-  addButtonRef,
   full,
 }: {
   images: string[];
@@ -137,7 +132,6 @@ function ThumbStrip({
   onReorder: (next: string[]) => void;
   onAddTap: () => void;
   uploading?: boolean;
-  addButtonRef?: React.RefObject<HTMLButtonElement | null>;
   full?: boolean;
 }) {
   const [dragUrl, setDragUrl] = useState<string | null>(null);
@@ -384,28 +378,25 @@ function ThumbStrip({
           </button>
         </div>
       ))}
-      {!full && <AddTile ref={addButtonRef} onClick={onAddTap} uploading={uploading} />}
+      {!full && <AddTile onClick={onAddTap} uploading={uploading} />}
     </div>
   );
 }
 
-const AddTile = forwardRef<HTMLButtonElement, { onClick: () => void; uploading?: boolean }>(
-  function AddTile({ onClick, uploading }, ref) {
-    return (
-      <button
-        ref={ref}
-        type="button"
-        onClick={onClick}
-        disabled={uploading}
-        aria-label="Add more images"
-        className="w-14 h-14 shrink-0 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center disabled:opacity-60"
-      >
-        {uploading ? (
-          <Loader2 size={16} className="text-gray-400 animate-spin" />
-        ) : (
-          <Plus size={16} className="text-gray-400" />
-        )}
-      </button>
-    );
-  },
-);
+function AddTile({ onClick, uploading }: { onClick: () => void; uploading?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={uploading}
+      aria-label="Add more images"
+      className="w-14 h-14 shrink-0 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center disabled:opacity-60"
+    >
+      {uploading ? (
+        <Loader2 size={16} className="text-gray-400 animate-spin" />
+      ) : (
+        <Plus size={16} className="text-gray-400" />
+      )}
+    </button>
+  );
+}

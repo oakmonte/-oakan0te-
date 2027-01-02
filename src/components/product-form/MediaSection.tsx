@@ -1,10 +1,6 @@
 import { MAX_PRODUCT_PHOTOS } from "@/lib/media-limits";
 import { useEffect, useRef, useState } from "react";
 import { ImageGallery } from "./ImageGallery";
-import { DraftImagePickerSheet } from "./DraftImagePickerSheet";
-import { PostImagePickerSheet } from "./PostImagePickerSheet";
-import type { PickedMedia } from "./MediaPickerSheet";
-import { ImageSourceSheet, type ImageSource } from "./ImageSourceSheet";
 import { useMultiFilePicker } from "@/hooks/use-file-picker";
 import { startBackgroundUpload, onBackgroundUploadDone } from "@/lib/background-upload";
 import { androidChromeIntentUrl, isInAppBrowser } from "@/lib/in-app-browser";
@@ -31,10 +27,6 @@ export function MediaSection({
   // single-select and only ever has a cover image.
   const supportsGallery = !!onAdditionalChange;
 
-  const [sourceSheetOpen, setSourceSheetOpen] = useState(false);
-  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
-  const [draftsOpen, setDraftsOpen] = useState(false);
-  const [postsOpen, setPostsOpen] = useState(false);
   const filePicker = useMultiFilePicker("image/*", supportsGallery);
   // Inside another app's browser (Instagram, TikTok, WhatsApp...), some
   // Android versions never open the photo picker at all: the tap just does
@@ -49,7 +41,6 @@ export function MediaSection({
         : null,
     });
   }, []);
-  const addButtonRef = useRef<HTMLButtonElement>(null);
 
   const images = mainImageUrl ? [mainImageUrl, ...additionalImageUrls] : additionalImageUrls;
   // Read inside the background-upload success callback instead of closing
@@ -67,11 +58,6 @@ export function MediaSection({
     const [first, ...rest] = next;
     onChange(first ?? "");
     onAdditionalChange?.(rest);
-  }
-
-  function openSourceSheet() {
-    setAnchorRect(addButtonRef.current?.getBoundingClientRect() ?? null);
-    setSourceSheetOpen(true);
   }
 
   function addUrls(urls: string[]) {
@@ -109,27 +95,8 @@ export function MediaSection({
     }
   }
 
-  async function handleSource(source: ImageSource) {
-    setSourceSheetOpen(false);
-    if (source === "drafts") {
-      setDraftsOpen(true);
-      return;
-    }
-    if (source === "posts") {
-      setPostsOpen(true);
-      return;
-    }
+  async function pickImages() {
     uploadFiles(await filePicker.pick());
-  }
-
-  function handlePicked(media: PickedMedia[]) {
-    setDraftsOpen(false);
-    addUrls(media.map((m) => m.url));
-  }
-
-  function handlePickedFromPosts(media: PickedMedia[]) {
-    setPostsOpen(false);
-    addUrls(media.map((m) => m.url));
   }
 
   return (
@@ -142,8 +109,7 @@ export function MediaSection({
         images={images}
         onReorder={applyImages}
         onRemove={(url) => applyImages(images.filter((u) => u !== url))}
-        onAddTap={openSourceSheet}
-        addButtonRef={addButtonRef}
+        onAddTap={pickImages}
       />
 
       {inAppBrowser && (
@@ -157,23 +123,6 @@ export function MediaSection({
             <>Open this page in Safari from the ••• menu.</>
           )}
         </p>
-      )}
-
-      {sourceSheetOpen && (
-        <ImageSourceSheet
-          anchorRect={anchorRect}
-          onSelect={handleSource}
-          onClose={() => setSourceSheetOpen(false)}
-        />
-      )}
-      {draftsOpen && (
-        <DraftImagePickerSheet onSelect={handlePicked} onClose={() => setDraftsOpen(false)} />
-      )}
-      {postsOpen && (
-        <PostImagePickerSheet
-          onSelect={handlePickedFromPosts}
-          onClose={() => setPostsOpen(false)}
-        />
       )}
     </div>
   );

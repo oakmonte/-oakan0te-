@@ -44,10 +44,6 @@ import { exportComposite, exportPhoto } from "@/lib/after-shot-export";
 import { videoDuration, videoThumbnail } from "@/lib/video-sequence";
 import { adjustToCss, NEUTRAL_ADJUST, type PhotoAdjust } from "@/lib/photo-adjust";
 import type { CropRect } from "@/lib/crop-rect";
-import { ImageSourceSheet, type ImageSource } from "@/components/product-form/ImageSourceSheet";
-import { DraftImagePickerSheet } from "@/components/product-form/DraftImagePickerSheet";
-import { PostImagePickerSheet } from "@/components/product-form/PostImagePickerSheet";
-import type { PickedMedia } from "@/components/product-form/MediaPickerSheet";
 import { type CaptureAudio, setPendingCapture, takePendingCapture } from "@/lib/capture-handoff";
 import {
   blankPhotoEdits,
@@ -180,10 +176,6 @@ function PhotoEditor() {
   const [previewFilterIntensity, setPreviewFilterIntensity] = useState<number | null>(null);
   const [favoritedFilterIds, setFavoritedFilterIds] = useState<Set<string>>(new Set());
 
-  const [sourceOpen, setSourceOpen] = useState(false);
-  const [sourceAnchor, setSourceAnchor] = useState<DOMRect | null>(null);
-  const [draftsOpen, setDraftsOpen] = useState(false);
-  const [postsOpen, setPostsOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -521,24 +513,8 @@ function PhotoEditor() {
     // would re-run this on every keystroke elsewhere in the component.
   }, []);
 
-  function handlePickedUrls(picked: PickedMedia[]) {
-    // Photos only here by construction — this editor asks the picker for
-    // stills, since a carousel slide can't be a video.
-    addPhotos(picked.map((m) => ({ url: m.url, remote: true })));
-    setDraftsOpen(false);
-    setPostsOpen(false);
-  }
-
-  function openSource(e: React.MouseEvent<HTMLElement>) {
-    setSourceAnchor(e.currentTarget.getBoundingClientRect());
-    setSourceOpen(true);
-  }
-
-  function chooseSource(source: ImageSource) {
-    setSourceOpen(false);
-    if (source === "device") fileInputRef.current?.click();
-    else if (source === "drafts") setDraftsOpen(true);
-    else setPostsOpen(true);
+  function pickPhotos() {
+    fileInputRef.current?.click();
   }
 
   /** Hold a thumbnail, then drag it. Order is the post: `photos[0]` is the
@@ -1023,12 +999,9 @@ function PhotoEditor() {
         }}
       >
         {empty ? (
-          // Nothing added yet: the plus IS the screen. Same three sources the
-          // product form offers, so "upload from drafts" means the same thing
-          // in both places.
           <button
             type="button"
-            onClick={openSource}
+            onClick={pickPhotos}
             className="flex flex-col items-center gap-3 active:scale-95"
             aria-label="Add photos to begin"
           >
@@ -1305,7 +1278,7 @@ function PhotoEditor() {
                 {!hasLive && (
                   <button
                     type="button"
-                    onClick={openSource}
+                    onClick={pickPhotos}
                     aria-label="Add photos"
                     className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[6px] bg-white/[0.12] active:scale-90"
                   >
@@ -1430,20 +1403,6 @@ function PhotoEditor() {
           onPlay={() => setAuditioning(true)}
           onPause={() => setAuditioning(false)}
         />
-      )}
-
-      {sourceOpen && (
-        <ImageSourceSheet
-          anchorRect={sourceAnchor}
-          onSelect={chooseSource}
-          onClose={() => setSourceOpen(false)}
-        />
-      )}
-      {draftsOpen && (
-        <DraftImagePickerSheet onSelect={handlePickedUrls} onClose={() => setDraftsOpen(false)} />
-      )}
-      {postsOpen && (
-        <PostImagePickerSheet onSelect={handlePickedUrls} onClose={() => setPostsOpen(false)} />
       )}
     </div>
   );

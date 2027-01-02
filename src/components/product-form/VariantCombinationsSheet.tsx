@@ -1,6 +1,6 @@
 import { MAX_VARIANT_PHOTOS } from "@/lib/media-limits";
 import type { DeliveryForm } from "@/lib/product-delivery";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PageSheet } from "@/components/PageSheet";
 import type { WeightEstimate } from "@/lib/weight-estimate";
 import { Check, ChevronLeft, ImageIcon, X, ChevronRight } from "lucide-react";
@@ -8,9 +8,6 @@ import type { VariantOption, VariantRow } from "./VariantMatrixBuilder";
 import { weightVolumeValueOf, hasWeightVolumeAxis } from "./variant-combinations";
 import { stockTotal } from "./variant-stock";
 import { ImageGallery } from "./ImageGallery";
-import { DraftImagePickerSheet } from "./DraftImagePickerSheet";
-import type { PickedMedia } from "./MediaPickerSheet";
-import { ImageSourceSheet, type ImageSource } from "./ImageSourceSheet";
 import { InventorySheet, type InventoryValues } from "./InventorySheet";
 import { WeightSheet } from "./WeightSheet";
 import { VariantName } from "./VariantName";
@@ -823,16 +820,7 @@ function VariantImagePopover({
   const [images, setImages] = useState(
     initialValue ? [initialValue, ...initialAdditional] : initialAdditional,
   );
-  const [sourceSheetOpen, setSourceSheetOpen] = useState(false);
-  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
-  const [draftsOpen, setDraftsOpen] = useState(false);
   const filePicker = useMultiFilePicker("image/*");
-  const addButtonRef = useRef<HTMLButtonElement>(null);
-
-  function openSourceSheet() {
-    setAnchorRect(addButtonRef.current?.getBoundingClientRect() ?? null);
-    setSourceSheetOpen(true);
-  }
 
   function addUrls(urls: string[]) {
     if (urls.length === 0) return;
@@ -860,18 +848,8 @@ function VariantImagePopover({
     }
   }
 
-  async function handleSource(source: ImageSource) {
-    setSourceSheetOpen(false);
-    if (source === "drafts") {
-      setDraftsOpen(true);
-      return;
-    }
+  async function pickImages() {
     uploadFiles(await filePicker.pick());
-  }
-
-  function handlePicked(media: PickedMedia[]) {
-    setDraftsOpen(false);
-    addUrls(media.map((m) => m.url));
   }
 
   // Tapping a base-product photo adds it to this variant; tapping it again
@@ -914,8 +892,7 @@ function VariantImagePopover({
             images={images}
             onReorder={setImages}
             onRemove={(url) => setImages((prev) => prev.filter((u) => u !== url))}
-            onAddTap={openSourceSheet}
-            addButtonRef={addButtonRef}
+            onAddTap={pickImages}
           />
 
           {baseImages.length > 0 && (
@@ -946,17 +923,6 @@ function VariantImagePopover({
               </div>
               <p className="mt-1.5 text-xs text-gray-400">Tap to select</p>
             </div>
-          )}
-
-          {sourceSheetOpen && (
-            <ImageSourceSheet
-              anchorRect={anchorRect}
-              onSelect={handleSource}
-              onClose={() => setSourceSheetOpen(false)}
-            />
-          )}
-          {draftsOpen && (
-            <DraftImagePickerSheet onSelect={handlePicked} onClose={() => setDraftsOpen(false)} />
           )}
         </div>
         <button

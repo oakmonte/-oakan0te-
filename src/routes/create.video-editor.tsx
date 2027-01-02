@@ -46,10 +46,6 @@ import { CAMERA_FILTERS, previewCssAtIntensity } from "@/components/camera/filte
 import { useLockedViewport } from "@/hooks/use-locked-viewport";
 import { useFittedSize } from "@/hooks/use-fitted-size";
 import { adjustToCss, NEUTRAL_ADJUST } from "@/lib/photo-adjust";
-import { ImageSourceSheet, type ImageSource } from "@/components/product-form/ImageSourceSheet";
-import { DraftImagePickerSheet } from "@/components/product-form/DraftImagePickerSheet";
-import { PostImagePickerSheet } from "@/components/product-form/PostImagePickerSheet";
-import type { PickedMedia } from "@/components/product-form/MediaPickerSheet";
 import {
   type EditorMusic,
   discardVideoEditorSession,
@@ -174,10 +170,6 @@ function VideoEditor() {
   const [previewFilterIntensity, setPreviewFilterIntensity] = useState<number | null>(null);
   const [favoritedFilterIds, setFavoritedFilterIds] = useState<Set<string>>(new Set());
 
-  const [sourceOpen, setSourceOpen] = useState(false);
-  const [sourceAnchor, setSourceAnchor] = useState<DOMRect | null>(null);
-  const [draftsOpen, setDraftsOpen] = useState(false);
-  const [postsOpen, setPostsOpen] = useState(false);
   // Music laid over the whole timeline. Session-lived like the clips are, and
   // parked with them so it survives the trip to publish.
   //
@@ -203,7 +195,7 @@ function VideoEditor() {
   const [clipEditing, setClipEditing] = useState(false);
   // Set while the media picker is being used to REPLACE a clip rather than add
   // one. The picker is the same; where its result goes is not.
-  const [replaceTargetId, setReplaceTargetId] = useState<string | null>(null);
+  const replaceTargetId = useRef<string | null>(null);
   const [soundOpen, setSoundOpen] = useState(false);
   const [soundLoading, setSoundLoading] = useState(false);
   const [soundError, setSoundError] = useState<string | null>(null);
@@ -449,8 +441,7 @@ function VideoEditor() {
 
   /** Read a video clip's length and poster frame.
    *
-   *  `posterUrl` short-circuits the frame grab for clips picked from drafts or
-   *  posts, which already have a stored thumbnail. That matters beyond speed:
+   *  `posterUrl` short-circuits the frame grab for a resumed draft.
    *  grabbing a frame means drawing a remote video to a canvas, which the
    *  browser blocks unless the bucket sends CORS headers. Using the stored
    *  poster avoids the question entirely.
@@ -517,7 +508,8 @@ function VideoEditor() {
     // Replacing takes the first file and ignores the rest: one clip is being
     // swapped for one other, and quietly appending the extras would be a
     // different edit from the one that was asked for.
-    const target = replaceTargetId ? clips.find((c) => c.id === replaceTargetId) : null;
+    const targetId = replaceTargetId.current;
+    const target = targetId ? clips.find((c) => c.id === targetId) : null;
     if (target) {
       const file = Array.from(files).find(
         (f) => f.type.startsWith("video/") || f.type.startsWith("image/"),
@@ -600,48 +592,12 @@ function VideoEditor() {
     }
   }, [addClips, measureVideo, measurePhoto]);
 
-  /** Clips picked from drafts or published posts. Unlike the product form,
-   *  which can only use stills, this screen takes both — an old video is as
-   *  valid a piece of a new one as a photo is. */
-  function handlePicked(picked: PickedMedia[]) {
-    const target = replaceTargetId ? clips.find((c) => c.id === replaceTargetId) : null;
-    if (target && picked[0]) {
-      const item = picked[0];
-      replaceClip(
-        target,
-        { kind: item.kind, blob: new Blob(), url: item.url, remote: true },
-        item.thumbnailUrl,
-      );
-      setDraftsOpen(false);
-      setPostsOpen(false);
-      return;
-    }
-    const created: Clip[] = picked.map((item) => ({
-      id: newClipId(),
-      kind: item.kind,
-      blob: new Blob(),
-      url: item.url,
-      remote: true,
-      ...blankClipEdits(),
-    }));
-    addClips(created);
-    created.forEach((clip, i) =>
-      clip.kind === "video" ? void measureVideo(clip, picked[i].thumbnailUrl) : measurePhoto(clip),
-    );
-    setDraftsOpen(false);
-    setPostsOpen(false);
-  }
-
   /** Swap a clip's source, keeping the look the seller gave it.
    *
    *  Filter, tone, fit and mute survive; trim, filmstrip and duration cannot,
    *  because they describe the old file. A photo keeps how long it holds, which
    *  is the one duration that belongs to the edit rather than to the source. */
-  function replaceClip(
-    target: Clip,
-    next: Pick<Clip, "kind" | "blob" | "url" | "remote">,
-    poster?: string | null,
-  ) {
+  function replaceClip(target: Clip, next: Pick<Clip, "kind" | "blob" | "url" | "remote">) {
     push();
     const replaced: Clip = {
       ...target,
@@ -654,27 +610,15 @@ function VideoEditor() {
       frames: [],
     };
     setClips((prev) => prev.map((c) => (c.id === target.id ? replaced : c)));
-    setReplaceTargetId(null);
-    if (replaced.kind === "video") void measureVideo(replaced, poster ?? null, target);
+    replaceTargetId.current = null;
+    if (replaced.kind === "video") void measureVideo(replaced, null, target);
     else measurePhoto(replaced);
   }
 
-  /** The picker, for ADDING. Replace opens the same sheets with a target set;
-   *  every add path comes through here and clears it, because a Replace the
-   *  seller backed out of (closing the photo library, say, which reports
-   *  nothing) used to stay armed — and the next "+" silently swapped that clip
-   *  out instead of adding one. */
-  function openSource(e: React.MouseEvent<HTMLElement>) {
-    setReplaceTargetId(null);
-    setSourceAnchor(e.currentTarget.getBoundingClientRect());
-    setSourceOpen(true);
-  }
-
-  function chooseSource(source: ImageSource) {
-    setSourceOpen(false);
-    if (source === "device") fileInputRef.current?.click();
-    else if (source === "drafts") setDraftsOpen(true);
-    else setPostsOpen(true);
+  function pickMedia() {
+    // Clear the replacement target if the seller canceled a previous pick.
+    replaceTargetId.current = null;
+    fileInputRef.current?.click();
   }
 
   function handleStickerFiles(files: FileList | null) {
@@ -1143,9 +1087,8 @@ function VideoEditor() {
           label: "Replace",
           icon: RefreshCw,
           run: () => {
-            setReplaceTargetId(editTarget.id);
-            setSourceAnchor(null);
-            setSourceOpen(true);
+            replaceTargetId.current = editTarget.id;
+            fileInputRef.current?.click();
           },
         },
         // Third, not last: at the end of a scrolling row it was the one action
@@ -1311,7 +1254,7 @@ function VideoEditor() {
         {empty ? (
           <button
             type="button"
-            onClick={openSource}
+            onClick={pickMedia}
             className="flex flex-col items-center gap-3 active:scale-95"
             aria-label="Start with photos or videos"
           >
@@ -1605,7 +1548,7 @@ function VideoEditor() {
             <div className="px-4 pb-3">
               <button
                 type="button"
-                onClick={openSource}
+                onClick={pickMedia}
                 className="flex h-[62px] w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-white/25 text-[13px] text-white/65 active:scale-[0.99]"
               >
                 Add media to start your video
@@ -1630,7 +1573,7 @@ function VideoEditor() {
               }}
               onTrim={handleTrim}
               onReorder={handleReorder}
-              onAdd={openSource}
+              onAdd={pickMedia}
               onSplit={handleSplit}
               onToggleMute={(id) => {
                 const clip = clips.find((c) => c.id === id);
@@ -1779,28 +1722,6 @@ function VideoEditor() {
         onClose={() => setSoundOpen(false)}
         onPick={chooseTrack}
       />
-
-      {sourceOpen && (
-        <ImageSourceSheet
-          anchorRect={sourceAnchor}
-          onSelect={chooseSource}
-          onClose={() => setSourceOpen(false)}
-        />
-      )}
-      {draftsOpen && (
-        <DraftImagePickerSheet
-          include="all"
-          onSelect={handlePicked}
-          onClose={() => setDraftsOpen(false)}
-        />
-      )}
-      {postsOpen && (
-        <PostImagePickerSheet
-          include="all"
-          onSelect={handlePicked}
-          onClose={() => setPostsOpen(false)}
-        />
-      )}
     </div>
   );
 }
