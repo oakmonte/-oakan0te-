@@ -59,6 +59,13 @@ function queueSelfBack() {
   });
 }
 
+/** True while the newest history entry is an open overlay's own. A page opened
+ *  from that overlay should take the entry's place (`replace`), or coming back
+ *  lands on an entry with nothing behind it and one back does nothing. */
+export function onOverlayEntry(): boolean {
+  return typeof window !== "undefined" && window.history.state?.__oakOverlay === true;
+}
+
 export function useOverlayHistory(open: boolean, onClose: () => void) {
   const router = useRouter();
 

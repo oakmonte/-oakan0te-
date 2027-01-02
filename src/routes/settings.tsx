@@ -434,7 +434,7 @@ function StoreSection() {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-white/45 bg-white/[0.08] px-4 py-3.5 text-[14px] text-white placeholder:text-white/50 focus:outline-none focus:border-white/40 transition-colors";
+  "w-full rounded-xl border border-white/45 bg-white/[0.08] px-4 py-3.5 text-[16px] text-white placeholder:text-white/50 focus:outline-none focus:border-white/40 transition-colors";
 
 function PasswordRow({ email, hasPassword }: { email: string | null; hasPassword: boolean }) {
   const [open, setOpen] = useState(false);

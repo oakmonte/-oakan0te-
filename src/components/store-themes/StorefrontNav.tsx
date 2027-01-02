@@ -204,7 +204,10 @@ export function StorefrontNav({
       </header>
 
       <nav
-        className={`pointer-events-none fixed inset-x-0 bottom-0 flex items-center justify-between gap-3 px-4 md:mx-auto md:max-w-[760px] ${overPage ? "z-[91]" : "z-40"}`}
+        className={`pointer-events-none fixed inset-x-0 bottom-0 flex items-center justify-between gap-3 px-4 md:mx-auto md:max-w-[760px] ${
+          // On a short screen it would cover the price and the buy buttons.
+          overPage ? "z-[91] [@media(max-height:600px)]:hidden" : "z-40"
+        }`}
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
       >
         {preview ? (

@@ -1,7 +1,8 @@
 import { StatusPicker } from "@/components/product-form/StatusPicker";
+import { DiscardChangesDialog } from "@/components/product-form/DiscardChangesDialog";
 import { DraftWarningDialog } from "@/components/product-form/DraftWarningDialog";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronRight, Check, ImageIcon, Plus } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
 import { pathTarget } from "@/lib/nav-hierarchy";
@@ -64,6 +65,8 @@ function NewCollection() {
   // is usually meant to be seen.
   const [status, setStatus] = useState<"draft" | "active">("active");
   const [draftWarningOpen, setDraftWarningOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const pendingBack = useRef<(() => void) | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   // Set once the `collections` row itself is created -- lets a failed
@@ -72,6 +75,16 @@ function NewCollection() {
   const [createdCollectionId, setCreatedCollectionId] = useState<string | null>(null);
 
   const hasDescription = stripHtml(description).length > 0;
+
+  function leave(back: () => void) {
+    if (!title.trim() && !hasDescription && !imageUrl && productIds.length === 0) {
+      back();
+      return;
+    }
+    pendingBack.current = back;
+    setDiscardOpen(true);
+  }
+
   const shown = productIds.map((pid) => rows[pid]).filter((r): r is ProductRow => !!r);
 
   async function handleApplyProducts(nextIds: string[]) {
@@ -229,6 +242,17 @@ function NewCollection() {
           ariaLabel="Cancel"
           to={pathTarget(returnTo)}
           className="text-sm text-sd-ink-muted flex items-center gap-0.5 -ml-1"
+          onIntercept={leave}
+        />
+        <DiscardChangesDialog
+          open={discardOpen}
+          description="This collection won't be saved."
+          onKeepEditing={() => setDiscardOpen(false)}
+          onDiscard={() => {
+            setDiscardOpen(false);
+            pendingBack.current?.();
+            pendingBack.current = null;
+          }}
         />
         <span className="font-semibold text-[15px]">New Collection</span>
         <span className="w-6" />

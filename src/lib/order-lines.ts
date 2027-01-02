@@ -79,7 +79,7 @@ export function parseOrderLines(body: Record<string, unknown>): ParsedLines {
     // A private price is on a line of its own. How many it covers is the
     // offer's own number; the server charges that, whatever this says.
     if (prev && (offerId || prev.offerId)) {
-      return { ok: false, error: "That piece is in your bag twice." };
+      return { ok: false, error: "That piece is in your cart twice." };
     }
     const total = (prev?.quantity ?? 0) + quantity;
     if (total > MAX_LINE_QTY) {
@@ -183,7 +183,7 @@ export function priceLines(
         : {
             ok: false,
             error:
-              "Something in your bag isn't available any more. Go back to your bag to see what changed.",
+              "Something in your cart isn't available any more. Go back to your cart to see what changed.",
             status: 409,
           };
     }
@@ -248,7 +248,7 @@ export function stockProblem(items: PricedLine[], legacy: boolean): string | nul
     if (legacy || it.stock < 1) {
       return legacy ? "Sorry, that item just sold out." : `Sorry, ${it.title} just sold out.`;
     }
-    return `Only ${it.stock} left of ${it.title}. Lower the quantity in your bag.`;
+    return `Only ${it.stock} left of ${it.title}. Lower the quantity in your cart.`;
   }
   return null;
 }

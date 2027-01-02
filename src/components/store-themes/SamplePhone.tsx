@@ -35,7 +35,7 @@ export const PHONE_H = 780;
 const FEED_POSTS = [
   {
     image: streetwearPhoto,
-    caption: "New drop is live. Tap the bag to shop the look.",
+    caption: "New drop is live. Tap the cart to shop the look.",
     piece: "Summer Set",
   },
   {

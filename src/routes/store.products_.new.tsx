@@ -66,6 +66,8 @@ import { DesktopPanel } from "@/components/store/DesktopPanel";
 
 type ProductKind = "regular" | "variant";
 
+const PRICE_NEEDED = "Price is required";
+
 export const Route = createFileRoute("/store/products_/new")({
   // Lets the "Create new product" picker on the products list (see
   // CreateProductTypeModal) open this page with intent instead of always
@@ -478,7 +480,7 @@ function NewProduct() {
 
     if (kind === "regular") {
       if (!price.trim()) {
-        setError("Price is required");
+        setError(PRICE_NEEDED);
         setPriceSheetOpen(true);
         return;
       }
@@ -831,7 +833,11 @@ function NewProduct() {
             price={price}
             compareAtPrice={compareAtPrice}
             costPrice={costPrice}
-            onChangePrice={setPrice}
+            onChangePrice={(v) => {
+              setPrice(v);
+              if (error === PRICE_NEEDED) setError("");
+            }}
+            priceError={error === PRICE_NEEDED ? error : undefined}
             onChangeCompareAtPrice={setCompareAtPrice}
             onChangeCostPrice={setCostPrice}
             passFeesToBuyer={passFeesToBuyer}

@@ -475,7 +475,7 @@ export function LocationSheet({
       className="sheet-column sd-step-bg text-sd-ink flex flex-col animate-in fade-in slide-in-from-bottom-6 duration-[var(--duration-slow)] ease-[var(--ease-smooth-out)]"
     >
       <div className="sticky top-0 z-20 sd-step-header px-4 h-14 flex items-center justify-between shrink-0">
-        <button onClick={onClose} type="button" className="p-1 -ml-1">
+        <button onClick={onClose} type="button" aria-label="Close" className="p-1 -ml-1">
           <X size={20} className="text-sd-ink-muted" />
         </button>
         <span className="font-semibold text-[15px] absolute left-1/2 -translate-x-1/2">
@@ -544,7 +544,7 @@ export function LocationSheet({
             <input
               value={addressLine2}
               onChange={(e) => setAddressLine2(e.target.value)}
-              placeholder="Address line 2 — apartment, suite, landmark (optional)"
+              placeholder="Apartment or landmark (optional)"
               className="w-full text-base bg-sd-soft border border-transparent rounded-xl px-4 py-3 outline-none focus:border-sd-accent transition-colors duration-150"
             />
 

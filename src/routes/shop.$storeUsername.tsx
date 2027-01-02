@@ -130,6 +130,13 @@ function ShopPage() {
       <div className="flex min-h-dvh flex-col items-center justify-center bg-black px-10 text-center text-white">
         <p className="text-[20px] font-bold">This store doesn&apos;t exist</p>
         <p className="mt-2 text-[14.5px] text-white/55">Check the link and try again.</p>
+        {/* The full address: on a store's own one, "/" is this page again. */}
+        <a
+          href="https://oakmonte.store"
+          className="mt-6 grid h-12 place-items-center rounded-full bg-white px-6 text-[15px] font-semibold text-black"
+        >
+          Go to Oakmonte
+        </a>
       </div>
     );
   }

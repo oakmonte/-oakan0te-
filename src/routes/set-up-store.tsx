@@ -29,7 +29,7 @@ function SetUpStorePage() {
     <AuthPanel
       intent="seller"
       title="Set up a Store"
-      subtitle="Join Oakmonte as a vetted seller."
+      subtitle="Free to open. You only pay when you sell."
     />
   );
 }

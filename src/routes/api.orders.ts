@@ -206,7 +206,7 @@ export const Route = createFileRoute("/api/orders")({
                 return json(
                   {
                     error:
-                      "One of your private prices can't be used any more. Remove it from your bag and add it again from Messages.",
+                      "One of your private prices can't be used any more. Remove it from your cart and add it again from Messages.",
                   },
                   409,
                 );

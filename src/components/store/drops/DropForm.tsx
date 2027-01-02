@@ -1,7 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { BackButton } from "@/components/BackButton";
+import { DiscardChangesDialog } from "@/components/product-form/DiscardChangesDialog";
 import { DROPS_RETURN_TO, saveDrop, type DropFormValues } from "@/lib/drop-form";
 import { ProductsSheet } from "@/components/product-form/ProductsSheet";
 import { CollectionsSheet } from "@/components/product-form/CollectionsSheet";
@@ -29,6 +30,19 @@ export function DropForm({
   const [productsOpen, setProductsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const pendingBack = useRef<(() => void) | null>(null);
+  // What the form opened with, to tell whether anything was changed.
+  const [opened] = useState(() => JSON.stringify(initial));
+
+  function leave(back: () => void) {
+    if (JSON.stringify(v) === opened) {
+      back();
+      return;
+    }
+    pendingBack.current = back;
+    setDiscardOpen(true);
+  }
 
   const set = <K extends keyof DropFormValues>(k: K, val: DropFormValues[K]) =>
     setV((prev) => ({ ...prev, [k]: val }));
@@ -61,6 +75,17 @@ export function DropForm({
           ariaLabel="Cancel"
           to={DROPS_RETURN_TO}
           className="text-sm text-sd-ink-muted flex items-center gap-0.5 -ml-1"
+          onIntercept={leave}
+        />
+        <DiscardChangesDialog
+          open={discardOpen}
+          description="Your changes to this drop won't be saved."
+          onKeepEditing={() => setDiscardOpen(false)}
+          onDiscard={() => {
+            setDiscardOpen(false);
+            pendingBack.current?.();
+            pendingBack.current = null;
+          }}
         />
         <span className="font-semibold text-[15px]">{heading}</span>
         <button

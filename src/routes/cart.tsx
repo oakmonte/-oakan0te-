@@ -21,7 +21,7 @@ import {
 export const Route = createFileRoute("/cart")({
   // No theme-color here: /cart is on the "social" surface (lib/surface.ts),
   // whose light/dark pair the root renders, and a route-level one would win.
-  head: () => ({ meta: [{ title: "Bag — Oakmonte" }] }),
+  head: () => ({ meta: [{ title: "Cart — Oakmonte" }] }),
   component: CartPage,
 });
 
@@ -105,7 +105,7 @@ function CartPage() {
             >
               <ChevronLeft size={28} />
             </button>
-            <h1 className="flex-1 text-[28px] font-bold tracking-[-0.02em]">Bag</h1>
+            <h1 className="flex-1 text-[28px] font-bold tracking-[-0.02em]">Cart</h1>
             {ready && count > 0 && (
               <span className="text-[14px] text-chat-muted">
                 {count} {count === 1 ? "piece" : "pieces"}
@@ -115,16 +115,16 @@ function CartPage() {
         </header>
 
         {/* Nothing is drawn until the stored bag is read: an "empty" flash on
-            a full bag reads as everything having vanished. */}
+            a full cart reads as everything having vanished. */}
         {!ready ? null : items.length === 0 ? (
           <div className="flex min-h-[calc(100vh-13rem)] flex-col items-center justify-center px-10 text-center">
             <div className="animate-in fade-in slide-in-from-bottom-2 flex flex-col items-center duration-500 ease-out">
               <span className="grid h-[72px] w-[72px] place-items-center rounded-full bg-chat-soft text-chat-muted">
                 <ShoppingBag size={28} />
               </span>
-              <p className="mt-5 text-[20px] font-bold">Your bag is empty</p>
+              <p className="mt-5 text-[20px] font-bold">Your cart is empty</p>
               <p className="mt-2 max-w-[280px] text-[14.5px] leading-relaxed text-chat-muted">
-                Tap Add to Bag on a piece you like, or +Cart on a post, and it lands here.
+                Tap Add to Cart on a piece you like, or +Cart on a post, and it lands here.
               </p>
               <button
                 type="button"

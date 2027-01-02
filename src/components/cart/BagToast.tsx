@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ShoppingBag } from "lucide-react";
+import { onOverlayEntry } from "@/hooks/use-overlay-history";
 import { useNavigate } from "@tanstack/react-router";
 import { SwipeUpDismiss } from "@/components/SwipeUpDismiss";
 
@@ -106,11 +107,12 @@ export function useBagToast(): {
                     // is a shopper's page whose back button returns to the
                     // store. Unwinding and replacing (it was once a tab root)
                     // swapped the store page out, so back had nowhere to go.
-                    void navigate({ to: "/cart" });
+                    // From a product's page, in place of that page's own entry.
+                    void navigate({ to: "/cart", replace: onOverlayEntry() });
                   }}
                   className="h-10 shrink-0 rounded-full bg-black px-4 text-[14px] font-semibold text-white active:scale-[0.97]"
                 >
-                  View bag
+                  View cart
                 </button>
               )}
             </SwipeUpDismiss>

@@ -41,7 +41,8 @@ export function AnalyticsQuestion({ pathname }: { pathname: string }) {
   return (
     <section
       aria-label="Counting visits"
-      className="oak-motion-fade fixed inset-x-3 z-[120] mx-auto max-w-[400px] rounded-[24px] border border-white/15 bg-[#161616] p-4 text-white shadow-2xl"
+      // Under a product or collection page (z-80 and up), or it sits on Buy Now.
+      className="oak-motion-fade fixed inset-x-3 z-[70] mx-auto max-w-[400px] rounded-[24px] border border-white/15 bg-[#161616] p-4 text-white shadow-2xl"
       style={{ bottom: `calc(env(safe-area-inset-bottom) + ${hasBar ? 84 : 16}px)` }}
     >
       <p className="text-[15px] font-semibold">Can Oakmonte count your visit?</p>
