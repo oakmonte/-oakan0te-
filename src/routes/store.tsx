@@ -14,7 +14,6 @@ import {
   Gift,
   Globe,
   Settings,
-  ArrowLeftCircle,
   Store as StoreIcon,
   MessageCircleReply,
 } from "lucide-react";
@@ -25,7 +24,6 @@ import { useActiveStore } from "@/hooks/use-own-store";
 import { BottomNav } from "@/components/BottomNav";
 import { StoreHeaderProvider } from "@/context/store-header-provider";
 import { useStoreHeader } from "@/hooks/use-store-header";
-import { useLockedBanner } from "@/components/LockedBanner";
 import { StoreNavHideContext, StoreSetupLookContext } from "@/components/store/store-nav";
 
 export const Route = createFileRoute("/store")({
@@ -158,7 +156,6 @@ function StoreLayoutInner() {
     if (window.location.pathname.replace(/\/$/, "") === "/store") setActiveId(id);
   }
   const { rightAction } = useStoreHeader();
-  const { banner: lockedBanner, showLocked } = useLockedBanner();
 
   useEffect(() => {
     if (!user) return;
@@ -210,7 +207,6 @@ function StoreLayoutInner() {
           </StoreSetupLookContext.Provider>
         </StoreNavHideContext.Provider>
       </div>
-      {lockedBanner}
       {!drawerOpen && navHiders === 0 && (
         <BottomNav active="store" ownUsername={username ?? undefined} />
       )}
@@ -221,7 +217,7 @@ function StoreLayoutInner() {
             className="absolute inset-0 bg-black/50 animate-in fade-in duration-200"
             onClick={() => setDrawerOpen(false)}
           />
-          <div className="absolute left-0 top-0 bottom-0 w-72 bg-black text-white border-r border-white/30 px-2 py-4 flex flex-col animate-in slide-in-from-left duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]">
+          <div className="absolute left-0 top-0 bottom-0 w-72 bg-black text-white border-r border-white/30 px-2 pt-4 pb-4 oak-safe-bottom flex flex-col animate-in slide-in-from-left duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]">
             <div className="flex items-center justify-between px-3 mb-4">
               <span className="text-sm text-gray-400">Menu</span>
               <button
@@ -233,14 +229,7 @@ function StoreLayoutInner() {
               </button>
             </div>
 
-            {/* The scrolling region. `flex-1` takes the space the header and the
-                footer below do not, and `min-h-0` is what actually lets it
-                scroll — without it a flex child refuses to shrink past its
-                content and the list just overflows the panel silently, which is
-                what it was doing with nine items on a short screen.
-                `overscroll-contain` stops a flick at the end of the list
-                scrolling the page underneath. The native scrollbar track is
-                already hidden globally, see styles.css. */}
+            {/* The links and store list can scroll on short screens. */}
             <nav className="flex min-h-0 shrink flex-col gap-1 overflow-y-auto overscroll-contain">
               {NAV_ITEMS.map(({ label, to, icon: Icon }) => (
                 <Link
@@ -289,24 +278,6 @@ function StoreLayoutInner() {
                 </Link>
               </div>
             )}
-
-            {/* Stays pinned below the scrolling list rather than scrolling away
-                with it. oak-safe-bottom keeps it clear of the home indicator in
-                the installed app, where this panel runs to the physical edge. */}
-            {/* Right after the list at a fixed gap, not pinned to the panel's
-                bottom edge (where the tab bar sat on top of it). */}
-            <div className="shrink-0 mt-3 pt-3 border-t border-white/30 oak-safe-bottom">
-              {/* Sellers-only: the rest of Oakmonte (the shopper side) isn't
-                  open yet, so this only says so. */}
-              <button
-                type="button"
-                onClick={() => showLocked("Not yet authorised")}
-                className="flex w-full items-center gap-3.5 px-3 py-4 rounded-xl hover:bg-white/10 text-base text-gray-300 transition-colors duration-150"
-              >
-                <ArrowLeftCircle size={20} />
-                Return to Oakmonte
-              </button>
-            </div>
           </div>
         </div>
       )}

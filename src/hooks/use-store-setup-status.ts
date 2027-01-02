@@ -102,6 +102,8 @@ export type StoreSetupStatus = {
   skipLocations: () => void;
   // "Skip" on the payout step -- see markPayoutSkipped.
   payoutSkipped: boolean;
+  postsSkipped: boolean;
+  skipPosts: () => void;
   // Null until the store's first-ever completion is stamped (see the effect
   // below). store.index.tsx forks on `complete || onboardedAt` so graduating
   // to the dashboard is one-way -- see stores.onboarded_at's migration
@@ -130,6 +132,7 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
   const [locationsSkipped, setLocationsSkipped] = useState(false);
   const [payoutSkipped, setPayoutSkipped] = useState(false);
   const [productCount, setProductCount] = useState<number | null>(null);
+  const [skippedPostsStoreId, setSkippedPostsStoreId] = useState<string | null>(null);
   const [postCount, setPostCount] = useState<number | null>(null);
   // When postCount was last read from the database (ms epoch).
   const [postCountAt, setPostCountAt] = useState(0);
@@ -158,6 +161,7 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
     if (!storeId) return;
     setLocationsSkipped(recall<boolean>(`locations-skipped:${storeId}`) === true);
     setPayoutSkipped(recall<boolean>(`payout-skipped:${storeId}`) === true);
+    setSkippedPostsStoreId(recall<boolean>(`posts-skipped:${storeId}`) === true ? storeId : null);
     const c = recall<RememberedSetup>(`setup:${storeId}`);
     if (!c) return setFromCache(false);
     setFromCache(true);
@@ -360,7 +364,13 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
       (j.postId === null || lastLandedAt > postCountAt),
   ).length;
   const shownPostCount = postCount === null ? null : postCount + inFlight;
-  const postsDone = !feedEnabled || (shownPostCount ?? 0) >= POSTS_NEEDED;
+  const postsSkipped = storeId !== null && skippedPostsStoreId === storeId;
+  const postsDone = !feedEnabled || postsSkipped || (shownPostCount ?? 0) >= POSTS_NEEDED;
+  const skipPosts = useCallback(() => {
+    if (!storeId) return;
+    remember(`posts-skipped:${storeId}`, true);
+    setSkippedPostsStoreId(storeId);
+  }, [storeId]);
   const skipLocations = useCallback(() => {
     if (!storeId) return;
     remember(`locations-skipped:${storeId}`, true);
@@ -421,6 +431,8 @@ export function useStoreSetupStatus(storeId: string | null): StoreSetupStatus {
     locationsSkipped,
     skipLocations,
     payoutSkipped,
+    postsSkipped,
+    skipPosts,
     onboardedAt,
     // With remembered answers on screen (offline, a blip) a failed refresh
     // isn't worth a retry screen; the remembered dashboard stays up.
