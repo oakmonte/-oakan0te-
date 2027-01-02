@@ -6,6 +6,7 @@ import { PublicStorefront } from "@/components/store-themes/full-previews";
 import { HERO_SLIDESHOW_IMAGES } from "@/components/store-themes/hero-placeholders";
 import { cdnSrcSet, IMAGE_SIZES } from "@/lib/cdn-image";
 import { productParam } from "@/lib/product-link";
+import { productPageUrl } from "@/lib/product-address";
 import { shareCard, shareMeta } from "@/lib/share-meta";
 import {
   STOREFRONT_CACHE_CONTROL,
@@ -78,10 +79,10 @@ export const Route = createFileRoute("/shop/$storeUsername")({
     const hero = heroImage(loaderData);
     const srcSet = cdnSrcSet(hero);
     const card = shareCard(loaderData);
+    const storeCanonical = loaderData.canonical?.cacheable ? loaderData.canonical.url : null;
+    const product = loaderData.linkedProduct?.tile;
     const canonical =
-      !loaderData.linkedProduct && loaderData.canonical?.cacheable
-        ? loaderData.canonical.url
-        : null;
+      product && storeCanonical ? productPageUrl(storeCanonical, product) : storeCanonical;
     return {
       meta: [
         {
