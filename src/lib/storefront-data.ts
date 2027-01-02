@@ -48,6 +48,10 @@ export type StorefrontData = {
   linkedProduct?: { tile: PreviewTile; description: string | null } | null;
 };
 
+export type PublicStorefrontData = StorefrontData & {
+  canonical: { url: string; cacheable: boolean };
+};
+
 /** What renders for a store that never picked a theme (useStoreTheme). */
 export const DEFAULT_THEME_SLUG = "motion";
 
@@ -132,13 +136,16 @@ let anonClient: MySupabaseClient | undefined;
 
 /** The storefront for `handle` with the anon key, from wherever this runs
  *  (the SSR loader and /api/storefront/$handle, both on the server). */
-export function loadStorefrontData(
+export async function loadStorefrontData(
   handle: string,
   productId?: string,
-): Promise<StorefrontData | null> {
-  if (!HANDLE_RE.test(handle)) return Promise.resolve(null);
+): Promise<PublicStorefrontData | null> {
+  if (!HANDLE_RE.test(handle)) return null;
   anonClient ??= createMyAnonClient();
-  return fetchStorefrontData(anonClient, handle, productId);
+  const data = await fetchStorefrontData(anonClient, handle, productId);
+  if (!data) return null;
+  const { storeCanonicalAddress } = await import("./custom-domains.server");
+  return { ...data, canonical: await storeCanonicalAddress(data.store) };
 }
 
 /** The store and product a "straight to checkout" link is for, for its card

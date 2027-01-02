@@ -12,6 +12,7 @@ import {
 } from "react";
 import { shareableStoreUrl } from "@/lib/store-host";
 import { useStorefrontSeed } from "@/lib/storefront-seed";
+import { productPageUrl } from "@/lib/product-address";
 import {
   Camera,
   ChevronLeft,
@@ -377,6 +378,7 @@ export function CatalogTile({
   accent,
   editing,
   onTap,
+  href,
   onOpen,
   onMenu,
   plain = false,
@@ -400,8 +402,26 @@ export function CatalogTile({
   accent: string;
   editing?: ThemeEditingProps;
   onTap: () => void;
+  href?: string;
 }) {
   const isEditing = editing?.isEditing ?? false;
+  const Slide = href ? "a" : "div";
+  const Caption = href ? "a" : "button";
+  function openTile(event: ReactMouseEvent<HTMLElement>) {
+    if (href) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      event.preventDefault();
+    }
+    onTap();
+  }
   // A tile with no photo at all still gets one slide, so the placeholder is
   // framed and croppable exactly like a real photo.
   const photos: TilePhoto[] =
@@ -522,9 +542,11 @@ export function CatalogTile({
           className="flex h-full w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
         >
           {slides.map((photo, i) => (
-            <div
+            <Slide
               key={i}
-              onClick={onTap}
+              href={href}
+              tabIndex={href ? -1 : undefined}
+              onClick={openTile}
               // snap-always (scroll-snap-stop: always) is what keeps a hard
               // fling to a single photo: without it, momentum travels past
               // several slides before the mandatory snap catches it, so a
@@ -547,7 +569,7 @@ export function CatalogTile({
                   editing?.onTileCropChange(`${mode}:${tile.id}:${photo.url}`, pos)
                 }
               />
-            </div>
+            </Slide>
           ))}
         </div>
 
@@ -578,7 +600,12 @@ export function CatalogTile({
       </div>
 
       <div className={`flex items-end justify-between gap-1.5 ${plain ? "px-0.5" : ""}`}>
-        <button type="button" onClick={onTap} className="min-w-0 flex-1 text-left">
+        <Caption
+          href={href}
+          type={href ? undefined : "button"}
+          onClick={openTile}
+          className="min-w-0 flex-1 text-left"
+        >
           {/* Without the card the words carry the tile, so they're bigger,
               and the price is in the text colour and bold, like most shops. */}
           <p
@@ -616,7 +643,7 @@ export function CatalogTile({
               )}
             </p>
           )}
-        </button>
+        </Caption>
         {/* Which variant the photo on screen belongs to. Only drawn when there
             is more than one to move between, and coloured from the theme's own
             accent so it belongs to whichever storefront it is sitting in. */}
@@ -1890,7 +1917,15 @@ export function CollectionsGrid({
   }
   // Arrived by a product's link: open it, once. The seed outlives this grid
   // (leaving for the Feed tab unmounts it), hence the module-level memory.
-  const linked = useStorefrontSeed(storeId)?.linkedProduct?.tile ?? null;
+  const storefront = useStorefrontSeed(storeId);
+  const linked = storefront?.linkedProduct?.tile ?? null;
+  const storeUrl =
+    storefront && !editing?.isEditing
+      ? (storefront.canonical?.url ??
+        "/shop/" + encodeURIComponent(storefront.store.store_username))
+      : undefined;
+  const productHref = (tile: PreviewTile) =>
+    storeUrl ? productPageUrl(storeUrl, tile) : undefined;
   useEffect(() => {
     if (!linked || !live || openedLinks.has(linked)) return;
     openedLinks.add(linked);
@@ -2030,6 +2065,7 @@ export function CollectionsGrid({
               editing={editing}
               plain={plain}
               onTap={kind === "collections" ? () => openCollection(tile) : () => openProduct(tile)}
+              href={kind === "products" ? productHref(tile) : undefined}
               onOpen={kind === "collections" ? () => openCollection(tile) : undefined}
               onMenu={
                 !live ? undefined : kind === "collections" ? tileMenu.openCollection : tileMenu.open
@@ -2101,6 +2137,7 @@ export function CollectionsGrid({
                 accent={allProducts.accent}
                 plain={plain}
                 onTap={() => openProduct(tile)}
+                href={productHref(tile)}
                 onMenu={live ? tileMenu.open : undefined}
               />
             )}
@@ -2134,6 +2171,7 @@ export function CollectionsGrid({
                 accent={openedDrop.look.accent}
                 plain={plain}
                 onTap={() => openProduct(tile)}
+                href={productHref(tile)}
                 onMenu={live ? tileMenu.open : undefined}
               />
             )}
@@ -2154,6 +2192,7 @@ export function CollectionsGrid({
                 accent={opened.look.accent}
                 plain={plain}
                 onTap={() => openProduct(tile)}
+                href={productHref(tile)}
                 onMenu={live ? tileMenu.open : undefined}
               />
             )}

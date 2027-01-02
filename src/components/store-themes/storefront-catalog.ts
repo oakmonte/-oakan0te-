@@ -41,8 +41,8 @@ export type StorefrontCatalog = {
   /** Full counts, not capped. */
   collectionCount: number;
   looseProductCount: number;
-  /** Every active product, in a collection or not. Missing from a copy cached
-   *  before this was added. */
+  /** Every active product, in a collection or not. Absent when the read fails
+   *  or the cached copy predates the count. */
   productCount?: number;
 };
 
@@ -277,7 +277,7 @@ export async function fetchCatalog(
     products,
     collectionCount: activeCollections.length,
     looseProductCount: looseIds.length,
-    productCount: prods.count ?? prods.data?.length ?? 0,
+    productCount: prods.count ?? prods.data?.length,
   };
 }
 

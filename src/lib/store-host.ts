@@ -71,21 +71,23 @@ function customDomainStore(host: string): string | null {
   return handle && HANDLE.test(handle) ? handle : null;
 }
 
-/** Router rewrite, in: a store subdomain's home is that store's page. */
+/** Match storefront and product pages under /shop on every store host. */
 export function rewriteStoreHostIn(url: URL): URL | undefined {
   const store = storeFromHost(url.hostname);
-  if (!store || url.pathname !== "/") return undefined;
+  if (!store || (url.pathname !== "/" && !url.pathname.startsWith("/products/"))) return undefined;
   const next = new URL(url.href);
-  next.pathname = `/shop/${store}`;
+  next.pathname = `/shop/${store}${url.pathname === "/" ? "" : url.pathname}`;
   return next;
 }
 
-/** Router rewrite, out: on a store subdomain, that store's page shows as "/". */
+/** Keep /shop/<handle> out of the public store hostname's address bar. */
 export function rewriteStoreHostOut(url: URL): URL | undefined {
   const store = storeFromHost(url.hostname);
-  if (!store || url.pathname !== `/shop/${store}`) return undefined;
+  const prefix = `/shop/${store}`;
+  if (!store || (url.pathname !== prefix && !url.pathname.startsWith(`${prefix}/products/`)))
+    return undefined;
   const next = new URL(url.href);
-  next.pathname = "/";
+  next.pathname = url.pathname.slice(prefix.length) || "/";
   return next;
 }
 
@@ -139,6 +141,7 @@ export function shareableStoreUrl(handle?: string | null): string {
  *  /api, server functions and the analytics relay pass untouched. */
 const BUYER_PREFIXES = [
   "/shop/",
+  "/products/",
   // Short product links (product-link.ts).
   "/p/",
   "/buy/",
