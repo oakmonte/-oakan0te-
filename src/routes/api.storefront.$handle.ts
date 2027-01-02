@@ -24,7 +24,9 @@ export const Route = createFileRoute("/api/storefront/$handle")({
           );
           return Response.json(data ?? { store: null }, {
             status: data ? 200 : 404,
-            headers: { "Cache-Control": STOREFRONT_CACHE_CONTROL },
+            headers: {
+              "Cache-Control": data?.canonical.cacheable ? STOREFRONT_CACHE_CONTROL : "no-store",
+            },
           });
         } catch (error) {
           console.error("api/storefront:", error);

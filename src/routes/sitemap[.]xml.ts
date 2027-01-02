@@ -18,17 +18,17 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...LEARN_ARTICLES.map((a) => url(`/learn/${a.slug}`, a.updated)),
         ];
 
-        // Public storefronts. Only the username and date are selected: the
-        // stores row also carries third-party tokens, which must never be
-        // read into something that renders. Stores that sell from the personal
-        // profile only have no store page, so they are left out.
+        // Public storefronts with at least one visible active listing. The
+        // embedded products filter tests existence without returning product data.
+        // Personal-only or unfinished stores are left out.
         // The public client also excludes storefronts hidden by moderation.
         // A database blip must not take the sitemap down:
         // the static and /learn entries are still worth serving.
         try {
           const { data, error } = await publicDb
             .from("stores")
-            .select("store_username, created_at")
+            .select("store_username, products!inner()")
+            .eq("products.status", "active")
             .eq("personal_storefront_only", false)
             .not("onboarded_at", "is", null)
             .limit(5000);

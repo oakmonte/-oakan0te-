@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { shareCard, shareMeta } from "@/lib/share-meta";
 import {
   STOREFRONT_CACHE_CONTROL,
   loadStorefrontData,
+  type PublicStorefrontData,
   type StorefrontData,
 } from "@/lib/storefront-data";
 import { StorefrontDataContext } from "@/lib/storefront-seed";
@@ -30,20 +31,23 @@ import { forgetStorefrontPlace, peekStorefrontPlace } from "@/lib/storefront-ret
 // instead of each fetching their own piece (lib/storefront-data.ts).
 
 const getStorefront = createIsomorphicFn()
-  .server(async (handle: string, product?: string): Promise<StorefrontData | null> => {
+  .server(async (handle: string, product?: string): Promise<PublicStorefrontData | null> => {
     const data = await loadStorefrontData(handle, product);
     // The page is public and the same for everyone (the session lives in the
     // browser, never in this HTML), so the edge may cache it.
-    setResponseHeader("Cache-Control", STOREFRONT_CACHE_CONTROL);
+    setResponseHeader(
+      "Cache-Control",
+      data?.canonical.cacheable ? STOREFRONT_CACHE_CONTROL : "no-store",
+    );
     return data;
   })
-  .client(async (handle: string, product?: string): Promise<StorefrontData | null> => {
+  .client(async (handle: string, product?: string): Promise<PublicStorefrontData | null> => {
     const res = await fetch(
       `/api/storefront/${encodeURIComponent(handle)}${product ? `?product=${product}` : ""}`,
     );
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`Couldn't load this store (${res.status})`);
-    return (await res.json()) as StorefrontData;
+    return (await res.json()) as PublicStorefrontData;
   });
 
 /** The first hero photo -- the page's largest paint on a phone. */
@@ -62,21 +66,32 @@ export const Route = createFileRoute("/shop/$storeUsername")({
     ...(productParam(search.product) ? { product: productParam(search.product) } : {}),
   }),
   loaderDeps: ({ search }) => ({ product: search.product }),
-  loader: ({ params, deps }) => getStorefront(params.storeUsername, deps.product),
+  loader: async ({ params, deps }) => {
+    const data = await getStorefront(params.storeUsername, deps.product);
+    if (!data) throw notFound();
+    return data;
+  },
   // Matches the edge cache: going back to a store within a minute reuses it.
   staleTime: 60_000,
   head: ({ loaderData }) => {
     if (!loaderData) return { meta: [{ title: "Shop — Oakmonte" }] };
     const hero = heroImage(loaderData);
     const srcSet = cdnSrcSet(hero);
+    const card = shareCard(loaderData);
+    const canonical =
+      !loaderData.linkedProduct && loaderData.canonical?.cacheable
+        ? loaderData.canonical.url
+        : null;
     return {
       meta: [
         {
           title: `${loaderData.linkedProduct?.tile.title ?? (loaderData.store.brand_name || "Shop")} — Oakmonte`,
         },
-        ...shareMeta(shareCard(loaderData)),
+        ...shareMeta(canonical ? { ...card, url: canonical } : card),
+        ...(loaderData.catalog.productCount === 0 ? [{ name: "robots", content: "noindex" }] : []),
       ],
       links: [
+        ...(canonical ? [{ rel: "canonical", href: canonical }] : []),
         {
           rel: "preload",
           as: "image",
@@ -88,10 +103,27 @@ export const Route = createFileRoute("/shop/$storeUsername")({
     };
   },
   component: ShopPage,
+  notFoundComponent: StoreNotFound,
 });
 
 /** The storefront a buyer last had open (read by the cart). */
 export const LAST_STORE_KEY = "oakmonte:last-store";
+
+function StoreNotFound() {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-black px-10 text-center text-white">
+      <p className="text-[20px] font-bold">This store doesn&apos;t exist</p>
+      <p className="mt-2 text-[14.5px] text-white/55">Check the link and try again.</p>
+      {/* The full address: on a store's own one, "/" is this page again. */}
+      <a
+        href="https://oakmonte.store"
+        className="mt-6 grid h-12 place-items-center rounded-full bg-white px-6 text-[15px] font-semibold text-black"
+      >
+        Go to Oakmonte
+      </a>
+    </div>
+  );
+}
 
 function ShopPage() {
   const data = Route.useLoaderData();
@@ -106,7 +138,6 @@ function ShopPage() {
   }, [place]);
 
   useEffect(() => {
-    if (!data) return;
     // So the cart's "Start shopping" can send a buyer back to this store.
     try {
       localStorage.setItem(LAST_STORE_KEY, storeUsername);
@@ -118,28 +149,13 @@ function ShopPage() {
   // A visit, for the seller's Growth page. The seller looking at their own
   // store isn't one; wait for the session to know.
   const { user, loading: sessionLoading } = useSession();
-  const storeId = data?.store.id ?? null;
-  const isOwner = !!user && user.id === data?.store.owner_id;
+  const storeId = data.store.id;
+  const isOwner = !!user && user.id === data.store.owner_id;
   const tracked = storeId && !sessionLoading && !isOwner ? storeId : null;
   useEffect(() => {
     if (tracked) track("storefront_viewed", { store_id: tracked });
   }, [tracked]);
 
-  if (!data) {
-    return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-black px-10 text-center text-white">
-        <p className="text-[20px] font-bold">This store doesn&apos;t exist</p>
-        <p className="mt-2 text-[14.5px] text-white/55">Check the link and try again.</p>
-        {/* The full address: on a store's own one, "/" is this page again. */}
-        <a
-          href="https://oakmonte.store"
-          className="mt-6 grid h-12 place-items-center rounded-full bg-white px-6 text-[15px] font-semibold text-black"
-        >
-          Go to Oakmonte
-        </a>
-      </div>
-    );
-  }
   return (
     <StorefrontDataContext.Provider value={data}>
       <div className="min-h-dvh">
