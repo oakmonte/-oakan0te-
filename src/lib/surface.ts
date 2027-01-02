@@ -38,8 +38,10 @@ export function surfaceForPathname(pathname: string): Surface {
   if (pathname === "/home" || pathname === "/messages") return "social";
   // The bag is a tab root like them, between Messages and Profile on the bar,
   // so it would be the one screen that ignored the setting. Its checkout
-  // (/checkout/*) stays black with Buy Now's.
+  // (/checkout/*) takes the store's own colours (CheckoutShell).
   if (pathname === "/cart") return "social";
+  // Written in the page-* tokens, which follow the phone here too.
+  if (pathname === "/settings") return "social";
   // Personal profiles too (not /store-profile/*, the public storefront, which
   // paints its own theme colours).
   if (pathname.startsWith("/profile/")) return "social";

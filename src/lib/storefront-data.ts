@@ -146,12 +146,13 @@ export function loadStorefrontData(
 export async function loadCheckoutProduct(productId: string): Promise<{
   store: StorefrontData["store"];
   linkedProduct: NonNullable<StorefrontData["linkedProduct"]>;
+  themeSlug: string | null;
 } | null> {
   anonClient ??= createMyAnonClient();
   const { data } = await anonClient
     .from("products")
     .select(
-      "stores(id, brand_name, owner_id, logo_url, store_username, shipping_policy, custom_domain, feed_enabled, messages_enabled)",
+      "stores(id, brand_name, owner_id, logo_url, store_username, shipping_policy, custom_domain, feed_enabled, messages_enabled, store_themes(slug))",
     )
     .eq("id", productId)
     .eq("status", "active")
@@ -159,5 +160,10 @@ export async function loadCheckoutProduct(productId: string): Promise<{
   if (!data?.stores) return null;
   const linkedProduct = await fetchLinkedProduct(data.stores.id, productId, anonClient);
   if (!linkedProduct) return null;
-  return { store: { ...data.stores, brand_name: data.stores.brand_name ?? "" }, linkedProduct };
+  const { store_themes: theme, ...store } = data.stores;
+  return {
+    store: { ...store, brand_name: store.brand_name ?? "" },
+    linkedProduct,
+    themeSlug: theme?.slug ?? null,
+  };
 }

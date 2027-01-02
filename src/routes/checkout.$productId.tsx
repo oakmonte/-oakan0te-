@@ -16,19 +16,24 @@ import { DeliveryCheckout } from "@/components/checkout/DeliveryCheckout";
 // visit carries the product's card in its HTML for WhatsApp to read. Only the
 // card: the page itself still loads in the browser, and a buyer coming from
 // Buy Now skips this. A failure costs the picture, never the checkout.
-const getCard = createIsomorphicFn()
-  .server(async (productId: string): Promise<ShareCard | null> => {
+type Shared = { card: ShareCard; ground: string };
+
+const getShared = createIsomorphicFn()
+  .server(async (productId: string): Promise<Shared | null> => {
     const id = productParam(productId);
     if (!id) return null;
     try {
       const found = await loadCheckoutProduct(id);
-      return found && checkoutCard(found);
+      if (!found) return null;
+      // The store's colour too, so the page doesn't open black and change.
+      const { groundOfTheme } = await import("@/components/store-themes/theme-ground");
+      return { card: checkoutCard(found), ground: groundOfTheme(found.themeSlug) };
     } catch (err) {
       console.error("checkout: share card failed", err);
       return null;
     }
   })
-  .client(async (_productId: string): Promise<ShareCard | null> => null);
+  .client(async (_productId: string): Promise<Shared | null> => null);
 
 export const Route = createFileRoute("/checkout/$productId")({
   validateSearch: (s: Record<string, unknown>): { variant?: string; offer?: string } => ({
@@ -36,12 +41,12 @@ export const Route = createFileRoute("/checkout/$productId")({
     // An accepted offer (Messages -> Offers): checkout charges its agreed price.
     offer: typeof s.offer === "string" && s.offer ? s.offer : undefined,
   }),
-  loader: ({ params }) => getCard(params.productId),
+  loader: ({ params }) => getShared(params.productId),
   head: ({ loaderData }) => ({
     meta: [
       { title: "Checkout — Oakmonte" },
       { name: "robots", content: "noindex" },
-      ...(loaderData ? shareMeta(loaderData) : []),
+      ...(loaderData ? shareMeta(loaderData.card) : []),
     ],
   }),
   component: CheckoutPage,
@@ -123,6 +128,7 @@ function CheckoutPage() {
   const { productId } = Route.useParams();
   const { variant, offer } = Route.useSearch();
   const navigate = useNavigate();
+  const shared = Route.useLoaderData();
   const [summary, setSummary] = useState<Summary | null | undefined>(undefined);
   // A private price can cover several pieces; the server charges the offer's
   // own number either way, this is so the page (and the courier quote) match.
@@ -198,33 +204,35 @@ function CheckoutPage() {
 
   return (
     <CheckoutShell
+      storeId={summary?.storeId}
+      ground={shared?.ground}
       back={
         <button
           type="button"
           onClick={back}
           aria-label="Back"
-          className="grid h-10 w-10 place-items-center rounded-full bg-white/10"
+          className="grid h-10 w-10 place-items-center rounded-full bg-page-ink/10"
         >
           <ChevronLeft size={22} />
         </button>
       }
     >
-      {summary === null && <p className="text-white/60">This product isn&apos;t available.</p>}
+      {summary === null && <p className="text-page-ink/60">This product isn&apos;t available.</p>}
       {summary && (
-        <div className="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-3">
+        <div className="flex items-center gap-3 rounded-2xl bg-page-ink/[0.06] p-3">
           {summary.image && (
             <img src={summary.image} alt="" className="h-16 w-16 rounded-xl object-cover" />
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-medium">{summary.title}</p>
             {summary.variantLabel && (
-              <p className="text-[13px] text-white/55">
+              <p className="text-[13px] text-page-ink/55">
                 {summary.variantLabel}
                 {canChange && !picking && (
                   <button
                     type="button"
                     onClick={() => setChanging(true)}
-                    className="-my-2 ml-1 px-1.5 py-2 font-medium text-white/85 underline underline-offset-2"
+                    className="-my-2 ml-1 px-1.5 py-2 font-medium text-page-ink/85 underline underline-offset-2"
                   >
                     Change
                   </button>
@@ -232,7 +240,7 @@ function CheckoutPage() {
               </p>
             )}
             {quantity > 1 && summary.price != null && (
-              <p className="text-[13px] text-white/55">
+              <p className="text-[13px] text-page-ink/55">
                 {quantity} × ₦{summary.price.toLocaleString()}
               </p>
             )}
@@ -244,8 +252,10 @@ function CheckoutPage() {
       )}
 
       {summary === undefined && failed && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.06] p-4">
-          <p className="text-[14px] text-white/70">Couldn&apos;t load what you&apos;re buying.</p>
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-page-ink/[0.06] p-4">
+          <p className="text-[14px] text-page-ink/70">
+            Couldn&apos;t load what you&apos;re buying.
+          </p>
           <button
             type="button"
             onClick={() => setAttempt((n) => n + 1)}
@@ -256,18 +266,18 @@ function CheckoutPage() {
         </div>
       )}
       {summary === undefined && !failed && (
-        <div aria-hidden className="h-[88px] animate-pulse rounded-2xl bg-white/[0.06]" />
+        <div aria-hidden className="h-[88px] animate-pulse rounded-2xl bg-page-ink/[0.06]" />
       )}
 
       {summary && allSoldOut && (
         <div className="mt-5 text-center">
           <p className="text-[17px] font-semibold">Sold out</p>
-          <p className="mt-1 text-[14px] text-white/60">Someone got there first.</p>
+          <p className="mt-1 text-[14px] text-page-ink/60">Someone got there first.</p>
           {summary.storeHandle && (
             <Link
               to="/shop/$storeUsername"
               params={{ storeUsername: summary.storeHandle }}
-              className="mt-5 inline-flex h-12 items-center rounded-full bg-white px-7 text-[15px] font-semibold text-black"
+              className="mt-5 inline-flex h-12 items-center rounded-full bg-page-ink px-7 text-[15px] font-semibold text-page"
             >
               See the rest of the store
             </Link>
@@ -281,7 +291,7 @@ function CheckoutPage() {
           {(soldOut || nudged > 0) && (
             <p
               role={nudged ? "alert" : undefined}
-              className={`mt-1 text-[14px] ${nudged ? "text-red-400" : "text-white/60"}`}
+              className={`mt-1 text-[14px] ${nudged ? "text-page-bad" : "text-page-ink/60"}`}
             >
               {soldOut ? "That one just sold out. These are left." : "Pick one to carry on."}
             </p>
@@ -313,16 +323,16 @@ function CheckoutPage() {
                     resetScroll: false,
                   });
                 }}
-                className={`flex min-h-12 items-center gap-2 rounded-2xl border-[1.5px] px-4 text-left text-[15px] active:bg-white/10 disabled:opacity-40 ${
+                className={`flex min-h-12 items-center gap-2 rounded-2xl border-[1.5px] px-4 text-left text-[15px] active:bg-page-ink/10 disabled:opacity-40 ${
                   c.id === summary.chosen?.id && !c.soldOut
-                    ? "border-[#2151f5] bg-[#2151f5]/15"
-                    : "border-white/35"
+                    ? "border-page-ink bg-page-ink/10"
+                    : "border-page-ink/35"
                 }`}
               >
                 <span className={c.soldOut ? "line-through" : "font-medium"}>{c.label}</span>
                 {/* Prices only when they differ: the summary already has one. */}
                 {!c.soldOut && c.price != null && mixedPrices && (
-                  <span className="text-white/60">₦{c.price.toLocaleString()}</span>
+                  <span className="text-page-ink/60">₦{c.price.toLocaleString()}</span>
                 )}
               </button>
             ))}

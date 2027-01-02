@@ -22,7 +22,7 @@ import {
 import { ListPicker } from "./ListPicker";
 
 const field =
-  "w-full rounded-2xl border border-white/35 bg-white/[0.06] px-4 py-3.5 text-[16px] text-white outline-none placeholder:text-white/35 focus:border-[#2151f5]";
+  "w-full rounded-2xl border border-page-ink/35 bg-page-ink/[0.06] px-4 py-3.5 text-[16px] text-page-ink outline-none placeholder:text-page-ink/35 focus:border-page-ink";
 
 /** Marks where a field sits, so Pay can scroll to the first one missing. */
 function Spot({ name, children }: { name: CheckoutField; children: ReactNode }) {
@@ -151,7 +151,7 @@ export function CheckoutFields({
     }
   }
 
-  const bad = (f: CheckoutField) => (wrong.has(f) ? "!border-red-400/70" : "");
+  const bad = (f: CheckoutField) => (wrong.has(f) ? "!border-page-bad/70" : "");
   // A number typed with its own +code shows that country in the picker.
   const shownDial = dialCountry(phoneCountryOf(form.phone, form.phoneCountry) ?? form.phoneCountry);
   // Said as soon as there are enough digits to judge, not only on Pay: a
@@ -164,7 +164,7 @@ export function CheckoutFields({
     <div className="mt-6 flex flex-col gap-3">
       <div>
         <h2 className="text-[20px] font-semibold">Where should we deliver?</h2>
-        {!emailOnFile && <p className="mt-1 text-[14px] text-white/55">No account needed.</p>}
+        {!emailOnFile && <p className="mt-1 text-[14px] text-page-ink/55">No account needed.</p>}
       </div>
       <Spot name="name">
         <input
@@ -175,7 +175,7 @@ export function CheckoutFields({
           onChange={(e) => onChange({ name: e.target.value })}
         />
         {wrong.has("name") && (
-          <p className="-mt-1 text-[13px] text-red-400">Enter your first and last name.</p>
+          <p className="-mt-1 text-[13px] text-page-bad">Enter your first and last name.</p>
         )}
       </Spot>
       {!emailOnFile && (
@@ -190,7 +190,7 @@ export function CheckoutFields({
             onChange={(e) => onChange({ email: e.target.value })}
           />
           {wrong.has("email") && (
-            <p className="-mt-1 text-[13px] text-red-400">
+            <p className="-mt-1 text-[13px] text-page-bad">
               That email doesn&apos;t look right. Fix it, or leave it empty.
             </p>
           )}
@@ -202,16 +202,16 @@ export function CheckoutFields({
             type="button"
             onClick={() => setPickerOpen("dial")}
             aria-label={`Phone country: ${shownDial.name} +${shownDial.dial}. Change`}
-            className={`flex shrink-0 items-center gap-1.5 rounded-2xl border border-white/35 bg-white/[0.06] px-3.5 text-[16px] active:scale-[0.98] ${phoneWrong ? "!border-red-400/70" : ""}`}
+            className={`flex shrink-0 items-center gap-1.5 rounded-2xl border border-page-ink/35 bg-page-ink/[0.06] px-3.5 text-[16px] active:scale-[0.98] ${phoneWrong ? "!border-page-bad/70" : ""}`}
           >
             <span aria-hidden className="text-[20px] leading-none">
               {shownDial.flag}
             </span>
             <span className="tabular-nums">+{shownDial.dial}</span>
-            <ChevronDown size={16} className="text-white/55" />
+            <ChevronDown size={16} className="text-page-ink/55" />
           </button>
           <input
-            className={`${field} min-w-0 flex-1 ${phoneWrong ? "!border-red-400/70" : ""}`}
+            className={`${field} min-w-0 flex-1 ${phoneWrong ? "!border-page-bad/70" : ""}`}
             placeholder="Phone number"
             type="tel"
             autoComplete="tel"
@@ -222,7 +222,7 @@ export function CheckoutFields({
           />
         </div>
         {phoneWrong && (
-          <p className="-mt-1 text-[13px] text-red-400">
+          <p className="-mt-1 text-[13px] text-page-bad">
             {shownDial.code === "NG"
               ? "Enter a Nigerian mobile number, like 0803 123 4567. For another country's number, tap +234."
               : `Enter a ${shownDial.name} mobile number, or tap +${shownDial.dial} to change country.`}
@@ -230,11 +230,11 @@ export function CheckoutFields({
         )}
       </Spot>
       <div className="my-7 flex items-center gap-3">
-        <div className="h-px flex-1 bg-white/30" />
-        <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-white/70">
+        <div className="h-px flex-1 bg-page-ink/30" />
+        <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-page-ink/70">
           Address
         </span>
-        <div className="h-px flex-1 bg-white/30" />
+        <div className="h-px flex-1 bg-page-ink/30" />
       </div>
       {/* Diadem, 2026-12-08: these two are taller than the fields (the
           location button narrower and tallest), and set apart from the
@@ -244,13 +244,13 @@ export function CheckoutFields({
           type="button"
           onClick={() => void locateMe()}
           disabled={locating}
-          className="flex h-16 items-center justify-center gap-2 self-center rounded-2xl border border-white/40 px-8 text-[15px] disabled:opacity-60 active:scale-[0.98]"
+          className="flex h-16 items-center justify-center gap-2 self-center rounded-2xl border border-page-ink/40 px-8 text-[15px] disabled:opacity-60 active:scale-[0.98]"
         >
-          <LocateFixed size={18} className="text-[#8ea6ff]" />
+          <LocateFixed size={18} className="text-page-ink" />
           {locating ? "Finding you…" : "Use my current location"}
         </button>
         {locateError && (
-          <p role="status" className="text-center text-[14px] leading-snug text-white/70">
+          <p role="status" className="text-center text-[14px] leading-snug text-page-ink/70">
             {locateError}
           </p>
         )}
@@ -266,13 +266,13 @@ export function CheckoutFields({
           regionCode={form.countryCode || undefined}
         />
         {wrong.has("address") && (
-          <p className="-mt-1 text-[13px] text-red-400">
+          <p className="-mt-1 text-[13px] text-page-bad">
             Enter your street address, like &ldquo;12 Allen Avenue&rdquo;: house number and street
             name, separated by spaces.
           </p>
         )}
         {addressLineOk(form.addressLine) && !/\d/.test(form.addressLine) && (
-          <p className="-mt-1 text-[13px] text-white/50">
+          <p className="-mt-1 text-[13px] text-page-ink/50">
             No house number? That&apos;s fine if your address doesn&apos;t have one.
           </p>
         )}
@@ -290,8 +290,10 @@ export function CheckoutFields({
           onClick={() => setPickerOpen("country")}
           className={`${field} flex items-center justify-between text-left ${bad("country")}`}
         >
-          <span className={form.country ? "" : "text-white/35"}>{form.country || "Country"}</span>
-          <ChevronRight size={16} className="text-white/40" />
+          <span className={form.country ? "" : "text-page-ink/35"}>
+            {form.country || "Country"}
+          </span>
+          <ChevronRight size={16} className="text-page-ink/40" />
         </button>
       </Spot>
       <Spot name="state">
@@ -301,10 +303,10 @@ export function CheckoutFields({
           disabled={!form.countryCode}
           className={`${field} flex items-center justify-between text-left disabled:opacity-50 ${bad("state")}`}
         >
-          <span className={form.stateName ? "" : "text-white/35"}>
+          <span className={form.stateName ? "" : "text-page-ink/35"}>
             {form.stateName || "State/Province/Region"}
           </span>
-          <ChevronRight size={16} className="text-white/40" />
+          <ChevronRight size={16} className="text-page-ink/40" />
         </button>
       </Spot>
       <Spot name="city">

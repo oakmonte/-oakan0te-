@@ -2,6 +2,10 @@
  *  hidden. Flip a switch to `true` to bring that feature back; nothing else
  *  needs to change. */
 
+/** "Oakmonte Manufacturers" on the front page ("Meet the makers") and in its
+ *  list of what sellers get. Off 2027-01-02: there are no makers to meet yet. */
+export const MANUFACTURERS_ENABLED: boolean = false;
+
 /** The Wardrobe tab on profiles (shown as "Gallery" on Artist stores), backed
  *  by `store_pieces` and /create/store-piece. */
 export const WARDROBE_ENABLED = false;

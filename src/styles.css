@@ -315,6 +315,9 @@
 @layer base {
   @media (prefers-color-scheme: light) {
     html[data-surface="social"] {
+      --page: #ffffff;
+      --page-ink: #0a0a0a;
+      --page-bad: #c02626;
       --color-chat-bg: #ffffff;
       --color-chat-surface: #f6f7f9;
       --color-chat-elevated: #f1f2f4;
@@ -1054,6 +1057,11 @@ body.oak-page-sheet-open [data-app-root] {
  */
 
 @theme inline {
+  /* A page whose ground isn't fixed: Settings (follows the phone) and checkout
+     (the store's own colour, set by CheckoutShell). Black unless told. */
+  --color-page: var(--page, #000000);
+  --color-page-ink: var(--page-ink, #ffffff);
+  --color-page-bad: var(--page-bad, #f87171);
   /* Seller dashboard (--sd-*). `inline` matters: it keeps the var() reference
      live rather than baking the value in, which is what lets these flip under
      prefers-color-scheme at runtime. Generates bg-sd-*, text-sd-*, border-sd-*,

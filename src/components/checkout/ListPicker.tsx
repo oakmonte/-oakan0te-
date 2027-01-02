@@ -29,13 +29,13 @@ export function ListPicker({
     : items.slice(0, 300);
   const exact = items.some((i) => i.name.toLowerCase() === query);
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black text-white">
+    <div className="fixed inset-0 z-50 flex flex-col bg-page text-page-ink">
       <div className="flex items-center gap-3 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="grid h-10 w-10 place-items-center rounded-full bg-white/10"
+          className="grid h-10 w-10 place-items-center rounded-full bg-page-ink/10"
         >
           <X size={20} />
         </button>
@@ -47,7 +47,7 @@ export function ListPicker({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={`Search ${title.toLowerCase()}`}
-          className="w-full rounded-2xl border border-white/35 bg-white/[0.06] px-4 py-3 text-[16px] outline-none placeholder:text-white/35 focus:border-[#2151f5]"
+          className="w-full rounded-2xl border border-page-ink/35 bg-page-ink/[0.06] px-4 py-3 text-[16px] outline-none placeholder:text-page-ink/35 focus:border-page-ink"
         />
       </div>
       <div className="flex-1 overflow-y-auto">
@@ -55,7 +55,7 @@ export function ListPicker({
           <button
             type="button"
             onClick={() => onSelect({ code: "", name: q.trim() })}
-            className="w-full border-b border-white/30 px-4 py-3.5 text-left text-[16px]"
+            className="w-full border-b border-page-ink/30 px-4 py-3.5 text-left text-[16px]"
           >
             Use &ldquo;{q.trim()}&rdquo;
           </button>
@@ -65,7 +65,7 @@ export function ListPicker({
             key={i.code + i.name}
             type="button"
             onClick={() => onSelect(i)}
-            className="w-full border-b border-white/30 px-4 py-3.5 text-left text-[16px]"
+            className="w-full border-b border-page-ink/30 px-4 py-3.5 text-left text-[16px]"
           >
             {i.name}
           </button>

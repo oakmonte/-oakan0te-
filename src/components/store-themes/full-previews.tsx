@@ -40,6 +40,8 @@ import {
   Smartphone,
 } from "lucide-react";
 import { useOverlayHistory } from "@/hooks/use-overlay-history";
+import { rememberGround } from "@/lib/store-ground";
+import { groundOfTheme } from "./theme-ground";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { THEMES, type Theme, type ThemeId } from "./types";
 import { readableTextColor } from "./colors";
@@ -1262,6 +1264,10 @@ export function PublicStorefront({
           ? "#000000"
           : (THEMES.find((t) => t.id === themeId)?.background ?? specForTheme(themeId).bg),
   );
+  // For this store's checkout, which wears the same colour.
+  useEffect(() => {
+    if (!themeLoading && !preview) rememberGround(storeId, groundOfTheme(themeId));
+  }, [themeLoading, preview, storeId, themeId]);
   const { saved, loading: savedLoading } = useThemeCustomization(themeId, storeId);
   // The real name the seller picked at onboarding (stores.brand_name) is the
   // default brand text/logo everywhere below — never each theme's own

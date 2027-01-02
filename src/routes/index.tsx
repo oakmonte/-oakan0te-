@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { MANUFACTURERS_ENABLED } from "@/lib/features";
 import { ogImageMeta } from "@/lib/og-image";
 import { canonicalLink, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -63,7 +64,7 @@ const FEATURES = [
   {
     number: "02",
     title: "Keep your margin.",
-    copy: "No commission-hungry marketplace games — list for free, and see every fee before you publish, never after a sale.",
+    copy: "List for free. We take 4.5% when a piece sells, card fees included, and nothing when it doesn't. You see it before you publish, never after a sale.",
   },
   {
     number: "03",
@@ -86,7 +87,7 @@ const FEATURES = [
   {
     number: "04",
     title: "The operations, handled.",
-    copy: "Delivery, tracked riders, website hosting — we absorb the pain points so you can focus on the product. Need a manufacturer too? We can connect you with one.",
+    copy: "Delivery, tracked riders, website hosting — we absorb the pain points so you can focus on the product.",
   },
   {
     number: "05",
@@ -102,7 +103,7 @@ const STATS = [
   { value: "0", label: "Payments released before the piece is delivered" },
   { value: "100%", label: "Disputes routed through review, not chargebacks" },
   { value: "1", label: "Shared size chart across every listing" },
-  { value: "₦0", label: "Hidden fees — every cost shown before you publish" },
+  { value: "4.5%", label: "Per sale, card fees included. Nothing until you sell" },
 ];
 
 // Replaces three "plan" cards that all said FREE with nothing to actually
@@ -123,7 +124,7 @@ const INCLUDED = [
   "Share your store link on Instagram and WhatsApp",
   "Full creative control over your store's direction",
   "Priority seller support",
-  "Oakmonte Manufacturers access",
+  ...(MANUFACTURERS_ENABLED ? ["Oakmonte Manufacturers access"] : []),
 ];
 
 /* ---------------- Scroll reveal ----------------
@@ -571,38 +572,40 @@ function SellersLanding() {
         </Reveal>
       </section>
 
-      <section className="manufacturer-section" id="manufacturers">
-        <Reveal>
-          {/* <div className="section-kicker">03 / Oakmonte Manufacturers</div> */}
-          <h2>
-            Make the thing
-            <br />
-            <em>you can't stop thinking about.</em>
-          </h2>
-          <p>
-            Starting a brand shouldn't mean navigating a maze alone. Oakmonte Manufacturers connects
-            you with vetted materials, partners, and minimum order quantities that actually fit a
-            first run.
-          </p>
-          <Link className="pill-button pill-button-dark" to="/set-up-store">
-            Meet the makers
-          </Link>
-        </Reveal>
-        <Reveal delay={1} className="manufacturer-list">
-          <div>
-            <span>01</span>
-            <strong>Source with confidence</strong>
-          </div>
-          <div>
-            <span>02</span>
-            <strong>Sample without the guesswork</strong>
-          </div>
-          <div>
-            <span>03</span>
-            <strong>Produce your first run</strong>
-          </div>
-        </Reveal>
-      </section>
+      {MANUFACTURERS_ENABLED && (
+        <section className="manufacturer-section" id="manufacturers">
+          <Reveal>
+            {/* <div className="section-kicker">03 / Oakmonte Manufacturers</div> */}
+            <h2>
+              Make the thing
+              <br />
+              <em>you can't stop thinking about.</em>
+            </h2>
+            <p>
+              Starting a brand shouldn't mean navigating a maze alone. Oakmonte Manufacturers
+              connects you with vetted materials, partners, and minimum order quantities that
+              actually fit a first run.
+            </p>
+            <Link className="pill-button pill-button-dark" to="/set-up-store">
+              Meet the makers
+            </Link>
+          </Reveal>
+          <Reveal delay={1} className="manufacturer-list">
+            <div>
+              <span>01</span>
+              <strong>Source with confidence</strong>
+            </div>
+            <div>
+              <span>02</span>
+              <strong>Sample without the guesswork</strong>
+            </div>
+            <div>
+              <span>03</span>
+              <strong>Produce your first run</strong>
+            </div>
+          </Reveal>
+        </section>
+      )}
 
       <section className="stats-section">
         {/* <Reveal className="section-kicker">The Oakmonte signal</Reveal> */}

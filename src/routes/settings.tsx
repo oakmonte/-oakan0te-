@@ -18,8 +18,8 @@ export const Route = createFileRoute("/settings")({
   component: SettingsPage,
 });
 
-// Matches the rest of the interior app (profile, edit-profile) — black,
-// SF Pro, translucent white panels — not the light brand-serif look the
+// Follows the phone's light or dark setting (the page-* tokens), in SF Pro
+// with translucent panels — not the light brand-serif look the
 // onboarding/marketing routes use. This page is reached from inside the app,
 // not from the landing flow, so it should look like the app it's part of.
 const SF_PRO = "'SF Pro', system-ui, sans-serif";
@@ -47,16 +47,16 @@ function SettingsPage() {
   if (checking) {
     return (
       <div
-        className="min-h-screen bg-black text-white flex items-center justify-center"
+        className="min-h-screen bg-page text-page-ink flex items-center justify-center"
         style={{ fontFamily: SF_PRO }}
       >
-        <span className="text-[14px] text-white/75">One moment…</span>
+        <span className="text-[14px] text-page-ink/75">One moment…</span>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-black text-white" style={{ fontFamily: SF_PRO }}>
+    <div className="min-h-screen bg-page text-page-ink" style={{ fontFamily: SF_PRO }}>
       <div className="flex items-center justify-center relative px-6 pt-4 pb-4 md:pt-8 md:pb-6">
         {/* `to: ".."` used to resolve to `/` — the marketing landing page —
             because these are flat top-level routes, not nested ones.
@@ -76,7 +76,7 @@ function SettingsPage() {
         <Section title="Account">
           <Panel>
             <FieldRow label="Email">
-              <span className="text-[14px] text-white/75 truncate">{email ?? "—"}</span>
+              <span className="text-[14px] text-page-ink/75 truncate">{email ?? "—"}</span>
             </FieldRow>
             <PasswordRow email={email} hasPassword={hasPassword} />
           </Panel>
@@ -111,7 +111,7 @@ function SettingsPage() {
             await signOut();
             navigate({ to: "/", replace: true });
           }}
-          className="w-full rounded-2xl bg-white/[0.1] py-3.5 text-[14px] font-semibold text-white text-center transition-colors duration-150 active:bg-white/[0.1]"
+          className="w-full rounded-2xl bg-page-ink/[0.1] py-3.5 text-[14px] font-semibold text-page-ink text-center transition-colors duration-150 active:bg-page-ink/[0.1]"
         >
           Sign out
         </button>
@@ -129,7 +129,7 @@ function SettingsPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wide text-white/65 mb-2 px-1">{title}</div>
+      <div className="text-[11px] uppercase tracking-wide text-page-ink/65 mb-2 px-1">{title}</div>
       {children}
     </div>
   );
@@ -137,7 +137,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Panel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-white/25 bg-white/[0.08] divide-y divide-white/20 overflow-hidden">
+    <div className="rounded-2xl border border-page-ink/25 bg-page-ink/[0.08] divide-y divide-page-ink/20 overflow-hidden">
       {children}
     </div>
   );
@@ -146,7 +146,7 @@ function Panel({ children }: { children: React.ReactNode }) {
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between px-4 py-3.5 gap-3">
-      <span className="text-[14px] text-white/90 shrink-0">{label}</span>
+      <span className="text-[14px] text-page-ink/90 shrink-0">{label}</span>
       {children}
     </div>
   );
@@ -160,7 +160,7 @@ function NavRow({ label, onClick }: { label: string; onClick: () => void }) {
       className="w-full flex items-center justify-between px-4 py-3.5 text-left"
     >
       <span className="text-[14px]">{label}</span>
-      <ChevronRight size={16} className="text-white/60 shrink-0" />
+      <ChevronRight size={16} className="text-page-ink/60 shrink-0" />
     </button>
   );
 }
@@ -185,11 +185,11 @@ function Switch({
       onClick={onClick}
       disabled={disabled}
       className={`relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 disabled:opacity-60 ${
-        checked ? "bg-white" : "bg-white/20"
+        checked ? "bg-page-ink" : "bg-page-ink/20"
       }`}
     >
       <span
-        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-black transition-transform duration-200 ${
+        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-page transition-transform duration-200 ${
           checked ? "translate-x-5" : "translate-x-0"
         }`}
       />
@@ -236,9 +236,9 @@ function MessagesSection({ userId }: { userId: string }) {
     <Section title="Messages">
       <Panel>
         <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-          <span className="text-[14px] text-white/90">
+          <span className="text-[14px] text-page-ink/90">
             Read receipts
-            <span className="block text-[12px] text-white/65 mt-0.5">
+            <span className="block text-[12px] text-page-ink/65 mt-0.5">
               If you turn this off, people won't see when you've read their messages, and you won't
               see when they've read yours. Delivered ticks still show.
             </span>
@@ -350,9 +350,9 @@ function StoreSection() {
     <Section title={stores.length > 1 && store ? `Store: ${store.brand_name}` : "Store"}>
       <Panel>
         <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-          <span className="text-[14px] text-white/90">
+          <span className="text-[14px] text-page-ink/90">
             Video feed
-            <span className="block text-[12px] text-white/65 mt-0.5">
+            <span className="block text-[12px] text-page-ink/65 mt-0.5">
               The Feed tab on your website. Turn it off to show only your shop. Your videos are
               kept.
             </span>
@@ -365,9 +365,9 @@ function StoreSection() {
           />
         </div>
         <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-          <span className="text-[14px] text-white/90">
+          <span className="text-[14px] text-page-ink/90">
             Messages and offers
-            <span className="block text-[12px] text-white/65 mt-0.5">
+            <span className="block text-[12px] text-page-ink/65 mt-0.5">
               Lets shoppers message you and make offers from your website. If you turn this off,
               buyers can still message you about an order they&apos;ve placed.
             </span>
@@ -380,9 +380,9 @@ function StoreSection() {
           />
         </div>
         <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-          <span className="text-[14px] text-white/90">
+          <span className="text-[14px] text-page-ink/90">
             I offer custom orders
-            <span className="block text-[12px] text-white/65 mt-0.5">
+            <span className="block text-[12px] text-page-ink/65 mt-0.5">
               Lets shoppers know you take made-to-order requests.
             </span>
           </span>
@@ -394,9 +394,9 @@ function StoreSection() {
           />
         </div>
         <div className="px-4 py-3.5">
-          <span className="text-[14px] text-white/90">
+          <span className="text-[14px] text-page-ink/90">
             Shipping policy
-            <span className="block text-[12px] text-white/65 mt-0.5">
+            <span className="block text-[12px] text-page-ink/65 mt-0.5">
               Shown to shoppers from the bottom of your website. Leave it empty to hide it.
             </span>
           </span>
@@ -411,7 +411,7 @@ function StoreSection() {
             className={`${inputClass} mt-3 resize-none leading-relaxed`}
           />
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="text-[12px] text-white/65">
+            <span className="text-[12px] text-page-ink/65">
               {policyState === "saved"
                 ? "Saved"
                 : policyState === "error"
@@ -422,7 +422,7 @@ function StoreSection() {
               type="button"
               onClick={() => void savePolicy()}
               disabled={policyState === "saving" || policy.trim() === savedPolicy.trim()}
-              className="rounded-full bg-white px-5 py-2 text-[13px] font-semibold text-black disabled:opacity-40"
+              className="rounded-full bg-page-ink px-5 py-2 text-[13px] font-semibold text-page disabled:opacity-40"
             >
               {policyState === "saving" ? "Saving…" : "Save"}
             </button>
@@ -434,7 +434,7 @@ function StoreSection() {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-white/45 bg-white/[0.08] px-4 py-3.5 text-[16px] text-white placeholder:text-white/50 focus:outline-none focus:border-white/40 transition-colors";
+  "w-full rounded-xl border border-page-ink/45 bg-page-ink/[0.08] px-4 py-3.5 text-[16px] text-page-ink placeholder:text-page-ink/50 focus:outline-none focus:border-page-ink/40 transition-colors";
 
 function PasswordRow({ email, hasPassword }: { email: string | null; hasPassword: boolean }) {
   const [open, setOpen] = useState(false);
@@ -523,14 +523,14 @@ function PasswordRow({ email, hasPassword }: { email: string | null; hasPassword
   if (done) {
     return (
       <div className="px-4 py-3.5">
-        <p className="text-[14px] text-white/90">Password {hasPassword ? "changed" : "set"}.</p>
+        <p className="text-[14px] text-page-ink/90">Password {hasPassword ? "changed" : "set"}.</p>
         <button
           type="button"
           onClick={() => {
             reset();
             setOpen(false);
           }}
-          className="mt-2 text-[11px] uppercase tracking-widest text-white/65 hover:text-white transition-colors"
+          className="mt-2 text-[11px] uppercase tracking-widest text-page-ink/65 hover:text-page-ink transition-colors"
         >
           Done
         </button>
@@ -542,9 +542,9 @@ function PasswordRow({ email, hasPassword }: { email: string | null; hasPassword
     <div className="px-4 py-4">
       <form onSubmit={handleSubmit} className="space-y-3">
         {!hasPassword && email && (
-          <p className="px-1 text-[12px] leading-relaxed text-white/75">
+          <p className="px-1 text-[12px] leading-relaxed text-page-ink/75">
             Set a password to sign in with just your email and password, alongside Apple or Google.
-            Your email for sign-in is <span className="text-white/95">{email}</span>.
+            Your email for sign-in is <span className="text-page-ink/95">{email}</span>.
           </p>
         )}
         {hasPassword && (
@@ -592,16 +592,16 @@ function PasswordRow({ email, hasPassword }: { email: string | null; hasPassword
                       ? verdict.score >= 3
                         ? "bg-emerald-500"
                         : "bg-amber-500"
-                      : "bg-white/15"
+                      : "bg-page-ink/15"
                   }`}
                 />
               ))}
-              <span className="ml-2 text-[10px] uppercase tracking-widest text-white/65">
+              <span className="ml-2 text-[10px] uppercase tracking-widest text-page-ink/65">
                 {verdict.label}
               </span>
             </div>
             {verdict.problems.length > 0 && (
-              <p className="mt-1.5 text-[11px] text-white/65">
+              <p className="mt-1.5 text-[11px] text-page-ink/65">
                 Needs {verdict.problems.join(", ")}.
               </p>
             )}
@@ -622,15 +622,15 @@ function PasswordRow({ email, hasPassword }: { email: string | null; hasPassword
           className={inputClass}
         />
         {confirm && password !== confirm && (
-          <p className="px-1 text-[11px] text-white/65">Those two passwords don't match yet.</p>
+          <p className="px-1 text-[11px] text-page-ink/65">Those two passwords don't match yet.</p>
         )}
 
-        <label className="flex items-center gap-2 text-[12px] text-white/75 px-1 py-1 cursor-pointer">
+        <label className="flex items-center gap-2 text-[12px] text-page-ink/75 px-1 py-1 cursor-pointer">
           <input
             type="checkbox"
             checked={show}
             onChange={(e) => setShow(e.target.checked)}
-            className="accent-white"
+            className="accent-page-ink"
           />
           Show passwords
         </label>
@@ -642,19 +642,19 @@ function PasswordRow({ email, hasPassword }: { email: string | null; hasPassword
               reset();
               setOpen(false);
             }}
-            className="flex-1 rounded-full border border-white/40 py-3 text-[13px] font-medium uppercase tracking-widest text-white/90 hover:border-white/40 transition-colors"
+            className="flex-1 rounded-full border border-page-ink/40 py-3 text-[13px] font-medium uppercase tracking-widest text-page-ink/90 hover:border-page-ink/40 transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="flex-1 rounded-full bg-white text-black py-3 text-[13px] font-semibold uppercase tracking-widest disabled:opacity-40 transition-opacity"
+            className="flex-1 rounded-full bg-page-ink text-page py-3 text-[13px] font-semibold uppercase tracking-widest disabled:opacity-40 transition-opacity"
           >
             {saving ? "Saving…" : "Save"}
           </button>
         </div>
-        {error && <p className="text-[12px] text-red-400 text-center">{error}</p>}
+        {error && <p className="text-[12px] text-page-bad text-center">{error}</p>}
       </form>
     </div>
   );
@@ -716,15 +716,15 @@ function DeleteAccountSection({
         onClick={() => setOpen(true)}
         className="w-full flex items-center justify-between px-4 py-3.5 text-left"
       >
-        <span className="text-[14px] text-red-400">Delete account</span>
-        <ChevronRight size={16} className="text-red-400/40 shrink-0" />
+        <span className="text-[14px] text-page-bad">Delete account</span>
+        <ChevronRight size={16} className="text-page-bad/40 shrink-0" />
       </button>
     );
   }
 
   return (
     <div className="px-4 py-4 space-y-3">
-      <p className="text-[13px] text-white/80 leading-relaxed">
+      <p className="text-[13px] text-page-ink/80 leading-relaxed">
         This permanently deletes your profile, store, products and posts. This can&apos;t be undone.
       </p>
 
@@ -766,7 +766,7 @@ function DeleteAccountSection({
             setConfirmText("");
             setError(null);
           }}
-          className="flex-1 rounded-full border border-white/40 py-3 text-[13px] font-medium uppercase tracking-widest text-white/90 hover:border-white/40 transition-colors"
+          className="flex-1 rounded-full border border-page-ink/40 py-3 text-[13px] font-medium uppercase tracking-widest text-page-ink/90 hover:border-page-ink/40 transition-colors"
         >
           Cancel
         </button>
@@ -779,7 +779,7 @@ function DeleteAccountSection({
           {deleting ? "Deleting…" : "Delete permanently"}
         </button>
       </div>
-      {error && <p className="text-[12px] text-red-400 text-center">{error}</p>}
+      {error && <p className="text-[12px] text-page-bad text-center">{error}</p>}
     </div>
   );
 }

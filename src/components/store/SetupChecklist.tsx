@@ -292,7 +292,6 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
   // disappeared from the list — both mean "render nothing", which is why every
   // read below goes through this rather than through the key.
   const warnIndex = orderWarningKey ? steps.findIndex((s) => s.key === orderWarningKey) : -1;
-  useOverlayHistory(warnIndex !== -1, () => setOrderWarningKey(null));
   const blockedByInstall =
     warnIndex !== -1 &&
     webappIndex !== -1 &&
@@ -303,7 +302,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
     !statusLoading &&
     !installedApp &&
     !inApp;
-  const firstIncomplete = steps.findIndex((s) => !s.done);
+  useOverlayHistory(blockedByInstall, () => setOrderWarningKey(null));
 
   // The checklist waits for BOTH of these before it paints anything real.
   // Rendering early meant the cards arrived first, every step looking
@@ -314,8 +313,9 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
   const checklistLoading = statusLoading || !platformReady;
 
   function handleStepTap(index: number) {
-    const priorIncomplete = steps.slice(0, index).some((s) => !s.done);
-    if (priorIncomplete) {
+    // Two steps at a time, so either can go first. Only posting from a browser
+    // tab asks: the app is the step before it.
+    if (webappIndex !== -1 && index > webappIndex && !statusLoading && !installedApp && !inApp) {
       setOrderWarningKey(steps[index].key);
       return;
     }
@@ -406,7 +406,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
         />
       )}
 
-      {warnIndex !== -1 && (
+      {blockedByInstall && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-sd-scrim px-4 pb-8 sm:items-center">
           <div
             role="dialog"
@@ -419,7 +419,7 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
                 id="setup-order-title"
                 className="text-base font-semibold tracking-[-0.02em] text-sd-ink"
               >
-                {blockedByInstall ? "Finish this from the app" : "Follow the order?"}
+                Finish this from the app
               </p>
               <button
                 type="button"
@@ -431,26 +431,19 @@ export function SetupChecklist({ status }: { status: StoreSetupStatus }) {
               </button>
             </div>
             <p className="mt-1.5 text-sm leading-5 text-sd-ink-muted">
-              {blockedByInstall
-                ? "Add Oakmonte to your home screen first, then do the rest from there. It keeps your camera permission and stops you signing in over and over."
-                : "We recommend completing these steps in order to avoid confusion. You can still skip ahead if you'd rather."}
+              Add Oakmonte to your home screen first, then do the rest from there. It keeps your
+              camera permission and stops you signing in over and over.
             </p>
             <div className="mt-4 flex flex-col gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  // The primary button has to actually take them somewhere.
-                  // Dismissing back to the same list they just tapped from is
-                  // what makes a dialog feel broken — it agreed with them and
-                  // then did nothing. "Go in order" means: go to the first
-                  // thing that isn't done.
-                  const target = blockedByInstall ? webappIndex : firstIncomplete;
                   setOrderWarningKey(null);
-                  if (target !== -1) steps[target].go();
+                  steps[webappIndex].go();
                 }}
                 className="rounded-full bg-sd-accent py-3.5 text-sm font-semibold text-sd-on-accent active:bg-sd-accent-pressed"
               >
-                {blockedByInstall ? "Get the webapp" : "Go in order"}
+                Get the webapp
               </button>
               <button
                 type="button"

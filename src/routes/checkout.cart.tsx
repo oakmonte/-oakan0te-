@@ -65,27 +65,32 @@ function CartCheckoutPage() {
       icon="chevron"
       alwaysShow
       ariaLabel="Back to your cart"
-      className="grid h-10 w-10 place-items-center rounded-full bg-white/10"
+      className="grid h-10 w-10 place-items-center rounded-full bg-page-ink/10"
     />
   );
 
-  if (!ready) return <CheckoutShell back={back}>{null}</CheckoutShell>;
+  if (!ready)
+    return (
+      <CheckoutShell back={back} storeId={store}>
+        {null}
+      </CheckoutShell>
+    );
 
   if (lines.length === 0) {
     return (
-      <CheckoutShell back={back}>
+      <CheckoutShell back={back} storeId={store}>
         <div className="flex flex-col items-center px-6 pt-16 text-center">
-          <span className="grid h-[72px] w-[72px] place-items-center rounded-full bg-white/[0.06] text-white/60">
+          <span className="grid h-[72px] w-[72px] place-items-center rounded-full bg-page-ink/[0.06] text-page-ink/60">
             <ShoppingBag size={28} />
           </span>
           <p className="mt-5 text-[18px] font-semibold">Nothing to check out</p>
-          <p className="mt-2 text-[14px] leading-relaxed text-white/55">
+          <p className="mt-2 text-[14px] leading-relaxed text-page-ink/55">
             There&apos;s nothing from this store in your cart any more.
           </p>
           <button
             type="button"
             onClick={() => navigateUp({ to: "/cart" })}
-            className="mt-6 h-12 rounded-full bg-[#2151f5] px-8 text-[16px] font-semibold text-white active:scale-[0.98]"
+            className="mt-6 h-12 rounded-full bg-page-ink px-8 text-[16px] font-semibold text-page active:scale-[0.98]"
           >
             Back to your cart
           </button>
@@ -95,12 +100,12 @@ function CartCheckoutPage() {
   }
 
   return (
-    <CheckoutShell back={back}>
-      <div className="rounded-2xl bg-white/[0.06] p-3">
-        <p className="px-1 pb-1 text-[13px] text-white/55">
+    <CheckoutShell back={back} storeId={store}>
+      <div className="rounded-2xl bg-page-ink/[0.06] p-3">
+        <p className="px-1 pb-1 text-[13px] text-page-ink/55">
           {count} {count === 1 ? "piece" : "pieces"} from {lines[0].storeName}
         </p>
-        <ul className="divide-y divide-white/30">
+        <ul className="divide-y divide-page-ink/30">
           {lines.map((l, i) => {
             const total = subtotalOf([l]);
             const status = statuses[i];
@@ -113,22 +118,22 @@ function CartCheckoutPage() {
                     className="h-14 w-14 shrink-0 rounded-xl object-cover"
                   />
                 ) : (
-                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-white/40">
+                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-page-ink/[0.06] text-page-ink/40">
                     <ShoppingBag size={18} />
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-medium">{l.title}</p>
-                  <p className="text-[13px] text-white/55">
+                  <p className="text-[13px] text-page-ink/55">
                     {[l.variantLabel, `Qty ${l.quantity}`].filter(Boolean).join(" · ")}
                   </p>
                   {(status === "gone" || status === "soldout") && (
-                    <p className="text-[13px] text-red-400">
+                    <p className="text-[13px] text-page-bad">
                       {status === "soldout" ? "Sold out" : "No longer available"}
                     </p>
                   )}
                   {status === "needsChoice" && (
-                    <p className="text-[13px] text-white/70">Pick an option in your cart</p>
+                    <p className="text-[13px] text-page-ink/70">Pick an option in your cart</p>
                   )}
                 </div>
                 {total != null && (
@@ -140,12 +145,12 @@ function CartCheckoutPage() {
         </ul>
       </div>
       {problem && (
-        <div className="mt-3 rounded-2xl border border-white/35 p-4 text-[14px] leading-snug text-white/75">
+        <div className="mt-3 rounded-2xl border border-page-ink/35 p-4 text-[14px] leading-snug text-page-ink/75">
           Something in this order changed since you added it.{" "}
           <button
             type="button"
             onClick={() => navigateUp({ to: "/cart" })}
-            className="font-semibold text-white underline underline-offset-2"
+            className="font-semibold text-page-ink underline underline-offset-2"
           >
             Sort it out in your cart
           </button>

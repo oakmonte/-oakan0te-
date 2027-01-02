@@ -347,7 +347,7 @@ export function DeliveryCheckout({
       {notOpen && (
         <p
           role="status"
-          className="mt-6 rounded-2xl border border-white/35 bg-white/[0.06] px-4 py-3 text-[14px] leading-snug text-white/80"
+          className="mt-6 rounded-2xl border border-page-ink/35 bg-page-ink/[0.06] px-4 py-3 text-[14px] leading-snug text-page-ink/80"
         >
           {notOpen}
         </p>
@@ -365,12 +365,12 @@ export function DeliveryCheckout({
       <section className="mt-9 flex flex-col gap-3">
         <h2 className="text-[20px] font-semibold">Delivery</h2>
         {address && (
-          <p className="text-[14px] leading-snug text-white/70">
+          <p className="text-[14px] leading-snug text-page-ink/70">
             To {address.formattedAddress || addressRequest(form).address}
           </p>
         )}
         {address?.addressCode === 0 && couriers && (
-          <p className="text-[13px] leading-snug text-white/60">
+          <p className="text-[13px] leading-snug text-page-ink/60">
             We couldn&apos;t find this on the map. The seller delivers this order, so check
             it&apos;s written the way they&apos;d need it.
           </p>
@@ -378,27 +378,27 @@ export function DeliveryCheckout({
         {working && (
           <div
             role="status"
-            className="flex h-[62px] animate-pulse items-center rounded-2xl border border-white/35 bg-white/[0.06] px-4 text-[14px] text-white/60"
+            className="flex h-[62px] animate-pulse items-center rounded-2xl border border-page-ink/35 bg-page-ink/[0.06] px-4 text-[14px] text-page-ink/60"
           >
             {quote.checking ? "Checking your address…" : "Getting live delivery prices…"}
           </div>
         )}
         {!working && quote.error && (
           <div className="flex flex-col items-start gap-1">
-            <p role="alert" className="text-[14px] leading-snug text-red-400">
+            <p role="alert" className="text-[14px] leading-snug text-page-bad">
               {quote.error}
             </p>
             <button
               type="button"
               onClick={quote.refresh}
-              className="py-1 text-[14px] font-medium text-white/80 underline underline-offset-4"
+              className="py-1 text-[14px] font-medium text-page-ink/80 underline underline-offset-4"
             >
               Try again
             </button>
           </div>
         )}
         {!working && !quote.error && !couriers && (
-          <p className="text-[14px] text-white/55">
+          <p className="text-[14px] text-page-ink/55">
             {onNeedsChoice && quote.wanted
               ? "Pick your option at the top to see delivery prices."
               : "Prices show here once your address is filled in."}
@@ -419,13 +419,13 @@ export function DeliveryCheckout({
                   }}
                   className={`flex items-center justify-between rounded-2xl border-[1.5px] px-4 py-3.5 text-left ${
                     c === pick
-                      ? "border-[#2151f5] bg-[#2151f5]/15"
-                      : "border-white/35 bg-white/[0.04]"
+                      ? "border-page-ink bg-page-ink/10"
+                      : "border-page-ink/35 bg-page-ink/[0.04]"
                   }`}
                 >
                   <span>
                     <span className="block text-[15px] font-medium">{c.name}</span>
-                    {c.eta && <span className="block text-[13px] text-white/55">{c.eta}</span>}
+                    {c.eta && <span className="block text-[13px] text-page-ink/55">{c.eta}</span>}
                   </span>
                   <span className="text-[15px]">{naira(c.price)}</span>
                 </button>
@@ -434,7 +434,7 @@ export function DeliveryCheckout({
               <button
                 type="button"
                 onClick={() => setCourierListOpen(true)}
-                className="self-start py-1 text-[14px] font-medium text-white/70 underline underline-offset-4"
+                className="self-start py-1 text-[14px] font-medium text-page-ink/70 underline underline-offset-4"
               >
                 {couriers.length === 2
                   ? "1 other delivery option"
@@ -443,7 +443,7 @@ export function DeliveryCheckout({
             )}
             {/* A courier carries part of the bag and the seller the rest. */}
             {rates?.sellerPart && couriers.some((c) => c.serviceCode !== SELF_SERVICE_CODE) && (
-              <p className="text-[13px] leading-snug text-white/55">
+              <p className="text-[13px] leading-snug text-page-ink/55">
                 Each price includes {naira(rates.sellerPart.kobo / 100)} for the seller to deliver{" "}
                 {rates.sellerPart.count === 1 ? "one piece" : `${rates.sellerPart.count} pieces`}{" "}
                 themselves.
@@ -452,23 +452,23 @@ export function DeliveryCheckout({
           </div>
         )}
         {pick && itemsTotal != null && ownTotalKobo != null && totalKobo != null && (
-          <div className="mt-1 flex flex-col gap-1 rounded-2xl bg-white/[0.06] p-4 text-[15px]">
-            <div className="flex justify-between text-white/70">
+          <div className="mt-1 flex flex-col gap-1 rounded-2xl bg-page-ink/[0.06] p-4 text-[15px]">
+            <div className="flex justify-between text-page-ink/70">
               <span>{subtotalLabel}</span>
               <span>{naira(itemsTotal)}</span>
             </div>
-            <div className="flex justify-between text-white/70">
+            <div className="flex justify-between text-page-ink/70">
               <span>Delivery ({pick.name})</span>
               <span>{naira(pick.price)}</span>
             </div>
             {/* The lines above don't add up to what will be charged: say the gap. */}
             {totalKobo > ownTotalKobo && (
-              <div className="flex justify-between text-white/70">
+              <div className="flex justify-between text-page-ink/70">
                 <span>Price change</span>
                 <span>{naira((totalKobo - ownTotalKobo) / 100)}</span>
               </div>
             )}
-            <div className="mt-1 flex justify-between border-t border-white/30 pt-2 font-semibold">
+            <div className="mt-1 flex justify-between border-t border-page-ink/30 pt-2 font-semibold">
               <span>Total</span>
               <span>{naira(totalKobo / 100)}</span>
             </div>
@@ -479,7 +479,7 @@ export function DeliveryCheckout({
           // Live even when something is missing: tapping it shows what.
           disabled={placing || !!blocked || working || (!!pick && rates?.requestToken == null)}
           onClick={tapPay}
-          className="mt-1 h-14 rounded-2xl bg-[#2151f5] text-[17px] font-semibold tabular-nums text-white disabled:opacity-40 active:scale-[0.98]"
+          className="mt-1 h-14 rounded-2xl bg-page-ink text-[17px] font-semibold tabular-nums text-page disabled:opacity-40 active:scale-[0.98]"
         >
           {placing
             ? "Opening payment…"
@@ -487,16 +487,16 @@ export function DeliveryCheckout({
               ? `Pay ${naira(totalKobo / 100)}`
               : "Pay"}
         </button>
-        {blocked && <p className="text-[14px] text-white/60">{blocked}</p>}
+        {blocked && <p className="text-[14px] text-page-ink/60">{blocked}</p>}
         {wrong.size > 0 && (
-          <p className="text-[14px] text-red-400">Fix the highlighted fields to pay.</p>
+          <p className="text-[14px] text-page-bad">Fix the highlighted fields to pay.</p>
         )}
         {placeError && (
-          <p role="alert" className="text-[14px] leading-snug text-red-400">
+          <p role="alert" className="text-[14px] leading-snug text-page-bad">
             {placeError}
           </p>
         )}
-        <p className="text-center text-[13px] text-white/50">
+        <p className="text-center text-[13px] text-page-ink/50">
           You&apos;ll pay securely on Paystack.
         </p>
       </section>

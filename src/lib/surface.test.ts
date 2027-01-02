@@ -69,7 +69,11 @@ describe("surfaceForPathname", () => {
     expect(surfaceForPathname("/cart")).toBe("social");
   });
 
-  // The bag's checkout stays black like Buy Now's, not phone-following.
+  test("settings follows the phone", () => {
+    expect(surfaceForPathname("/settings")).toBe("social");
+  });
+
+  // Checkout takes the store's colours (CheckoutShell), not the phone's.
   test("checkout is not social", () => {
     expect(surfaceForPathname("/checkout/cart")).toBe(null);
   });
